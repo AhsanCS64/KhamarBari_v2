@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate, useRouteError } from 'react-router-dom'
-import PublicLayout from '@/components/layout/PublicLayout'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import PublicOnlyRoute from '@/routes/PublicOnlyRoute'
 import SproutLoader from '@/components/common/SproutLoader'
 import { useAuthStore } from '@/store/authStore'
 
+const PublicLayout = lazy(() => import('@/components/layout/PublicLayout'))
 const AppLayout = lazy(() => import('@/components/layout/app/AppLayout'))
 const HomePage = lazy(() => import('@/pages/public/HomePage'))
 const AboutPage = lazy(() => import('@/pages/public/AboutPage'))

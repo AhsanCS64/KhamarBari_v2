@@ -10,6 +10,8 @@ import utilityRoutes from './utilityRoutes.js'
 import workerRoutes from './workerRoutes.js'
 import farmRoutes from './farmRoutes.js'
 import enclosureRoutes from './enclosureRoutes.js'
+import { requireAuth } from '../middleware/auth.js'
+import { getDashboard } from '../controllers/dashboardController.js'
 
 const router = Router()
 
@@ -18,6 +20,7 @@ router.get('/health', (req, res) => {
 })
 
 router.use('/auth', authRoutes)
+router.get('/dashboard/summary', requireAuth, getDashboard)
 router.use('/farms', farmRoutes)
 router.use('/enclosures', enclosureRoutes)
 router.use('/branches', branchRoutes)

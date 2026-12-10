@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, ChevronDown, GitBranch } from 'lucide-react'
+import { Check, ChevronDown, GitBranch, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
-export default function BranchSelector() {
+export default function BranchSelector({ onCreate }) {
   const { t } = useTranslation()
   const farm = useAuthStore((s) => s.farm)
   const user = useAuthStore((s) => s.user)
@@ -40,9 +40,9 @@ export default function BranchSelector() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button aria-label={`${t('branch.select')}: ${current.name}`} className="inline-flex items-center gap-2 rounded-xl border border-forest-100 bg-white px-3 h-10 text-sm font-medium text-forest-800 hover:bg-sage/60">
+        <button aria-label={`${t('branch.select')}: ${current.name}`} className="farm-branch-button">
           <GitBranch className="h-4 w-4 text-forest-700" />
-          <span className="hidden sm:inline truncate max-w-[140px]">{current.name}</span>
+          <span>{current.name}</span>
           <ChevronDown className="h-4 w-4 opacity-60" />
         </button>
       </DropdownMenuTrigger>
@@ -67,6 +67,10 @@ export default function BranchSelector() {
         {visibleBranches.length === 0 && (
           <div className="px-3 py-2 text-xs text-forest-700/60">{t('branch.none')}</div>
         )}
+        {onCreate && <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onCreate}><Plus size={16} />{t('branch.new')}</DropdownMenuItem>
+        </>}
       </DropdownMenuContent>
     </DropdownMenu>
   )
