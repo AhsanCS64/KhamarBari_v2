@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -95,6 +96,7 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
   const category = (historicalSource && editing.meatType) || animal?.meatType || habitat?.meatType
   const stockLabel = SALE_ITEM_TYPES.find(item => item.id === category)?.label
   const aquaticHarvest = type === 'harvest' && Boolean(enclosureId || animal)
+  const legacyHarvest = editing?.type === 'harvest' && !editing.enclosureId && !editing.animalId
 
   function chooseAnimal(next) {
     setServerError('')
@@ -113,6 +115,7 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
     const yieldKg = Number(values.meatYieldKg)
     const harvestedHeads = aquaticHarvest ? Number(values.harvestedHeads) : 0
     const unchanged = historicalSource && amount === editing.quantity && harvestedHeads === (editing.harvestedHeads || 0)
+    if (type === 'harvest' && !aquaticHarvest && !legacyHarvest) return setServerError(t('crops.fieldHarvestLink'))
     if (type !== 'harvest' && !enclosureId && !animal && !unchanged) return setServerError(t('animalPicker.sourceRequired'))
     if (!Number.isFinite(amount) || amount <= 0 || (whole && !Number.isInteger(amount))) {
       return setServerError(t(whole ? 'animalPicker.wholeQuantity' : 'animalPicker.positiveQuantity'))
@@ -192,6 +195,10 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
           </select>
         </Label>
       </div>
+      {type === 'harvest' && !aquaticHarvest && <Link to="/dashboard/crops" onClick={onCancel}
+        className="block w-fit rounded-lg bg-sage/60 px-3 py-2 text-sm font-semibold text-forest-800 hover:underline">
+        {t('crops.fieldHarvestLink')}
+      </Link>}
       {(habitats.error || branches.error) && <p role="alert" className="text-sm text-red-800">{(habitats.error || branches.error).message}</p>}
       {habitat && <p className="text-sm text-forest-800">
         {t('animalPicker.occupancy', { count: habitat.occupied, capacity: habitat.capacity, species: habitat.speciesId })}

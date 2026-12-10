@@ -9,6 +9,10 @@ const productionSchema = new mongoose.Schema(
     animalId: { type: mongoose.Schema.Types.ObjectId, ref: 'Animal', default: null },
     enclosureId: { type: mongoose.Schema.Types.ObjectId, ref: 'Enclosure', default: null },
     enclosureName: { type: String, trim: true },
+    cropCycleId: { type: mongoose.Schema.Types.ObjectId, ref: 'CropCycle', default: null },
+    cropKey: { type: String, default: null },
+    cropName: { type: String },
+    cropFieldName: { type: String },
     animalName: { type: String, trim: true },
     speciesId: { type: String, trim: true },
     meatType: { type: String, trim: true },
@@ -26,6 +30,9 @@ const productionSchema = new mongoose.Schema(
 )
 productionSchema.index({ farmId: 1, date: -1, _id: -1 })
 productionSchema.index({ farmId: 1, branchId: 1, date: -1, _id: -1 })
+productionSchema.index({ farmId: 1, branchId: 1, type: 1, cropKey: 1 })
+productionSchema.index({ farmId: 1, cropCycleId: 1, date: -1, _id: -1 },
+  { partialFilterExpression: { cropCycleId: { $type: 'objectId' } } })
 productionSchema.index({ farmId: 1, createdAt: -1, _id: -1 })
 
 export const Production = mongoose.model('Production', productionSchema)

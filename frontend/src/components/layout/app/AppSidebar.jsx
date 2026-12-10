@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BarChart3, Beef, Boxes, ChevronLeft, ChevronRight, GitBranch, LayoutDashboard, Milk,
-  Settings, ShoppingBasket, Sun, Users, Wallet, X, Zap,
+  Settings, ShoppingBasket, Sprout, Sun, Users, Wallet, X, Zap,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
@@ -11,7 +11,7 @@ import farmMark from '@/assets/farm-mark.webp'
 
 const groups = [
   ['workspace', [['dashboard', LayoutDashboard], ['reports', BarChart3]]],
-  ['operations', [['animals', Beef], ['production', Milk], ['inventory', Boxes], ['workers', Users], ['branches', GitBranch]]],
+  ['operations', [['animals', Beef], ['crops', Sprout], ['production', Milk], ['inventory', Boxes], ['workers', Users], ['branches', GitBranch]]],
   ['finance', [['sales', ShoppingBasket], ['expenses', Wallet], ['utilities', Zap]]],
 ]
 

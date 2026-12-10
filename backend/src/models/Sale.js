@@ -10,6 +10,8 @@ const saleSchema = new mongoose.Schema(
     enclosureId: { type: mongoose.Schema.Types.ObjectId, ref: 'Enclosure', default: null },
     enclosureName: { type: String, trim: true },
     animalName: { type: String, trim: true },
+    cropKey: { type: String, default: null },
+    cropName: { type: String },
     description: { type: String, default: '' },
     date: { type: String, required: true },
     quantity: { type: Number, required: true, min: 0 },
@@ -27,6 +29,7 @@ const saleSchema = new mongoose.Schema(
   { timestamps: true }
 )
 saleSchema.index({ farmId: 1, date: -1 })
+saleSchema.index({ farmId: 1, branchId: 1, itemType: 1, cropKey: 1 })
 saleSchema.index({ farmId: 1, createdAt: -1, _id: -1 })
 
 export const Sale = mongoose.model('Sale', saleSchema)

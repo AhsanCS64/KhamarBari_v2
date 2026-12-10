@@ -28,6 +28,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
   const selectedBranchId = useAppStore((s) => s.selectedBranchId)
   const [branches, setBranches] = useState([])
   const [animal, setAnimal] = useState(null)
+  const [selectedCropKey, setSelectedCropKey] = useState(undefined)
   const [enclosures, setEnclosures] = useState([])
   const [optionsError, setOptionsError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -92,6 +93,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
     setServerError('')
     setOptionsError('')
     setAnimal(editing?.animalId ? { id: editing.animalId, tag: editing.animalName } : null)
+    setSelectedCropKey(editing?.itemType === 'harvest' ? editing.cropKey ?? null : undefined)
     if (editing) {
       reset({
         itemType: editing.itemType,
@@ -152,9 +154,11 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
   const stockLoading = stockQuery.isFetching
 
   // Current stock entry for selected type
-  const currentStock = stock[itemType]
+  const crops = stock.harvest?.crops || []
+  const currentStock = itemType === 'harvest' ? crops.find(crop => crop.key === selectedCropKey) : stock[itemType]
   // For editing: add back what this record originally sold so we don't block self
-  const editingBack = editing && editing.itemType === itemType && (editing.branchId || '') === currentBranchId
+  const editingBack = editing && editing.itemType === itemType && (editing.branchId || '') === currentBranchId &&
+    (itemType !== 'harvest' || (editing.cropKey ?? null) === selectedCropKey)
     ? Number(editing.quantity || 0) : 0
   const effectiveAvailable = currentStock ? Math.max(0, currentStock.produced - currentStock.sold + editingBack) : null
 
@@ -208,6 +212,9 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
 
     // 2. Validation for Production-backed Stock items (Beef, Mutton, Chicken, Fish, Milk, Eggs)
     const typeDef = SALE_ITEM_TYPES.find((t) => t.id === values.itemType)
+    if (values.itemType === 'harvest' && selectedCropKey === undefined) {
+      return setServerError(t('crops.chooseStock'))
+    }
     if (typeDef?.fromProduction && effectiveAvailable !== null) {
       if (Number(values.quantity) - effectiveAvailable > 1e-9 && editingBack !== Number(values.quantity)) {
         setServerError(
@@ -228,6 +235,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
       branchId: values.branchId || null,
       enclosureId: values.itemType === 'animal' ? values.enclosureId || null : null,
       animalId: values.itemType === 'animal' ? animal?.id || null : null,
+      cropKey: values.itemType === 'harvest' ? selectedCropKey : null,
     }
 
     if (payload.paymentStatus === 'paid') payload.paidAmount = computedTotal
@@ -271,6 +279,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
                 value={itemType}
                 onValueChange={(v) => {
                   setValue('itemType', v, { shouldValidate: true })
+                  setSelectedCropKey(undefined)
                   setValue('enclosureId', '')
                   chooseAnimal(null)
                   const found = SALE_ITEM_TYPES.find((s) => s.id === v)
@@ -314,6 +323,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
             <Label>{t('sales.branch')}</Label>
             <Select value={currentBranchId || 'none'} disabled={Boolean(assignedBranch)} onValueChange={v => {
               setValue('branchId', v === 'none' ? '' : v)
+              setSelectedCropKey(undefined)
               setValue('enclosureId', '')
               if (itemType === 'animal') chooseAnimal(null)
             }}>
@@ -326,6 +336,23 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
               </SelectContent>
             </Select>
           </div>
+
+          {itemType === 'harvest' && (
+            <Label className="block">{t('crops.cropStock')}
+              <select className="mt-1.5 h-10 w-full rounded-xl border border-forest-100 bg-white px-3 text-sm"
+                value={selectedCropKey === undefined ? '' : JSON.stringify(selectedCropKey)}
+                onChange={event => setSelectedCropKey(event.target.value ? JSON.parse(event.target.value) : undefined)}>
+                <option value="">{t(stockLoading ? 'common.loading' : 'crops.chooseStock')}</option>
+                {selectedCropKey !== undefined && !currentStock && (
+                  <option value={JSON.stringify(selectedCropKey)}>{editing?.cropName || t('crops.unnamedStock')}</option>
+                )}
+                {crops.map(crop => <option key={JSON.stringify(crop.key)} value={JSON.stringify(crop.key)}>
+                  {crop.name || t('crops.unnamedStock')} · {crop.available.toLocaleString()} kg
+                </option>)}
+              </select>
+              {!stockLoading && !crops.length && <span className="mt-1.5 block text-xs text-forest-700">{t('crops.noStock')}</span>}
+            </Label>
+          )}
 
           {/* 1. LIVE ANIMAL ENCLOSURE SELECTION & POPULATION REDUCTION */}
           {itemType === 'animal' && (

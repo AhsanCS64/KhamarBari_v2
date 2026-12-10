@@ -14,7 +14,7 @@ export function productionOutput(record) {
   }
   if (['milk', 'egg', 'harvest'].includes(record.type)) {
     return { item: record.type === 'harvest' && record.meatType === 'fish' ? 'fish' : record.type,
-      quantity: record.quantity, branchId: record.branchId }
+      quantity: record.quantity, branchId: record.branchId, cropKey: record.cropKey ?? null }
   }
   return null
 }
@@ -50,9 +50,35 @@ export async function productionStock(scope, session) {
   }))
 }
 
-export async function checkStock(farmId, branchId, item, session) {
-  const stock = await productionStock({ farmId, branchId: branchId ?? null }, session)
-  if (stock[item].sold - stock[item].produced > 1e-9) {
+export async function cropStock(scope, session) {
+  const production = Production.aggregate([
+    { $match: { ...scope, type: 'harvest', meatType: { $ne: 'fish' } } },
+    { $group: { _id: '$cropKey', name: { $max: '$cropName' }, amount: { $sum: '$quantity' } } },
+  ])
+  const sales = Sale.aggregate([
+    { $match: { ...scope, itemType: 'harvest' } },
+    { $group: { _id: '$cropKey', name: { $max: '$cropName' }, amount: { $sum: '$quantity' } } },
+  ])
+  const [produced, sold] = session ? [await production.session(session), await sales.session(session)]
+    : await Promise.all([production, sales])
+  const entries = new Map()
+  for (const [rows, field] of [[produced, 'produced'], [sold, 'sold']]) {
+    for (const row of rows) {
+      const key = row._id ?? null
+      const entry = entries.get(key) ?? { key, name: row.name, produced: 0, sold: 0, unit: 'kg' }
+      entry[field] = row.amount
+      entry.name ||= row.name
+      entries.set(key, entry)
+    }
+  }
+  return [...entries.values()].map(row => ({ ...row, available: Math.max(0, row.produced - row.sold) }))
+}
+
+export async function checkStock(farmId, branchId, item, session, cropKey = null) {
+  const scope = { farmId, branchId: branchId ?? null }
+  const entry = item === 'harvest' ? (await cropStock({ ...scope, cropKey }, session))[0]
+    : (await productionStock(scope, session))[item]
+  if (entry && entry.sold - entry.produced > 1e-9) {
     reject(409, 'This change would leave sales above recorded production in this branch')
   }
 }

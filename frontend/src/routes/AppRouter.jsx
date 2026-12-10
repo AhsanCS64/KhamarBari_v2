@@ -16,6 +16,7 @@ const SignupPage = lazy(() => import('@/pages/auth/SignupPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'))
 const DashboardPage = lazy(() => import('@/pages/app/DashboardPage'))
 const AnimalsPage = lazy(() => import('@/pages/app/AnimalsPage'))
+const CropsPage = lazy(() => import('@/pages/app/CropsPage'))
 const ExpensesPage = lazy(() => import('@/pages/app/ExpensesPage'))
 const SalesPage = lazy(() => import('@/pages/app/SalesPage'))
 const ProductionPage = lazy(() => import('@/pages/app/ProductionPage'))
@@ -67,6 +68,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'animals', element: <AnimalsPage /> },
+      { path: 'crops', element: <CropsPage /> },
+      { path: 'crops/:cycleId', element: <CropsPage /> },
       { path: 'branches', element: <BranchesPage /> },
       { path: 'expenses', element: <ExpensesPage /> },
       { path: 'sales', element: <SalesPage /> },

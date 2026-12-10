@@ -10,6 +10,7 @@ import utilityRoutes from './utilityRoutes.js'
 import workerRoutes from './workerRoutes.js'
 import farmRoutes from './farmRoutes.js'
 import enclosureRoutes from './enclosureRoutes.js'
+import cropRoutes from './cropRoutes.js'
 import { requireAuth } from '../middleware/auth.js'
 import { getDashboard } from '../controllers/dashboardController.js'
 
@@ -25,6 +26,7 @@ router.use('/farms', farmRoutes)
 router.use('/enclosures', enclosureRoutes)
 router.use('/branches', branchRoutes)
 router.use('/animals', animalRoutes)
+router.use('/crops', cropRoutes)
 router.use('/expenses', expenseRoutes)
 router.use('/sales', saleRoutes)
 router.use('/production', productionRoutes)

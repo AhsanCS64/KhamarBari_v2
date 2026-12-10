@@ -21,7 +21,7 @@ export default function AppTopbar({ collapsed, toggleRail }) {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const [branchOpen, setBranchOpen] = useState(false)
-  const page = pathname.split('/').filter(Boolean).at(-1)
+  const page = pathname.split('/').filter(Boolean)[1] || 'dashboard'
   const pageName = page === 'profile' ? t('profile.title') : t('sidebar.' + page)
   const initials = (user?.name || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
   async function onLogout() {

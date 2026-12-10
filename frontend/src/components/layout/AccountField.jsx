@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Eye, EyeOff } from 'lucide-react'
 
-export default function AccountField({ name, label, error, action, full, type = 'text', registration, options, multiline, icon: Icon, ...props }) {
+export default function AccountField({ name, label, error, action, full, mobileFull, type = 'text', registration, options, multiline, icon: Icon, ...props }) {
   const { t } = useTranslation()
   const [visible, setVisible] = useState(false)
   const attributes = {
@@ -32,7 +32,7 @@ export default function AccountField({ name, label, error, action, full, type = 
     control = <input type={type} {...attributes} />
   }
   return (
-    <div className={full ? 'account-field full-row' : 'account-field'}>
+    <div className={`account-field${full ? ' full-row' : ''}${mobileFull ? ' mobile-full-row' : ''}`}>
       <div className="field-label-row"><label htmlFor={name}>{label}</label>{action}</div>
       <div className={`account-input-wrap${Icon ? ' with-icon' : ''}${type === 'password' ? ' with-toggle' : ''}`}>
         {Icon && <Icon className="account-input-icon" size={19} aria-hidden="true" />}

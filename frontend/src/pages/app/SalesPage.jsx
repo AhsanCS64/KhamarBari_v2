@@ -120,7 +120,7 @@ export default function SalesPage() {
 
   const exportCsv = () => {
     const header = [
-      'Date', 'Invoice', 'Item', 'Enclosure', 'Quantity', 'Unit', 'Unit Price',
+      'Date', 'Invoice', 'Item', 'Crop', 'Enclosure', 'Quantity', 'Unit', 'Unit Price',
       'Total', 'Paid', 'Outstanding', 'Buyer', 'Payment Status',
     ]
     const lines = [header.join(',')]
@@ -130,6 +130,7 @@ export default function SalesPage() {
           r.date,
           r.invoiceNo,
           r.itemType,
+          `"${(r.cropName || '').replace(/"/g, '""')}"`,
           `"${(r.enclosureName || '').replace(/"/g, '""')}"`,
           r.quantity,
           r.unit,
@@ -284,7 +285,7 @@ export default function SalesPage() {
                         <td className="px-4 py-3 text-forest-700/80 whitespace-nowrap">{r.date}</td>
                         <td className="px-4 py-3 text-xs font-mono text-forest-700/70">{r.invoiceNo}</td>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-forest-900">{item?.label || r.itemType}</div>
+                          <div className="font-medium text-forest-900">{r.cropName || item?.label || r.itemType}</div>
                           <div className="text-xs text-forest-700/60">
                             {r.quantity} {r.unit} × {bdt(r.unitPrice)}
                           </div>

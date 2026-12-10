@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Activity, ArrowRight, ArrowUpRight, Beef, Bell, CalendarDays, ChartNoAxesCombined, CheckCheck,
   ChevronDown, ChevronRight, CircleAlert, Clock3, Egg, HeartPulse, Milk, Package,
-  Plus, Receipt, RefreshCw, ShoppingBasket, Users, Wallet, Warehouse, Zap,
+  Plus, Receipt, RefreshCw, ShoppingBasket, Sprout, Users, Wallet, Warehouse, Zap,
 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import FinancePanel from '@/components/dashboard/FinancePanel'
@@ -25,7 +25,7 @@ const forms = {
   expense: lazy(() => import('@/components/expenses/ExpenseDialog')),
 }
 const records = {
-  animal: { path: 'animals', icon: Beef }, production: { path: 'production', icon: Milk },
+  animal: { path: 'animals', icon: Beef }, crop: { path: 'crops', icon: Sprout }, production: { path: 'production', icon: Milk },
   sale: { path: 'sales', icon: ShoppingBasket }, expense: { path: 'expenses', icon: Receipt },
 }
 const alertLinks = { enclosure: 'animals', animal: 'animals', stock: 'inventory', bill: 'utilities' }
@@ -69,7 +69,7 @@ function RecordMenu({ openForm, t }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild><button className="farm-primary-action" type="button"><Plus size={16} />{t('overview.addRecord')}<ChevronDown size={14} /></button></DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {Object.entries(records).map(([type, { icon: Icon, path }]) => type === 'animal' ? (
+        {Object.entries(records).map(([type, { icon: Icon, path }]) => !forms[type] ? (
           <DropdownMenuItem key={type} asChild><Link to={'/dashboard/' + path}><Icon size={16} />{t('overview.actions.' + type)}</Link></DropdownMenuItem>
         ) : (
           <DropdownMenuItem key={type} onSelect={() => openForm(type)}><Icon size={16} />{t('overview.actions.' + type)}</DropdownMenuItem>
@@ -86,7 +86,7 @@ function ActivityPanel({ activity, locale, t }) {
       <div className="farm-panel-head"><h2>{t('overview.activity')}</h2><Activity size={18} aria-hidden="true" /></div>
       {activity.length ? <ul className="farm-row-list">{activity.map((r) => {
         const { icon: Icon, path } = records[r.type]
-        return <li key={r.type + r.id}><Link to={'/dashboard/' + path}>
+        return <li key={r.type + r.id}><Link to={'/dashboard/' + path + (r.cropCycleId ? '/' + r.cropCycleId : '')}>
           <span className={'farm-row-icon ' + r.type}><Icon size={17} /></span>
           <div><strong>{t('overview.events.' + r.type)}</strong><small>{r.type === 'production' ? t('overview.products.' + r.label, { defaultValue: r.label }) : r.label}</small></div>
           <time dateTime={r.createdAt}>{date.format(new Date(r.createdAt))}</time>

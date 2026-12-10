@@ -4,12 +4,14 @@ import { z } from 'zod'
 import { Sale } from '../models/Sale.js'
 import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
+import { Production } from '../models/Production.js'
 import { adjustHabitat, checkBranch, reject, scoped, writeRecord } from './herdRecords.js'
-import { checkStock, lockStock, productionStock, STOCK_UNITS } from './productionStock.js'
+import { checkStock, cropStock, lockStock, productionStock, STOCK_UNITS } from './productionStock.js'
 import { literalSearch, objectId, searchQuery } from './recordFilters.js'
 
 const createSchema = z.object({
   itemType: z.enum([...Object.keys(STOCK_UNITS), 'animal', 'other']),
+  cropKey: z.string().trim().min(1).max(200).nullish(),
   animalId: objectId.nullish(),
   enclosureId: objectId.nullish(),
   description: z.string().optional(),
@@ -35,7 +37,10 @@ export async function getSaleStock(req, res, next) {
     if (!scope.branchId && branchId && branchId !== 'all') {
       scope.branchId = branchId === 'unassigned' ? null : new mongoose.Types.ObjectId(branchId)
     }
-    res.json({ stock: await productionStock(scope) })
+    const [stock, crops] = await Promise.all([productionStock(scope), cropStock(scope)])
+    stock.harvest.crops = crops.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+    stock.harvest.available = crops.reduce((available, crop) => available + crop.available, 0)
+    res.json({ stock })
   } catch (err) { next(err) }
 }
 
@@ -50,7 +55,7 @@ export async function listSales(req, res, next) {
     if (dateFrom || dateTo) filter.date = { ...(dateFrom && { $gte: dateFrom }), ...(dateTo && { $lte: dateTo }) }
     if (search) {
       const match = literalSearch(search)
-      filter.$or = ['buyer', 'buyerContact', 'invoiceNo', 'notes', 'animalName', 'enclosureName'].map(field => ({ [field]: match }))
+      filter.$or = ['buyer', 'buyerContact', 'invoiceNo', 'notes', 'animalName', 'enclosureName', 'cropName'].map(field => ({ [field]: match }))
     }
 
     const sales = await Sale.find(filter).sort({ date: -1, _id: -1 }).lean()
@@ -110,10 +115,13 @@ async function writeSale(req, operation) {
     if (!row) reject(404, 'Sale not found')
     const oldType = row.itemType
     const oldQuantity = row.quantity
+    const oldBranch = row.branchId
+    const oldCrop = row.cropKey
     const oldId = oldType === 'animal' ? row.enclosureId : null
     const oldAnimal = oldType === 'animal' ? row.animalId : null
     if (input) row.set(input)
-    const sourceChanged = row.isNew || ['itemType', 'branchId', 'enclosureId', 'animalId'].some(field => row.isModified(field))
+    if (input && row.itemType !== 'harvest') row.cropKey = null
+    const sourceChanged = row.isNew || ['itemType', 'branchId', 'enclosureId', 'animalId', 'cropKey'].some(field => row.isModified(field))
     const isLive = input && row.itemType === 'animal'
 
     if (input) {
@@ -154,9 +162,20 @@ async function writeSale(req, operation) {
     if ((!input || changesStock) && (usesStock || Object.hasOwn(STOCK_UNITS, oldType))) {
       await lockStock(row.farmId, session)
     }
+    if (input && sourceChanged) {
+      row.cropName = ''
+      if (row.itemType === 'harvest' && row.cropKey) {
+        const harvest = await Production.findOne({
+          farmId: row.farmId, branchId: row.branchId, type: 'harvest', cropKey: row.cropKey,
+        }, 'cropName').session(session)
+        if (!harvest) reject(409, 'Choose a crop with harvest stock in this branch')
+        row.cropName = harvest.cropName
+      }
+    }
     if (input) await row.save({ session })
     else await row.deleteOne({ session })
-    if (usesStock && changesStock) await checkStock(row.farmId, row.branchId, row.itemType, session)
+    if (usesStock && (oldType !== row.itemType || oldCrop !== row.cropKey || String(oldBranch) !== String(row.branchId) ||
+        row.quantity > oldQuantity)) await checkStock(row.farmId, row.branchId, row.itemType, session, row.cropKey)
     return row
   })
 }

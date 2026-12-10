@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Plus, Search, Pencil, Trash2, Milk, Egg, Weight, Heart, Baby, Skull,
@@ -103,7 +103,7 @@ export default function ProductionPage() {
     try {
       const { production: rows } = await productionPage(filters)
       const columns = {
-        date: 'Date', type: 'Type', enclosureName: 'Enclosure', animalName: 'Animal', session: 'Session',
+        date: 'Date', type: 'Type', enclosureName: 'Enclosure', animalName: 'Animal', cropFieldName: 'Crop field', cropName: 'Crop', session: 'Session',
         quantity: 'Quantity', unit: 'Unit', meatYieldKg: 'Meat Yield (kg)', harvestedHeads: 'Harvested Headcount',
         quality: 'Quality', recorder: 'Recorder', notes: 'Notes',
       }
@@ -235,7 +235,7 @@ export default function ProductionPage() {
                   <tr>
                     <th className="px-4 py-3 font-semibold">{t('production.date')}</th>
                     <th className="px-4 py-3 font-semibold">{t('production.type')}</th>
-                    <th className="px-4 py-3 font-semibold">Habitat / Animal</th>
+                    <th className="px-4 py-3 font-semibold">{t('crops.source')}</th>
                     <th className="px-4 py-3 text-right font-semibold">{t('production.quantity')}</th>
                     <th className="px-4 py-3 text-right font-semibold">Meat Yield</th>
                     <th className="px-4 py-3 font-semibold">{t('production.session')}</th>
@@ -260,8 +260,10 @@ export default function ProductionPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-forest-700/80">
-                          <div className="font-medium text-forest-950">{r.enclosureName || r.animalName || '—'}</div>
-                          {r.enclosureName && r.animalName && (
+                          {r.cropCycleId ? <Link to={'/dashboard/crops/' + r.cropCycleId} className="font-medium text-forest-800 hover:underline">
+                            {r.cropName}<small className="block">{r.cropFieldName}</small>
+                          </Link> : <div className="font-medium text-forest-950">{r.enclosureName || r.animalName || '—'}</div>}
+                          {!r.cropCycleId && r.enclosureName && r.animalName && (
                             <div className="text-[11px] text-forest-500 font-normal">{r.animalName}</div>
                           )}
                         </td>
@@ -280,14 +282,15 @@ export default function ProductionPage() {
                         <td className="px-4 py-3 text-xs text-forest-700/60">{sess?.label || '—'}</td>
                         <td className="px-4 py-3 text-xs text-forest-700/60">{r.recorder || '—'}</td>
                         <td className="px-4 py-3 text-right">
-                          <div className="flex justify-end gap-1">
+                          {r.cropCycleId ? <Link className="text-xs font-semibold text-forest-700 hover:underline"
+                            to={'/dashboard/crops/' + r.cropCycleId}>{t('crops.manageHarvest')}</Link> : <div className="flex justify-end gap-1">
                             {canEdit && <button onClick={() => { setEditing(r); setDialogOpen(true) }} className="rounded-lg p-1.5 hover:bg-sage text-forest-700" aria-label={t('common.edit')}>
                               <Pencil className="h-4 w-4" />
                             </button>}
                             {canDelete && <button onClick={() => setConfirm({ open: true, row: r, loading: false })} className="rounded-lg p-1.5 hover:bg-red-50 text-red-600" aria-label={t('common.delete')}>
                               <Trash2 className="h-4 w-4" />
                             </button>}
-                          </div>
+                          </div>}
                         </td>
                       </tr>
                     )

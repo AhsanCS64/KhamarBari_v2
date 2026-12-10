@@ -94,9 +94,9 @@ export default function SignupPage() {
           {serverError === 'This contact number is already registered' ? t('authExtra.alreadyRegistered') : serverError}
         </p>}
         {step === 1 ? <>
-          <div className="account-grid" key="farm">
-            {field('farmName', { autoComplete: 'organization' })}
-            {field('license')}
+          <div className="account-grid account-farm-fields" key="farm">
+            {field('farmName', { autoComplete: 'organization', mobileFull: true })}
+            {field('license', { mobileFull: true })}
             {field('division', { options: DIVISIONS }, { onChange: () => {
               setValue('district', ''); setValue('zilla', ''); setValue('upazila', '')
             } })}

@@ -7,6 +7,7 @@ import { adjustHabitat, checkBranch, reject, scoped, writeRecord } from './herdR
 import { ACTIVITY_SPECIES, FEMALE_ACTIVITIES, PRODUCTION_UNITS, headcountDelta, meatCategory } from './productionRules.js'
 import { checkStock, lockStock, productionOutput } from './productionStock.js'
 import { limitQuery, literalSearch, objectId, pageQuery, searchQuery } from './recordFilters.js'
+import { getCropCycle, touchCropCycle, validateCropEntry } from './cropRecords.js'
 
 const types = z.enum(Object.keys(PRODUCTION_UNITS))
 const dateKey = z.string().date()
@@ -25,6 +26,7 @@ const createSchema = z.object({
   harvestedHeads: z.coerce.number().int().positive().safe().nullish(),
   branchId: objectId.nullish(),
 })
+const cropInput = createSchema.pick({ date: true, quantity: true, recorder: true, notes: true })
 
 async function addHabitatNames(rows, farmId) {
   const ids = [...new Set(rows.filter(row => row.enclosureId && !row.enclosureName).map(row => String(row.enclosureId)))]
@@ -55,6 +57,7 @@ export async function listProduction(req, res, next) {
       const habitats = await Enclosure.find({ ...scoped(req.user), name: match }, '_id').lean()
       filter.$or = [
         { animalName: match }, { enclosureName: match }, { notes: match }, { recorder: match },
+        { cropName: match }, { cropFieldName: match },
         { enclosureId: { $in: habitats.map(row => row._id) } },
       ]
     }
@@ -120,19 +123,32 @@ async function resolveSource(row, user, session) {
   }
 }
 
-async function writeProduction(req, operation) {
+export async function writeProduction(req, operation, cropCycleId = null) {
   const scope = scoped(req.user)
-  const input = operation === 'delete' ? null
-    : (operation === 'create' ? createSchema : createSchema.partial()).parse(req.body)
+  const schema = cropCycleId ? cropInput : createSchema
+  const input = operation === 'delete' ? null : (operation === 'create' ? schema : schema.partial()).parse(req.body)
   return writeRecord(async session => {
+    const cycle = cropCycleId ? await getCropCycle(objectId.parse(cropCycleId), req.user, session) : null
     const row = operation === 'create' ? new Production({ farmId: req.user.farmId })
       : await Production.findOne({ ...scope, _id: req.params.id }).session(session)
-    if (!row) reject(404, 'Production record not found')
+    if (!row || (cycle && !row.isNew && String(row.cropCycleId) !== String(cycle._id))) reject(404, 'Production record not found')
+    if (row.cropCycleId && !cycle) reject(409, 'Manage this harvest from its crop cycle')
     const oldId = row.enclosureId
     const oldDelta = row.isNew ? 0 : headcountDelta(row)
     const oldAnimalId = row.animalId
     const oldOutput = row.isNew ? null : productionOutput(row)
     if (input) row.set(input)
+    if (cycle) {
+      if (input) {
+        if (!['growing', 'completed'].includes(cycle.status)) reject(409, 'Choose a planted crop cycle')
+        validateCropEntry(cycle, row.date)
+        row.set({
+          type: 'harvest', unit: 'kg', branchId: cycle.branchId, cropCycleId: cycle._id,
+          cropKey: cycle.cropKey, cropName: cycle.cropName, cropFieldName: cycle.fieldName,
+        })
+      }
+      await touchCropCycle(cycle, session)
+    }
     const locationChanged = row.isNew || ['type', 'branchId', 'enclosureId', 'animalId'].some(field => row.isModified(field))
     if (input && row.type !== 'harvest') row.harvestedHeads = null
     if (input && locationChanged && row.type === 'harvest' && row.animalId && row.harvestedHeads == null) row.harvestedHeads = 1
@@ -154,7 +170,7 @@ async function writeProduction(req, operation) {
       if (!restored.modifiedCount) reject(409, 'The linked animal can no longer be restored')
       row.retiredAnimal = false
     }
-    if (input && sourceChanged) await resolveSource(row, req.user, session)
+    if (input && sourceChanged && !cycle) await resolveSource(row, req.user, session)
     if (input) {
       if (row.type !== 'slaughter') row.meatYieldKg = null
       if (row.type !== 'milk' && row.type !== 'egg') {
@@ -171,7 +187,7 @@ async function writeProduction(req, operation) {
       await adjustHabitat(newId, newDelta, req.user, session)
     }
     const newOutput = input ? productionOutput(row) : null
-    const sameStock = oldOutput && newOutput && oldOutput.item === newOutput.item &&
+    const sameStock = oldOutput && newOutput && oldOutput.item === newOutput.item && oldOutput.cropKey === newOutput.cropKey &&
       String(oldOutput.branchId) === String(newOutput.branchId)
     if ((oldOutput || newOutput) && (!sameStock || oldOutput.quantity !== newOutput.quantity)) {
       await lockStock(row.farmId, session)
@@ -179,7 +195,7 @@ async function writeProduction(req, operation) {
     if (input) await row.save({ session })
     else await row.deleteOne({ session })
     if (oldOutput && (!sameStock || oldOutput.quantity > newOutput.quantity)) {
-      await checkStock(row.farmId, oldOutput.branchId, oldOutput.item, session)
+      await checkStock(row.farmId, oldOutput.branchId, oldOutput.item, session, oldOutput.cropKey)
     }
     return row
   })

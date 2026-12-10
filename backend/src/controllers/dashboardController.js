@@ -59,9 +59,12 @@ async function finances(scope, today) {
 
 async function recentActivity(scope) {
   async function latest(model, type, field, filter) {
-    const records = await model.find({ ...filter, createdAt: { $ne: null } }, { [field]: 1, createdAt: 1 })
+    const projection = { [field]: 1, createdAt: 1, ...(type === 'production' && { cropCycleId: 1, cropName: 1 }) }
+    const records = await model.find({ ...filter, createdAt: { $ne: null } }, projection)
       .sort({ createdAt: -1, _id: -1 }).limit(ACTIVITY_LIMIT).lean()
-    return records.map((r) => ({ id: r._id, type, label: r[field] || '', createdAt: r.createdAt }))
+    return records.map(r => r.cropCycleId ? {
+      id: r._id, type: 'crop', label: r.cropName, cropCycleId: r.cropCycleId, createdAt: r.createdAt,
+    } : { id: r._id, type, label: r[field] || '', createdAt: r.createdAt })
   }
   const results = await Promise.all([
     latest(Animal, 'animal', 'tag', { ...scope, status: 'active' }),
