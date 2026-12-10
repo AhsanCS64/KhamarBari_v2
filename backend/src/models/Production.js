@@ -22,4 +22,6 @@ const productionSchema = new mongoose.Schema(
   { timestamps: true }
 )
 productionSchema.index({ farmId: 1, date: -1 })
+productionSchema.index({ farmId: 1, createdAt: -1, _id: -1 })
+
 export const Production = mongoose.model('Production', productionSchema)

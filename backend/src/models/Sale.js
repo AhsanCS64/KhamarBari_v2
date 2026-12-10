@@ -25,4 +25,6 @@ const saleSchema = new mongoose.Schema(
   { timestamps: true }
 )
 saleSchema.index({ farmId: 1, date: -1 })
+saleSchema.index({ farmId: 1, createdAt: -1, _id: -1 })
+
 export const Sale = mongoose.model('Sale', saleSchema)

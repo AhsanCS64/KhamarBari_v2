@@ -30,4 +30,6 @@ const expenseSchema = new mongoose.Schema(
 expenseSchema.index({ farmId: 1, date: -1 })
 expenseSchema.index({ farmId: 1, category: 1 })
 
+expenseSchema.index({ farmId: 1, createdAt: -1, _id: -1 })
+
 export const Expense = mongoose.model('Expense', expenseSchema)
