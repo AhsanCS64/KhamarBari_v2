@@ -507,6 +507,7 @@
     "operations": "Operations",
     "finance": "Finance",
     "farmAccount": "Farm account",
+    "roles": { "owner": "Owner", "admin": "Administrator", "manager": "Branch manager", "worker": "Farm worker" },
     "navigation": "Main navigation",
     "loading": "Loading…",
     "skip": "Skip to content",

@@ -33,11 +33,52 @@ function FieldScene() {
   )
 }
 
+function RailLight() {
+  const light = useRef(null)
+  useEffect(() => {
+    const spot = light.current
+    const rail = spot.parentElement
+    const media = window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
+    let frame = 0
+    let bounds, x, y
+    function move(event) {
+      if (!media.matches || event.pointerType === 'touch') return
+      bounds ??= rail.getBoundingClientRect()
+      x = event.clientX - bounds.left
+      y = event.clientY - bounds.top
+      if (!frame) frame = requestAnimationFrame(() => {
+        spot.style.transform = `translate3d(${x}px, ${y}px, 0)`
+        spot.style.opacity = '1'
+        frame = 0
+      })
+    }
+    function clear() {
+      cancelAnimationFrame(frame)
+      frame = 0
+      bounds = null
+      spot.style.opacity = '0'
+    }
+    rail.addEventListener('pointermove', move, { passive: true })
+    rail.addEventListener('pointerleave', clear)
+    media.addEventListener('change', clear)
+    window.addEventListener('resize', clear)
+    return () => {
+      clear()
+      rail.removeEventListener('pointermove', move)
+      rail.removeEventListener('pointerleave', clear)
+      media.removeEventListener('change', clear)
+      window.removeEventListener('resize', clear)
+    }
+  }, [])
+  return <span ref={light} className="farm-rail-light" aria-hidden="true" />
+}
+
 function Rail({ mobile = false, collapsed = false, onClose }) {
   const { t } = useTranslation()
   const farmName = useAuthStore((s) => s.farm?.name)
   const user = useAuthStore((s) => s.user)
   const [tip, setTip] = useState(null)
+  useEffect(() => { setTip(null) }, [collapsed])
   function showTip(event) {
     if (!collapsed || event.pointerType === 'touch') return
     const link = event.currentTarget
@@ -59,6 +100,7 @@ function Rail({ mobile = false, collapsed = false, onClose }) {
   return (
     <>
       <div className="farm-rail" data-collapsed={collapsed} onKeyDown={(e) => { if (e.key === 'Escape' && tip) hideTip() }}>
+        {!mobile && !collapsed && <RailLight />}
         <Sun className="farm-rail-sun" strokeWidth={0.7} aria-hidden="true" />
         {!collapsed && <FieldScene />}
         <div className="farm-brand-row">
@@ -139,7 +181,7 @@ export default function AppSidebar({ mode, collapsed, toggleRail }) {
   const toggleLabel = t(collapsed ? 'sidebar.expand' : 'sidebar.collapse')
   return mode !== 'drawer' ? (
     <aside id="farm-navigation" className="farm-desktop-rail">
-      <Rail key={String(collapsed)} collapsed={collapsed} />
+      <Rail collapsed={collapsed} />
       <button className="farm-rail-edge" type="button" onClick={toggleRail} aria-expanded={!collapsed}
         aria-controls="farm-navigation" aria-label={toggleLabel} title={toggleLabel + ' (Ctrl+B)'}>
         {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}

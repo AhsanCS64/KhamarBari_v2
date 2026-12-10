@@ -139,7 +139,7 @@
   .farm-panel { padding: 16px 14px 0; }
   .farm-metric { padding: 13px; }
 }
-@media (min-width: 768px) and (max-width: 945px), (max-width: 650px) {
+@container farm-content (max-width: 710px) {
   .farm-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .farm-analysis, .farm-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .farm-health-body { flex-direction: row; gap: clamp(24px, 8vw, 64px); justify-content: center; padding: 8px 0 20px; }
@@ -166,4 +166,10 @@
   .farm-metric { padding: 12px; }
   .farm-update { font-size: 10px; gap: 1px; }
   .farm-x-label { font-size: 9px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 960px) {
+  .farm-hero { min-height: 150px; }
+  .farm-hero-content { padding-block: 16px; }
+  .farm-dashboard .farm-hero h1 { font-size: 36px; }
+  .farm-hero-actions { margin-top: 12px; }
 }
