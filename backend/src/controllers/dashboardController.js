@@ -45,8 +45,14 @@ async function finances(scope, today) {
     ]),
   ])
   const byDate = new Map(days.map((row) => [row.date, row]))
-  for (const row of sales) byDate.get(row._id).income += row.amount
-  for (const row of [...expenses, ...payments, ...bills]) byDate.get(row._id).expense += row.amount
+  for (const { _id, amount } of sales) {
+    const day = byDate.get(_id)
+    if (day) day.income += amount
+  }
+  for (const { _id, amount } of [...expenses, ...payments, ...bills]) {
+    const day = byDate.get(_id)
+    if (day) day.expense += amount
+  }
   return days
 }
 
