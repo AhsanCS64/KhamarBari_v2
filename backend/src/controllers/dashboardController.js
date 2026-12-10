@@ -123,19 +123,28 @@ async function livestock(scope) {
 }
 
 async function stockAndBills(scope) {
-  const low = { $expr: { $lte: [{ $ifNull: ['$quantity', 0] }, { $ifNull: ['$minimumThreshold', 0] }] } }
-  const [items, lowCount, lowItems, overdueCount, overdueBills] = await Promise.all([
-    Inventory.countDocuments(scope),
-    Inventory.countDocuments({ ...scope, ...low }),
-    Inventory.find({ ...scope, ...low }, 'name quantity unit minimumThreshold').sort({ _id: -1 }).limit(ALERT_LIMIT).lean(),
-    Utility.countDocuments({ ...scope, status: 'overdue' }),
-    Utility.find({ ...scope, status: 'overdue' }, 'type').sort({ _id: -1 }).limit(ALERT_LIMIT).lean(),
+  const [[inventory], [bills]] = await Promise.all([
+    Inventory.aggregate([
+      { $match: scope },
+      { $project: { name: 1, quantity: 1, unit: 1, minimumThreshold: 1,
+        low: { $lte: [{ $ifNull: ['$quantity', 0] }, { $ifNull: ['$minimumThreshold', 0] }] } } },
+      { $facet: {
+        counts: [{ $group: { _id: null, items: { $sum: 1 }, lowCount: { $sum: { $cond: ['$low', 1, 0] } } } }],
+        alerts: [{ $match: { low: true } }, { $sort: { _id: -1 } }, { $limit: ALERT_LIMIT }],
+      } },
+    ]),
+    Utility.aggregate([
+      { $match: { ...scope, status: 'overdue' } },
+      { $project: { type: 1 } },
+      { $facet: { counts: [{ $count: 'total' }], alerts: [{ $sort: { _id: -1 } }, { $limit: ALERT_LIMIT }] } },
+    ]),
   ])
+  const { items = 0, lowCount = 0 } = inventory.counts[0] || {}
   return {
-    items, lowCount, alertCount: lowCount + overdueCount,
+    items, lowCount, alertCount: lowCount + (bills.counts[0]?.total || 0),
     alerts: [
-      ...lowItems.map((r) => ({ id: r._id, kind: 'stock', severity: 'medium', label: r.name, quantity: r.quantity || 0, unit: r.unit, minimum: r.minimumThreshold || 0 })),
-      ...overdueBills.map((r) => ({ id: r._id, kind: 'bill', severity: 'medium', label: r.type })),
+      ...inventory.alerts.map((r) => ({ id: r._id, kind: 'stock', severity: 'medium', label: r.name, quantity: r.quantity || 0, unit: r.unit, minimum: r.minimumThreshold || 0 })),
+      ...bills.alerts.map((r) => ({ id: r._id, kind: 'bill', severity: 'medium', label: r.type })),
     ],
   }
 }

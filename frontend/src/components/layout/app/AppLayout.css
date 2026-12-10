@@ -61,7 +61,12 @@
 .farm-user { display: grid; place-items: center; height: 34px; width: 34px; border-radius: 50%; background: #e9eddc; border: 1px solid #d6deca; color: #3b522e; overflow: hidden; font-size: 11px; font-weight: 700; flex: none; }
 .farm-workspace :is(a, button):focus-visible { outline: 2px solid #688844; outline-offset: 3px; }
 .farm-rail :is(a, button):focus-visible { outline-color: #f0f6d5; }
-@media (max-width: 1050px) and (min-width: 768px) { .farm-rail { width: 184px; } }
+@media (max-width: 1050px) and (min-width: 768px) {
+  .farm-rail { width: 184px; }
+  .farm-brand-row { padding-inline: 13px; }
+  .farm-brand { font-size: 20px; gap: 7px; }
+  .farm-brand-mark { width: 32px; height: 32px; }
+}
 @media (max-width: 767px) {
   .farm-desktop-rail, .farm-menu-desktop, .farm-crumb-parent { display: none; }
   .farm-menu-mobile { display: grid; }

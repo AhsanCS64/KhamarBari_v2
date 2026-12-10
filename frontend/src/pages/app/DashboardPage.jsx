@@ -14,6 +14,8 @@ import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import fieldSmall from '@/assets/farm-fields-640.webp'
 import fieldWide from '@/assets/farm-fields-1280.webp'
+import fieldAvifSmall from '@/assets/farm-fields-640.avif'
+import fieldAvifWide from '@/assets/farm-fields-1280.avif'
 import './DashboardPage.css'
 
 const forms = {
@@ -152,7 +154,12 @@ export default function DashboardPage() {
   return (
     <article className="farm-dashboard">
       <header className="farm-hero">
-        <picture><source media="(max-width: 767px)" srcSet={fieldSmall} /><img src={fieldWide} alt="" width="1280" height="427" fetchpriority="high" /></picture>
+        <picture>
+          <source type="image/avif" media="(max-width: 767px)" srcSet={fieldAvifSmall} />
+          <source type="image/avif" srcSet={fieldAvifWide} />
+          <source media="(max-width: 767px)" srcSet={fieldSmall} />
+          <img src={fieldWide} alt="" width="1280" height="427" fetchpriority="high" />
+        </picture>
         <div className="farm-hero-content">
           <p className="farm-date"><CalendarDays size={14} />{date.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
           <h1>{t('overview.title')}</h1>
