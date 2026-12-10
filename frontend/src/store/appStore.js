@@ -24,12 +24,14 @@ export const useAppStore = create((set) => ({
 
   // Desktop / Tablet collapsible rail state
   sidebarCollapsed: preferences.sidebarCollapsed || false,
-  toggleSidebarCollapsed: () =>
+  tabletSidebarCollapsed: preferences.tabletSidebarCollapsed ?? true,
+  toggleSidebarCollapsed: (tablet = false) =>
     set((s) => {
-      const next = !s.sidebarCollapsed
+      const key = tablet ? 'tabletSidebarCollapsed' : 'sidebarCollapsed'
+      const next = !s[key]
       const current = storage.get('preferences', {}) || {}
-      storage.set('preferences', { ...current, sidebarCollapsed: next })
-      return { sidebarCollapsed: next }
+      storage.set('preferences', { ...current, [key]: next })
+      return { [key]: next }
     }),
   setSidebarCollapsed: (collapsed) => {
     const current = storage.get('preferences', {}) || {}

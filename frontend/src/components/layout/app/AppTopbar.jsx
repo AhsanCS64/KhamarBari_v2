@@ -10,7 +10,7 @@ import { useAppStore } from '@/store/appStore'
 
 const CreateBranchDialog = lazy(() => import('@/components/branch/CreateBranchDialog'))
 
-export default function AppTopbar() {
+export default function AppTopbar({ collapsed, toggleRail }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -19,9 +19,7 @@ export default function AppTopbar() {
   const setBranch = useAppStore((s) => s.setBranch)
   const refreshBranches = useAppStore((s) => s.refreshBranches)
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
-  const collapsed = useAppStore((s) => s.sidebarCollapsed)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
-  const toggleCollapsed = useAppStore((s) => s.toggleSidebarCollapsed)
   const [branchOpen, setBranchOpen] = useState(false)
   const page = pathname.split('/').filter(Boolean).at(-1)
   const pageName = page === 'profile' ? t('profile.title') : t('sidebar.' + page)
@@ -34,7 +32,7 @@ export default function AppTopbar() {
     <header className="farm-topbar">
       <div className="farm-crumbs">
         <button className="farm-menu-mobile" type="button" onClick={toggleSidebar} aria-controls="farm-drawer" aria-expanded={sidebarOpen} aria-label={t('sidebar.toggle')}><Menu size={20} /></button>
-        <button className="farm-menu-desktop" type="button" onClick={toggleCollapsed} aria-controls="farm-navigation" aria-expanded={!collapsed} aria-label={t(collapsed ? 'sidebar.expand' : 'sidebar.collapse')} title={t('sidebar.toggle') + ' (Ctrl+B)'}><PanelLeft size={18} /></button>
+        <button className="farm-menu-desktop" type="button" onClick={toggleRail} aria-controls="farm-navigation" aria-expanded={!collapsed} aria-label={t(collapsed ? 'sidebar.expand' : 'sidebar.collapse')} title={t('sidebar.toggle') + ' (Ctrl+B)'}><PanelLeft size={18} /></button>
         <span className="farm-crumb-parent">{t('overview.workspace')}</span><ChevronRight size={13} className="farm-crumb-parent" />
         <strong>{pageName}</strong>
       </div>
