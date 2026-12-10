@@ -1262,8 +1262,9 @@ function RiversidePond({ x, y, scale = 1, mood, reducedMotion }) {
 }
 
 // ─── Main component ─────────────────────────────────────────────────────────
-export default function AtmosphericBackdrop({ mood = 'morning' }) {
-  const reducedMotion = useReducedMotion()
+export default function AtmosphericBackdrop({ mood = 'morning', still = false }) {
+  const prefersReducedMotion = useReducedMotion()
+  const reducedMotion = still || prefersReducedMotion
   const theme = THEMES[mood] ?? THEMES.morning
   const svgProps = {
     viewBox: `0 0 ${VB_W} ${VB_H}`,

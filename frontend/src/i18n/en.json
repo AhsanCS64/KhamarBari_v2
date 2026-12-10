@@ -1,9 +1,56 @@
 {
+  "publicSite": {
+    "landscapeTitle": "A day on the farm",
+    "landscapeDescription": "An illustrated river valley with a windmill, grazing animals and fields on both banks.",
+    "visitPasture": "Visit the pasture",
+    "stillView": "Still view",
+    "headline": "Your farm,",
+    "highlight": "in focus.",
+    "intro": "Keep livestock, production, expenses and people in one workspace, from the first entry of the day to your end-of-month reports.",
+    "createFarm": "Create a farm account",
+    "create": "Create account",
+    "signIn": "Sign in",
+    "explore": "Explore features",
+    "scene": "Animated farm",
+    "sceneIntro": "Explore the illustrated pasture. Select an animal or change the light to see the scene respond.",
+    "records": "Inside the workspace",
+    "recordsIntro": "Keep records for each branch and review the details of a day’s work.",
+    "livestock": {
+      "title": "Livestock & production",
+      "body": "Keep animal profiles, assign enclosures and record what your farm produces."
+    },
+    "supplies": {
+      "title": "Stock & supplies",
+      "body": "Record incoming and outgoing stock and review each item’s movement history."
+    },
+    "people": {
+      "title": "People & payroll",
+      "body": "Keep worker details, mark attendance and record payments by branch."
+    },
+    "finance": {
+      "title": "Sales & expenses",
+      "body": "Log sales and expenses, then review income and spending in your reports."
+    },
+    "team": "Meet the team",
+    "loginIntro": "Sign in with the mobile number registered to your farm.",
+    "signupIntro": "Add your farm details, then set up the owner’s sign-in.",
+    "farmDetails": "Farm details",
+    "ownerDetails": "Owner & sign-in",
+    "one": "01",
+    "two": "02",
+    "choose": "Select…",
+    "back": "Back",
+    "continue": "Continue",
+    "logoFormat": "Choose a PNG or JPG image.",
+    "logoRead": "The image could not be read. Please choose it again.",
+    "recovery": "Contact your farm administrator for help regaining access to your account."
+  },
   "brand": {
     "name": "KhamarBari",
     "tagline": "Modern Farm Management"
   },
   "nav": {
+    "farmScene": "Farm Scene",
     "home": "Home",
     "about": "About Us",
     "contact": "Contact Us",

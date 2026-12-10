@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/authStore'
 const PublicLayout = lazy(() => import('@/components/layout/PublicLayout'))
 const AppLayout = lazy(() => import('@/components/layout/app/AppLayout'))
 const HomePage = lazy(() => import('@/pages/public/HomePage'))
+const FarmScenePage = lazy(() => import('@/pages/public/FarmScenePage'))
 const AboutPage = lazy(() => import('@/pages/public/AboutPage'))
 const ContactPage = lazy(() => import('@/pages/public/ContactPage'))
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
@@ -51,6 +52,7 @@ const router = createBrowserRouter([
     element: <PublicLayout />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'farm-scene', element: <FarmScenePage /> },
       { path: 'about', element: <AboutPage /> },
       { path: 'contact', element: <ContactPage /> },
     ],

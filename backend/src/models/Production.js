@@ -5,6 +5,7 @@ const productionSchema = new mongoose.Schema(
     farmId: { type: mongoose.Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
     branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', default: null, index: true },
     type: { type: String, required: true },
+    retiredAnimal: { type: Boolean, default: false },
     animalId: { type: mongoose.Schema.Types.ObjectId, ref: 'Animal', default: null },
     enclosureId: { type: mongoose.Schema.Types.ObjectId, ref: 'Enclosure', default: null },
     animalName: { type: String, trim: true },

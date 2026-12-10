@@ -1,0 +1,27 @@
+.farm-brand { display: inline-flex; align-items: center; gap: .48rem; width: fit-content; color: #203e2c; font-size: 1.35rem; letter-spacing: -.055em; font-weight: 700; line-height: 1; }
+.farm-brand img { object-fit: contain; flex: none; }
+.public-bar, .public-footer { background: #fbfaf5; color: #273e2c; }
+.public-bar { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid #e1e3d8; }
+.public-bar-inner, .footer-inner { width: min(1320px, 92%); margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.public-bar-inner { min-height: 74px; }
+.public-links, .public-actions, .footer-links { display: flex; align-items: center; gap: clamp(14px, 2.4vw, 38px); font-size: .865rem; font-weight: 550; }
+.public-links a { padding: .6rem 0; }
+.public-links a[aria-current='page'] { text-decoration: underline; text-underline-offset: .45rem; text-decoration-color: #7a8d5d; }
+.public-links a:hover, .footer-links a:hover, .public-actions > a:first-of-type:hover { text-decoration: underline; text-underline-offset: .3em; }
+.public-actions { gap: 1rem; }
+.public-join { display: inline-flex; gap: .55rem; align-items: center; background: #224532; color: white; padding: .72rem 1.15rem; border-radius: .45rem; }
+.public-join:hover { background: #315a40; }
+.public-menu, .public-mobile { display: none; }
+.public-footer { border-top: 1px solid #d9ded1; }
+.footer-inner { padding-block: 2rem; }
+.footer-inner small { color: #596553; }
+@media(max-width: 760px) {
+ .public-bar-inner { min-height: 64px; gap: .5rem; }
+ .public-menu { display: grid; place-items: center; width: 40px; height: 40px; }
+ .public-links, .public-actions > a { display: none; }
+ .public-actions { gap: .3rem; }
+ .public-mobile { position: absolute; inset: 100% 0 auto; display: grid; gap: .2rem; padding: 1rem 4%; background: #fbfaf5; box-shadow: 0 12px 20px #1527191a; }
+ .public-mobile a { padding: .7rem; }
+ .footer-inner { flex-wrap: wrap; }
+ .footer-links { flex-wrap: wrap; }
+}

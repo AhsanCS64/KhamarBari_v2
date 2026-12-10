@@ -1,9 +1,10 @@
+import { adjustHabitat, reject, scoped, writeRecord } from './herdRecords.js'
 import { z } from 'zod'
 import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
 
 const createSchema = z.object({
-  tag: z.string().min(1),
+  tag: z.string().trim().min(1),
   name: z.string().optional(),
   species: z.string().min(1),
   breed: z.string().optional(),
@@ -15,7 +16,7 @@ const createSchema = z.object({
   health: z.enum(['healthy', 'watch', 'treatment', 'quarantine']).optional(),
   source: z.string().optional(),
   notes: z.string().optional(),
-  branchId: z.string().optional(),
+  branchId: z.string().nullable().optional(),
   enclosureId: z.string().optional().nullable(),
 })
 
@@ -53,100 +54,70 @@ export async function listAnimals(req, res, next) {
   }
 }
 
-// POST /api/animals
+async function checkLocation(data, user, session) {
+  if (scoped(user).branchId) {
+    if (data.branchId && String(data.branchId) !== String(user.branchId)) reject(403, 'Branch mismatch')
+    data.branchId = user.branchId
+  }
+  if (!data.enclosureId) return
+  const habitat = await Enclosure.findOne({ ...scoped(user), _id: data.enclosureId }).session(session)
+  if (!habitat) reject(404, 'Habitat not found')
+  if (data.branchId && String(habitat.branchId) !== String(data.branchId)) reject(409, 'Habitat belongs to another branch')
+  if (habitat.speciesId !== data.species) reject(409, 'Species does not match this habitat')
+  data.branchId = habitat.branchId
+}
+
 export async function createAnimal(req, res, next) {
-  let reservedEnclosureFilter = null
   try {
-    const data = createSchema.parse(req.body)
-    if (req.user.role === 'manager' && req.user.branchId) {
-      if (data.branchId && data.branchId !== req.user.branchId.toString()) {
-        return res.status(403).json({ error: 'You can only add animals to your assigned branch' })
-      }
-      data.branchId = req.user.branchId.toString()
-    }
-    
-    const existing = await Animal.findOne({ farmId: req.user.farmId, tag: data.tag })
-    if (existing) return res.status(409).json({ error: 'An animal with this tag already exists.' })
-
-    if (data.enclosureId) {
-      const enclosureFilter = {
-        _id: data.enclosureId,
-        farmId: req.user.farmId,
-      }
-      if (req.user.role === 'manager' && req.user.branchId) enclosureFilter.branchId = req.user.branchId
-      else if (data.branchId) enclosureFilter.branchId = data.branchId
-      const enclosure = await Enclosure.findOne(enclosureFilter)
-      if (!enclosure) return res.status(404).json({ error: 'Enclosure not found' })
-      if (!data.branchId && enclosure.branchId) data.branchId = enclosure.branchId.toString()
-
-      reservedEnclosureFilter = enclosureFilter
-      const reservation = await Enclosure.updateOne(
-        { ...enclosureFilter, occupied: { $lt: enclosure.capacity } },
-        { $inc: { occupied: 1 } }
-      )
-      if (reservation.modifiedCount !== 1) {
-        reservedEnclosureFilter = null
-        return res.status(409).json({ error: 'The enclosure has reached its capacity' })
-      }
-    }
-
-    const animal = await Animal.create({
-      farmId: req.user.farmId,
-      ...data,
+    const input = createSchema.extend({
+      tags: z.array(z.string().trim().min(1)).min(1).max(100).optional(),
+      alreadyCounted: z.boolean().optional(),
+    }).parse(req.body)
+    const { tags = [input.tag], alreadyCounted, ...fields } = input
+    if (new Set(tags).size !== tags.length) reject(400, 'Each animal needs a distinct tag')
+    const animal = await writeRecord(async (session) => {
+      const data = { ...fields }
+      await checkLocation(data, req.user, session)
+      if (alreadyCounted && !data.enclosureId) reject(400, 'Choose a habitat to tag existing animals')
+      const animals = await Animal.insertMany(tags.map(tag => ({ ...data, farmId: req.user.farmId, tag })), { session })
+      await adjustHabitat(data.enclosureId, alreadyCounted ? 0 : tags.length, req.user, session)
+      return animals[0]
     })
-    reservedEnclosureFilter = null
     res.status(201).json({ animal })
   } catch (err) {
-    if (reservedEnclosureFilter) {
-      await Enclosure.updateOne(
-        { ...reservedEnclosureFilter, occupied: { $gt: 0 } },
-        { $inc: { occupied: -1 } }
-      )
-    }
+    if (err.code === 11000) return res.status(409).json({ error: 'An animal with one of these tags already exists.' })
     next(err)
   }
 }
 
-// PATCH /api/animals/:id
 export async function updateAnimal(req, res, next) {
   try {
-    const data = updateSchema.parse(req.body)
-    const filter = { _id: req.params.id, farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) {
-      filter.branchId = req.user.branchId
-      if (data.branchId && data.branchId !== req.user.branchId.toString()) {
-        return res.status(403).json({ error: 'You can only update animals in your assigned branch' })
+    const patch = updateSchema.parse(req.body)
+    const animal = await writeRecord(async session => {
+      const row = await Animal.findOne({ ...scoped(req.user), _id: req.params.id }).session(session)
+      if (!row) reject(404, 'Animal not found')
+      const before = row.status === 'active' ? row.enclosureId : null
+      row.set(patch)
+      await checkLocation(row, req.user, session)
+      await row.save({ session })
+      const after = row.status === 'active' ? row.enclosureId : null
+      if (String(before) !== String(after)) {
+        await adjustHabitat(before, -1, req.user, session)
+        await adjustHabitat(after, 1, req.user, session)
       }
-    }
-    const animal = await Animal.findOneAndUpdate(
-      filter,
-      data,
-      { new: true, runValidators: true }
-    )
-    if (!animal) return res.status(404).json({ error: 'Animal not found' })
+      return row
+    })
     res.json({ animal })
-  } catch (err) {
-    next(err)
-  }
+  } catch (err) { next(err) }
 }
 
-// DELETE /api/animals/:id
 export async function deleteAnimal(req, res, next) {
   try {
-    const filter = { _id: req.params.id, farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    const animal = await Animal.findOneAndDelete({
-      ...filter,
+    await writeRecord(async session => {
+      const row = await Animal.findOneAndDelete({ ...scoped(req.user), _id: req.params.id }, { session })
+      if (!row) reject(404, 'Animal not found')
+      if (row.status === 'active') await adjustHabitat(row.enclosureId, -1, req.user, session)
     })
-    if (!animal) return res.status(404).json({ error: 'Animal not found' })
-    if (animal.enclosureId && animal.status === 'active') {
-      await Enclosure.updateOne(
-        { _id: animal.enclosureId, farmId: req.user.farmId, occupied: { $gt: 0 } },
-        { $inc: { occupied: -1 } }
-      )
-    }
     res.json({ message: 'Animal deleted successfully' })
-  } catch (err) {
-    next(err)
-  }
+  } catch (err) { next(err) }
 }

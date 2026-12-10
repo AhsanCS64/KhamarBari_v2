@@ -1,3 +1,4 @@
+import { listAnimals } from '@/services/animalsService'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -445,6 +446,14 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
 function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, onAddAnimal }) {
   const { t } = useTranslation()
   const [form, setForm] = useState(() => ({ ...enclosure }))
+  const [roster, setRoster] = useState(null)
+  useEffect(() => {
+    let active = true
+    listAnimals({ enclosureId: enclosure.id, status: 'active' }).then(result => {
+      if (active) setRoster(result)
+    })
+    return () => { active = false }
+  }, [enclosure.id])
   const type = ENCLOSURE_TYPES.find((item) => item.id === enclosure.type)
   const speciesOptions = SPECIES.filter((item) => item.enclosure === enclosure.type)
   const occupied = Number(form.occupied)
@@ -460,6 +469,7 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
     if (!valid) return
     onSave({
       ...form,
+      expectedUpdatedAt: enclosure.updatedAt,
       name: form.name.trim(),
       size: Number(form.size),
       capacity,
@@ -578,6 +588,12 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
               </button>
               <span className="ml-1 shrink-0 text-xs text-slate-soft">head</span>
             </div>
+            <details className="mt-3 text-sm">
+              <summary>Tagged animals {roster && !roster.error && (`(${roster.data.length})`)}</summary>
+              {roster?.error || (roster ? <ul className="mt-2 max-h-40 overflow-auto">
+                {roster.data.map(animal => <li key={animal.id}>{animal.tag} · {animal.species} · {animal.health}</li>)}
+              </ul> : 'Loading…')}
+            </details>
             {occupied > capacity && <p className="mt-2 text-xs font-medium text-alert-600">Headcount is above capacity. Lower it or increase capacity to save.</p>}
           </section>
 
@@ -854,7 +870,7 @@ export default function AnimalsPage() {
           />
         )}
       </AnimatePresence>
-      <AddAnimalModal
+      <AddAnimalModal key={animalEnclosure?.id || "closed"}
         open={Boolean(animalEnclosure)}
         onOpenChange={(open) => {
           if (!open) setAnimalEnclosure(null)

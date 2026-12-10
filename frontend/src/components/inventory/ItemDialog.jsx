@@ -82,6 +82,7 @@ export default function ItemDialog({ open, onOpenChange, editing, onSaved }) {
     setSubmitting(true)
     setServerError('')
     const payload = { ...values, farmId: farm.id }
+    if (editing) delete payload.quantity
     const { error } = editing
       ? await updateItem(editing.id, payload)
       : await createItem(payload)
@@ -140,7 +141,8 @@ export default function ItemDialog({ open, onOpenChange, editing, onSaved }) {
           <div className="grid sm:grid-cols-3 gap-4">
             <div>
               <Label>{t('inventory.quantity')}</Label>
-              <Input type="number" step="0.01" {...register('quantity')} className="mt-1.5" />
+              <Input type="number" step="0.01" readOnly={Boolean(editing)} {...register('quantity')} className="mt-1.5" />
+              {editing && <p className="mt-1 text-xs">Use a stock movement to change this balance.</p>}
               {errors.quantity && <p className="mt-1 text-xs text-red-600">{errors.quantity.message}</p>}
             </div>
             <div>

@@ -22,7 +22,7 @@ import { AlertTriangle, CheckCircle2, Warehouse, Beef, Info, Scissors, ShieldAle
 /* Types that reduce enclosure headcount */
 const REDUCES_HEAD = new Set(['death', 'slaughter'])
 /* Types that increase enclosure headcount */
-const INCREASES_HEAD = new Set(['birth', 'breeding'])
+
 
 const inferMeatType = (speciesId, enclosureType) => {
   if (speciesId === 'cow') return 'beef'
@@ -83,13 +83,13 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
 
   // Load branches, enclosures, and animals
   useEffect(() => {
-    if (!farm) return
+    if (!farm || !open) return
     listBranches(farm.id).then(({ data }) => setBranches(data || []))
     listEnclosures({ farmId: farm.id }).then(({ data }) => setEnclosures(data || []))
     listAnimals({ farmId: farm.id }).then(({ data }) => {
-      setAnimals((data || []).filter((a) => a.status !== 'sold' && a.status !== 'dead' && a.status !== 'slaughtered'))
+      setAnimals((data || []).filter((a) => a.status === 'active' || a.id === editing?.animalId))
     })
-  }, [farm])
+  }, [farm, open, editing])
 
   useEffect(() => {
     if (!open) return
@@ -147,7 +147,7 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
   // - Harvest: only ponds / aquaculture or field plots
   // - Slaughter: meat-yielding animals (cattle, goat, sheep, poultry, fish)
   const filteredEnclosures = enclosures.filter((e) => {
-    if (currentBranchId && currentBranchId !== 'none' && e.branchId && e.branchId !== currentBranchId) {
+    if (currentBranchId && currentBranchId !== 'none' && e.branchId !== currentBranchId) {
       return false
     }
 
@@ -179,7 +179,7 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
 
   // Auto-clear enclosure if type switch made previously selected enclosure incompatible
   useEffect(() => {
-    if (selectedEnclosureId && filteredEnclosures.length > 0) {
+    if (selectedEnclosureId && enclosures.length > 0) {
       const isStillValid = filteredEnclosures.some((e) => e.id === selectedEnclosureId)
       if (!isStillValid) {
         setValue('enclosureId', '')
@@ -190,9 +190,10 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
 
   // Filter animals based on branch and compatible species
   const filteredAnimals = animals.filter((a) => {
-    if (currentBranchId && currentBranchId !== 'none' && a.branchId && a.branchId !== currentBranchId) {
+    if (currentBranchId && currentBranchId !== 'none' && a.branchId !== currentBranchId) {
       return false
     }
+    if (selectedEnclosureId && a.enclosureId !== selectedEnclosureId) return false
     if (selectedEnclosure?.speciesId && a.species) {
       if (a.species !== selectedEnclosure.speciesId) return false
     }
@@ -205,14 +206,23 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
     return true
   })
 
+  const baseOccupancy = Number(selectedEnclosure?.occupied || 0) + (
+    editing && editing.enclosureId === selectedEnclosureId
+      ? REDUCES_HEAD.has(editing.type) ? editing.quantity : editing.type === 'birth' ? -editing.quantity : 0
+      : 0
+  )
   const onSubmit = async (values) => {
+    if (values.animalId && !filteredAnimals.some(animal => animal.id === values.animalId)) {
+      setServerError('Choose an animal from the selected branch and habitat, or clear the tag.')
+      return
+    }
     // If death or slaughter, validate against enclosure occupancy
     if (REDUCES_HEAD.has(values.type) && selectedEnclosure) {
-      if (Number(values.quantity) > Number(selectedEnclosure.occupied || 0)) {
+      if (Number(values.quantity) > baseOccupancy) {
         setServerError(
           values.type === 'slaughter'
-            ? `Processing quantity (${values.quantity}) cannot exceed current enclosure headcount (${selectedEnclosure.occupied}).`
-            : `Mortality quantity (${values.quantity}) cannot exceed current enclosure headcount (${selectedEnclosure.occupied}).`
+            ? `Processing quantity (${values.quantity}) cannot exceed current enclosure headcount (${baseOccupancy}).`
+            : `Mortality quantity (${values.quantity}) cannot exceed current enclosure headcount (${baseOccupancy}).`
         )
         return
       }
@@ -273,6 +283,8 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
               <Label>{t('production.type')}</Label>
               <Select value={type} onValueChange={(v) => {
                 setValue('type', v, { shouldValidate: true })
+                setValue('animalId', '')
+                setValue('animalName', '')
                 const cfg = PRODUCTION_TYPES.find((p) => p.id === v)
                 setValue('unit', cfg?.unit || 'unit')
                 if (v !== 'slaughter') {
@@ -335,6 +347,8 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
               onValueChange={(v) => {
                 const id = v === 'none' ? '' : v
                 setValue('enclosureId', id)
+                setValue('animalId', '')
+                setValue('animalName', '')
                 const found = enclosures.find((e) => e.id === id)
                 setValue('enclosureName', found ? found.name : '')
                 if (found && found.branchId) {
@@ -376,7 +390,7 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
                   <div className="mt-0.5 text-amber-900">
                     Remaining after recording:{' '}
                     <span className="font-mono font-bold">
-                      {Math.max(0, Number(selectedEnclosure.occupied || 0) - quantityVal).toLocaleString()}
+                      {Math.max(0, baseOccupancy - quantityVal).toLocaleString()}
                     </span>{' '}
                     animals.
                   </div>
@@ -391,11 +405,11 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
                 <div>
                   <strong>Meat Processing:</strong> Processing{' '}
                   <span className="font-mono font-bold">{quantityVal || 0}</span> animal{quantityVal !== 1 ? 's' : ''} from{' '}
-                  <strong>{selectedEnclosure.name}</strong> will remove them from the enclosure and credit the harvested meat into sold items stock.
+                  <strong>{selectedEnclosure.name}</strong> will reduce its headcount.
                   <div className="mt-0.5 text-red-900">
                     Remaining in enclosure:{' '}
                     <span className="font-mono font-bold">
-                      {Math.max(0, Number(selectedEnclosure.occupied || 0) - quantityVal).toLocaleString()}
+                      {Math.max(0, baseOccupancy - quantityVal).toLocaleString()}
                     </span>{' '}
                     heads.
                   </div>
@@ -414,7 +428,7 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
                   <div className="mt-0.5 text-emerald-900">
                     New total occupancy:{' '}
                     <span className="font-mono font-bold">
-                      {(Number(selectedEnclosure.occupied || 0) + quantityVal).toLocaleString()}
+                      {(baseOccupancy + quantityVal).toLocaleString()}
                     </span>{' '}
                     animals.
                   </div>
@@ -427,16 +441,7 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
               <div className="mt-2 text-[11px] text-violet-800 bg-violet-50/80 p-2.5 rounded-lg border border-violet-200/70 flex items-start gap-2">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-violet-600 mt-0.5" />
                 <div>
-                  <strong>Headcount Mapping:</strong> Recording this breeding will add{' '}
-                  <span className="font-mono font-bold">{quantityVal || 0}</span> to{' '}
-                  <strong>{selectedEnclosure.name}</strong>.
-                  <div className="mt-0.5 text-violet-900">
-                    New total occupancy:{' '}
-                    <span className="font-mono font-bold">
-                      {(Number(selectedEnclosure.occupied || 0) + quantityVal).toLocaleString()}
-                    </span>{' '}
-                    animals.
-                  </div>
+                  Record breeding here. Record a birth when the offspring arrive.
                 </div>
               </div>
             )}
@@ -462,7 +467,7 @@ export default function ProductionDialog({ open, onOpenChange, editing, onSaved,
                 <SelectItem value="none">{t('production.noAnimal')}</SelectItem>
                 {filteredAnimals.map((a) => (
                   <SelectItem key={a.id} value={a.id}>
-                    {a.name || a.tag} ({a.species || 'animal'})
+                    {a.tag}{a.name ? ' · ' + a.name : ''} ({a.species || 'animal'})
                   </SelectItem>
                 ))}
               </SelectContent>

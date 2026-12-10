@@ -1,3 +1,6 @@
+import { Animal } from '../models/Animal.js'
+import { Production } from '../models/Production.js'
+import { reject, writeRecord } from './herdRecords.js'
 import { z } from 'zod'
 import { Enclosure } from '../models/Enclosure.js'
 
@@ -8,8 +11,8 @@ const createSchema = z.object({
   speciesId: z.string().min(1),
   speciesNote: z.string().optional(),
   size: z.coerce.number().nonnegative(),
-  capacity: z.coerce.number().nonnegative(),
-  occupied: z.coerce.number().nonnegative().optional(),
+  capacity: z.coerce.number().int().positive(),
+  occupied: z.coerce.number().int().nonnegative().optional(),
   sickCount: z.coerce.number().int().nonnegative().optional(),
   health: z.enum(['healthy', 'watch', 'treatment', 'quarantine']).optional(),
   notes: z.string().optional(),
@@ -48,6 +51,7 @@ export async function createEnclosure(req, res, next) {
       }
       data.branchId = req.user.branchId.toString()
     }
+    if ((data.occupied || 0) > data.capacity || (data.sickCount || 0) > (data.occupied || 0)) reject(400, 'Invalid habitat counts')
     const enclosure = await Enclosure.create({ farmId: req.user.farmId, ...data })
     res.status(201).json({ enclosure })
   } catch (error) {
@@ -65,12 +69,16 @@ export async function updateEnclosure(req, res, next) {
         return res.status(403).json({ error: 'You can only update enclosures in your assigned branch' })
       }
     }
-    const enclosure = await Enclosure.findOneAndUpdate(
-      filter,
-      data,
-      { new: true, runValidators: true }
-    )
-    if (!enclosure) return res.status(404).json({ error: 'Enclosure not found' })
+    const enclosure = await writeRecord(async session => {
+      const row = await Enclosure.findOne(filter).session(session)
+      if (!row) reject(404, 'Enclosure not found')
+      if (req.body.expectedUpdatedAt && row.updatedAt?.toISOString() !== req.body.expectedUpdatedAt) reject(409, 'Habitat changed. Reopen it before saving.')
+      row.set(data)
+      const tracked = await Animal.countDocuments({ farmId: req.user.farmId, enclosureId: row._id, status: 'active' }).session(session)
+      if (row.occupied < tracked || row.occupied > row.capacity || row.sickCount > row.occupied) reject(409, 'Check capacity, tagged animals and sick headcount')
+      if (tracked && (row.isModified('speciesId') || row.isModified('branchId'))) reject(409, 'Move tagged animals before changing branch or species')
+      return row.save({ session })
+    })
     res.json({ enclosure })
   } catch (error) {
     next(error)
@@ -81,7 +89,14 @@ export async function deleteEnclosure(req, res, next) {
   try {
     const filter = { _id: req.params.id, farmId: req.user.farmId }
     if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    const enclosure = await Enclosure.findOneAndDelete(filter)
+    const enclosure = await writeRecord(async session => {
+      if (await Animal.exists({ farmId: req.user.farmId, enclosureId: req.params.id }).session(session)
+        || await Production.exists({ farmId: req.user.farmId, enclosureId: req.params.id }).session(session)) reject(409, 'This habitat has linked records')
+      const row = await Enclosure.findOne(filter).session(session)
+      if (row?.occupied) reject(409, 'Empty the habitat before deleting it')
+      if (row) await row.deleteOne({ session })
+      return row
+    })
     if (!enclosure) return res.status(404).json({ error: 'Enclosure not found' })
     res.json({ message: 'Enclosure deleted' })
   } catch (error) {

@@ -1,3 +1,5 @@
+import { Animal } from '../models/Animal.js'
+import { adjustHabitat, reject, scoped, writeRecord } from './herdRecords.js'
 import { z } from 'zod'
 import { Production } from '../models/Production.js'
 import { Enclosure } from '../models/Enclosure.js'
@@ -30,36 +32,6 @@ function getHeadcountDelta(record) {
   return 0
 }
 
-async function prepareEnclosureScope(data, user) {
-  if (!data.enclosureId) return data
-
-  const filter = { _id: data.enclosureId, farmId: user.farmId }
-  if (user.role === 'manager' && user.branchId) filter.branchId = user.branchId
-  const enclosure = await Enclosure.findOne(filter)
-  if (!enclosure) return null
-
-  const enclosureBranchId = enclosure.branchId?.toString() || null
-  const branchId = data.branchId?.toString() || null
-  if (branchId && enclosureBranchId && branchId !== enclosureBranchId) return null
-
-  return { ...data, branchId: branchId || enclosureBranchId }
-}
-
-async function adjustEnclosure(enclosureId, delta, user) {
-  if (!enclosureId || !delta) return true
-
-  const filter = { _id: enclosureId, farmId: user.farmId }
-  if (user.role === 'manager' && user.branchId) filter.branchId = user.branchId
-  if (delta < 0) {
-    filter.occupied = { $gte: Math.abs(delta) }
-  } else {
-    filter.$expr = { $lte: [{ $add: ['$occupied', delta] }, '$capacity'] }
-  }
-
-  const result = await Enclosure.updateOne(filter, { $inc: { occupied: delta } })
-  return result.modifiedCount === 1
-}
-
 export async function listProduction(req, res, next) {
   try {
     const { branchId, type, search, dateFrom, dateTo } = req.query
@@ -86,149 +58,77 @@ export async function listProduction(req, res, next) {
   } catch (err) { next(err) }
 }
 
+async function writeProduction(req, operation) {
+  return writeRecord(async session => {
+    const filter = { ...scoped(req.user), _id: req.params.id }
+    const row = operation === 'create' ? new Production({ farmId: req.user.farmId })
+      : await Production.findOne(filter).session(session)
+    if (!row) reject(404, 'Production record not found')
+
+    const oldId = row.enclosureId
+    const oldDelta = getHeadcountDelta(row)
+    if (row.retiredAnimal) {
+      const restored = await Animal.updateOne({ ...scoped(req.user), _id: row.animalId, status: 'dead' }, { status: 'active' }, { session })
+      if (!restored.modifiedCount) reject(409, 'The linked animal can no longer be restored')
+    }
+    let newDelta = 0
+    let newId = null
+    if (operation !== 'delete') {
+      const schema = operation === 'create' ? createSchema : createSchema.partial()
+      row.set(schema.parse(req.body))
+      if (scoped(req.user).branchId) {
+        if (row.branchId && String(row.branchId) !== String(req.user.branchId)) reject(403, 'Branch mismatch')
+        row.branchId = req.user.branchId
+      }
+      newDelta = getHeadcountDelta(row)
+      if (row.quantity <= 0 || ((newDelta || row.unit === 'head' || row.type === 'egg') && !Number.isInteger(row.quantity))) reject(400, 'Enter a positive quantity and a whole number for headcount or eggs')
+      row.retiredAnimal = false
+      if (row.animalId) {
+        const animal = await Animal.findOne({ ...scoped(req.user), _id: row.animalId }).session(session)
+        if (!animal || (animal.status !== 'active' && (operation === 'create' || row.isModified('animalId') || newDelta < 0))) reject(409, 'Choose an active animal')
+        if (row.enclosureId && String(row.enclosureId) !== String(animal.enclosureId)) reject(409, 'Animal belongs to another habitat')
+        if (row.branchId && String(animal.branchId) !== String(row.branchId)) reject(409, 'Animal belongs to another branch')
+        row.enclosureId = row.enclosureId || animal.enclosureId
+        row.branchId = animal.branchId
+        row.animalName = animal.tag
+        if (newDelta < 0) {
+          if (row.quantity !== 1) reject(400, 'A tagged animal represents one head')
+          animal.status = 'dead'
+          await animal.save({ session })
+          row.retiredAnimal = true
+        }
+      }
+      newId = row.enclosureId
+      if (newId) {
+        const habitat = await Enclosure.findOne({ ...scoped(req.user), _id: newId }).session(session)
+        if (!habitat || (row.branchId && String(row.branchId) !== String(habitat.branchId))) reject(409, 'Choose a habitat in this branch')
+        row.branchId = habitat.branchId
+      }
+      await row.save({ session })
+    } else {
+      await row.deleteOne({ session })
+    }
+    if (String(oldId) === String(newId)) {
+      if (newDelta !== oldDelta) await adjustHabitat(newId, newDelta - oldDelta, req.user, session)
+    } else {
+      if (oldDelta) await adjustHabitat(oldId, -oldDelta, req.user, session)
+      if (newDelta) await adjustHabitat(newId, newDelta, req.user, session)
+    }
+    return row
+  })
+}
+
 export async function createProduction(req, res, next) {
-  let adjustedEnclosureId = null
-  let adjustedDelta = 0
-  try {
-    let data = createSchema.parse(req.body)
-    if (req.user.role === 'manager' && req.user.branchId) {
-      if (data.branchId && data.branchId !== req.user.branchId.toString()) {
-        return res.status(403).json({ error: 'You can only record production for your assigned branch' })
-      }
-      data.branchId = req.user.branchId.toString()
-    }
-    data = await prepareEnclosureScope(data, req.user)
-    if (!data) return res.status(404).json({ error: 'Enclosure not found for this farm and branch' })
-
-    const delta = getHeadcountDelta(data)
-    if (data.enclosureId && delta) {
-      const adjusted = await adjustEnclosure(data.enclosureId, delta, req.user)
-      if (!adjusted) {
-        return res.status(409).json({
-          error: delta < 0
-            ? 'The recorded headcount exceeds the current enclosure occupancy'
-            : 'The enclosure does not have enough remaining capacity',
-        })
-      }
-      adjustedEnclosureId = data.enclosureId
-      adjustedDelta = delta
-    }
-
-    const record = await Production.create({ farmId: req.user.farmId, ...data })
-    res.status(201).json({ production: record })
-  } catch (err) {
-    if (adjustedEnclosureId && adjustedDelta) {
-      await adjustEnclosure(adjustedEnclosureId, -adjustedDelta, req.user)
-    }
-    next(err)
-  }
+  try { res.status(201).json({ production: await writeProduction(req, 'create') }) } catch (err) { next(err) }
 }
 
 export async function updateProduction(req, res, next) {
-  let rollback = null
-  try {
-    const filter = { _id: req.params.id, farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    const existing = await Production.findOne(filter)
-    if (!existing) return res.status(404).json({ error: 'Record not found' })
-
-    const patch = createSchema.partial().parse(req.body)
-    const merged = { ...existing.toObject(), ...patch }
-    if (req.user.role === 'manager' && req.user.branchId) {
-      if (patch.branchId && patch.branchId.toString() !== req.user.branchId.toString()) {
-        return res.status(403).json({ error: 'You can only update production for your assigned branch' })
-      }
-      merged.branchId = req.user.branchId.toString()
-    }
-    const data = await prepareEnclosureScope(merged, req.user)
-    if (!data) return res.status(404).json({ error: 'Enclosure not found for this farm and branch' })
-
-    const oldEnclosureId = existing.enclosureId?.toString() || null
-    const newEnclosureId = data.enclosureId?.toString() || null
-    const oldDelta = getHeadcountDelta(existing)
-    const newDelta = getHeadcountDelta(data)
-
-    if (oldEnclosureId === newEnclosureId) {
-      const delta = newDelta - oldDelta
-      if (delta && !(await adjustEnclosure(newEnclosureId, delta, req.user))) {
-        return res.status(409).json({
-          error: delta < 0
-            ? 'The recorded headcount exceeds the current enclosure occupancy'
-            : 'The enclosure does not have enough remaining capacity',
-        })
-      }
-      rollback = delta ? { enclosureId: newEnclosureId, delta: -delta } : null
-    } else {
-      if (oldEnclosureId && oldDelta && !(await adjustEnclosure(oldEnclosureId, -oldDelta, req.user))) {
-        return res.status(409).json({ error: 'The original enclosure occupancy could not be restored' })
-      }
-      rollback = oldEnclosureId && oldDelta ? { enclosureId: oldEnclosureId, delta: oldDelta } : null
-      if (newEnclosureId && newDelta) {
-        if (!(await adjustEnclosure(newEnclosureId, newDelta, req.user))) {
-          if (rollback) await adjustEnclosure(rollback.enclosureId, rollback.delta, req.user)
-          rollback = null
-          return res.status(409).json({
-            error: newDelta < 0
-              ? 'The recorded headcount exceeds the current enclosure occupancy'
-              : 'The enclosure does not have enough remaining capacity',
-          })
-        }
-        rollback = { enclosureId: newEnclosureId, delta: -newDelta, prior: rollback }
-      }
-    }
-
-    const savedPatch = { ...patch, branchId: data.branchId }
-    const record = await Production.findOneAndUpdate(filter, savedPatch, { new: true, runValidators: true })
-    if (!record) {
-      if (rollback?.prior) {
-        await adjustEnclosure(rollback.enclosureId, rollback.delta, req.user)
-        await adjustEnclosure(rollback.prior.enclosureId, rollback.prior.delta, req.user)
-      } else if (rollback) {
-        await adjustEnclosure(rollback.enclosureId, rollback.delta, req.user)
-      }
-      rollback = null
-      return res.status(404).json({ error: 'Record not found' })
-    }
-    rollback = null
-    res.json({ production: record })
-  } catch (err) {
-    if (rollback?.prior) {
-      await adjustEnclosure(rollback.enclosureId, rollback.delta, req.user)
-      await adjustEnclosure(rollback.prior.enclosureId, rollback.prior.delta, req.user)
-    } else if (rollback) {
-      await adjustEnclosure(rollback.enclosureId, rollback.delta, req.user)
-    }
-    next(err)
-  }
+  try { res.json({ production: await writeProduction(req, 'update') }) } catch (err) { next(err) }
 }
 
 export async function deleteProduction(req, res, next) {
-  let adjustedEnclosureId = null
-  let adjustedDelta = 0
   try {
-    const filter = { _id: req.params.id, farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    const existing = await Production.findOne(filter)
-    if (!existing) return res.status(404).json({ error: 'Record not found' })
-
-    const delta = getHeadcountDelta(existing)
-    const enclosureId = existing.enclosureId?.toString()
-    if (enclosureId && delta) {
-      if (!(await adjustEnclosure(enclosureId, -delta, req.user))) {
-        return res.status(409).json({ error: 'The enclosure no longer has capacity to reverse this production record' })
-      }
-      adjustedEnclosureId = enclosureId
-      adjustedDelta = -delta
-    }
-
-    const record = await Production.findOneAndDelete(filter)
-    if (!record) {
-      if (adjustedEnclosureId) await adjustEnclosure(adjustedEnclosureId, -adjustedDelta, req.user)
-      return res.status(404).json({ error: 'Record not found' })
-    }
+    await writeProduction(req, 'delete')
     res.json({ message: 'Record deleted' })
-  } catch (err) {
-    if (adjustedEnclosureId) await adjustEnclosure(adjustedEnclosureId, -adjustedDelta, req.user)
-    next(err)
-  }
+  } catch (err) { next(err) }
 }

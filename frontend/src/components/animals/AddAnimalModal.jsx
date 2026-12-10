@@ -12,25 +12,22 @@ export default function AddAnimalModal({ open, onOpenChange, enclosure, onSaved 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [form, setForm] = useState({
-    tag: '', species: 'cow', breed: '', gender: 'female', health: 'healthy',
-    dob: '', purchaseDate: '', purchasePrice: '', weight: '', source: '', notes: '', count: 1
+    tag: '', alreadyCounted: false, breed: '', gender: 'female', health: 'healthy',
+    dob: '', purchaseDate: '', purchasePrice: '', weight: '', source: '', notes: ''
   })
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!Number.isInteger(Number(form.count)) || Number(form.count) < 1 || Number(form.count) > 100) {
-      setError('Add between 1 and 100 animals at a time.')
+    const tags = form.tag.split(/[,\n]/).map(tag => tag.trim()).filter(Boolean)
+    if (!tags.length || tags.length > 100 || new Set(tags).size !== tags.length) {
+      setError('Enter up to 100 distinct tags, one for each animal.')
       return
     }
     setSubmitting(true)
     setError('')
-
-    // We loop to create multiple animals at once
-    for (let i = 0; i < Number(form.count); i++) {
-      const uniqueTag = `${form.tag}-${i + 1}`
-      const { error } = await createAnimal({
-        tag: uniqueTag,
-        species: form.species,
+    const { error } = await createAnimal({
+        tag: tags[0], tags, alreadyCounted: form.alreadyCounted,
+        species: enclosure.speciesId,
         breed: form.breed,
         gender: form.gender,
         health: form.health,
@@ -47,10 +44,8 @@ export default function AddAnimalModal({ open, onOpenChange, enclosure, onSaved 
       if (error) {
         setError(error)
         setSubmitting(false)
-        onSaved?.()
         return
       }
-    }
 
     setSubmitting(false)
     onOpenChange(false)
@@ -70,26 +65,13 @@ export default function AddAnimalModal({ open, onOpenChange, enclosure, onSaved 
           
           <div>
             <Label>Species</Label>
-            <Select value={form.species} onValueChange={(v) => setForm({ ...form, species: v })}>
-              <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cow">Cow</SelectItem>
-                <SelectItem value="goat">Goat</SelectItem>
-                <SelectItem value="sheep">Sheep</SelectItem>
-                <SelectItem value="chicken">Chicken</SelectItem>
-                <SelectItem value="duck">Duck</SelectItem>
-                <SelectItem value="fish">Fish</SelectItem>
-                <SelectItem value="shrimp">Shrimp</SelectItem>
-                <SelectItem value="rabbit">Rabbit</SelectItem>
-              </SelectContent>
-            </Select>
+            <p>{enclosure.speciesId}</p>
           </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>How many?</Label>
-              <Input type="number" min="1" max="100" value={form.count} onChange={(e) => setForm({ ...form, count: e.target.value })} className="mt-1.5" />
-            </div>
+          <label className="flex gap-2 items-center text-sm">
+            <input type="checkbox" checked={form.alreadyCounted} onChange={e => setForm({ ...form, alreadyCounted: e.target.checked })} />
+            These animals are already included in the habitat headcount
+          </label>
+          <div>
             <div>
               <Label>GENDER</Label>
               <Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}>
@@ -103,8 +85,8 @@ export default function AddAnimalModal({ open, onOpenChange, enclosure, onSaved 
           </div>
 
           <div>
-            <Label>ID Tag (e.g. C-100)</Label>
-            <Input value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} className="mt-1.5" required />
+            <Label>Individual tags (one per line or separated by commas)</Label>
+            <textarea rows={2} aria-label="Individual animal tags" placeholder="C-100, C-101" value={form.tag} onChange={(e) => setForm({ ...form, tag: e.target.value })} className="mt-1.5 w-full rounded-lg border p-2" required />
           </div>
 
           <div>

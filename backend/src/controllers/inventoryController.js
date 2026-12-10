@@ -1,3 +1,4 @@
+import { scoped, reject } from './herdRecords.js'
 import { z } from 'zod'
 import { Inventory } from '../models/Inventory.js'
 
@@ -49,6 +50,7 @@ export async function listInventory(req, res, next) {
 export async function createInventory(req, res, next) {
   try {
     const data = createSchema.parse(req.body)
+    if (scoped(req.user).branchId) data.branchId = req.user.branchId
     const item = await Inventory.create({ farmId: req.user.farmId, ...data })
     res.status(201).json({ inventory: item })
   } catch (err) { next(err) }
@@ -57,8 +59,10 @@ export async function createInventory(req, res, next) {
 export async function updateInventory(req, res, next) {
   try {
     const data = createSchema.partial().parse(req.body)
+    if (scoped(req.user).branchId) data.branchId = req.user.branchId
+    if (data.quantity !== undefined) reject(400, 'Record a stock movement to change the balance')
     const item = await Inventory.findOneAndUpdate(
-      { _id: req.params.id, farmId: req.user.farmId },
+      { _id: req.params.id, ...scoped(req.user) },
       data,
       { new: true, runValidators: true }
     )
@@ -69,7 +73,7 @@ export async function updateInventory(req, res, next) {
 
 export async function deleteInventory(req, res, next) {
   try {
-    const item = await Inventory.findOneAndDelete({ _id: req.params.id, farmId: req.user.farmId })
+    const item = await Inventory.findOneAndDelete({ _id: req.params.id, ...scoped(req.user) })
     if (!item) return res.status(404).json({ error: 'Item not found' })
     res.json({ message: 'Item deleted' })
   } catch (err) { next(err) }

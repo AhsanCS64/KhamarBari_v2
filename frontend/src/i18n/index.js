@@ -5,6 +5,7 @@ import bn from './bn.json'
 
 const saved = typeof window !== 'undefined' ? localStorage.getItem('khamar.lang') : null
 const initial = saved || 'en'
+if (typeof document !== 'undefined') document.documentElement.lang = initial
 
 i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, bn: { translation: bn } },

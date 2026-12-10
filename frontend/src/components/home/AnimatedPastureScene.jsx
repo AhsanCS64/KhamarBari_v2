@@ -2,8 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import {
-  Sparkles, Heart, Sun, CloudSun, Moon, Volume2, VolumeX,
-  Droplets, Wind, Bird, Fish,
+  Sun, CloudSun, Moon, Volume2, VolumeX,
 } from 'lucide-react'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -155,13 +154,11 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
 
   // Interactive states
   const [activeSpeech, setActiveSpeech] = useState(null)
-  const [happiness, setHappiness] = useState(100)
   const [feedGrains, setFeedGrains] = useState([])
   const [fishLeap, setFishLeap] = useState(false)
   const [soundOn, setSoundOn] = useState(false)
   const [heartBursts, setHeartBursts] = useState([])
   const [timeOfDay, setTimeOfDay] = useState(mood)
-  const sceneRef = useRef(null)
 
   const activeTheme = PASTURE_THEMES[timeOfDay] || theme
 
@@ -186,17 +183,8 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
     return () => { clearInterval(interval); clearTimeout(leapTimer) }
   }, [reducedMotion])
 
-  // Happiness slowly decays without interaction
-  useEffect(() => {
-    const decay = setInterval(() => {
-      setHappiness((prev) => Math.max(72, prev - 0.15))
-    }, 6000)
-    return () => clearInterval(decay)
-  }, [])
-
   // Petting effect: burst of hearts rising from the thing you clicked
   const petAnimal = useCallback((id) => {
-    setHappiness((prev) => Math.min(100, prev + 2))
     const bid = `${id}-${Date.now()}`
     const items = Array.from({ length: 5 }, (_, i) => ({
       id: `${bid}-${i}`,
@@ -211,11 +199,9 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
 
   // Handle scatter feed action
   const handleScatterFeed = useCallback(() => {
-    setHappiness((prev) => Math.min(100, prev + 6))
     setActiveSpeech({
       id: 'all',
-      title: t('home.scene.celebrationTitle'),
-      message: t('home.scene.celebrationMessage'),
+      title: t('home.scene.scatterFeed'),
       icon: '✨',
     })
     const grains = Array.from({ length: 22 }, (_, i) => ({
@@ -233,11 +219,25 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
     setActiveSpeech({
       id,
       title: t(`home.scene.stories.${storyKey}.title`),
-      message: t(`home.scene.stories.${storyKey}.message`),
       icon,
     })
     petAnimal(id)
   }, [petAnimal, t])
+
+  function animalControl(id, icon) {
+    const activate = () => triggerAnimal(id, id, icon)
+    return {
+      role: 'button', tabIndex: 0,
+      'aria-label': t(`home.scene.stories.${id}.title`),
+      onClick: activate,
+      onKeyDown(event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          activate()
+        }
+      },
+    }
+  }
 
   // Ambient sound toggle (Web Audio API — soft pentatonic wind chimes)
   const audioCtxRef = useRef(null)
@@ -322,34 +322,20 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
 
   return (
     <div
-      ref={sceneRef}
       className="relative w-full rounded-3xl overflow-hidden border border-white/20 shadow-2xl bg-forest-950/40 backdrop-blur-md select-none group"
     >
-      {/* ── Top pasture bar with interactive controls ── */}
-      <div className="absolute top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md border ${activeTheme.accentTag}`}>
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>{t('home.scene.livingPasture')}</span>
-          </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/10 text-emerald-100 border border-white/10 backdrop-blur-md">
-            <Heart className="h-3 w-3 text-rose-400 fill-rose-400" />
-            <span>{t('home.scene.health', { percent: Math.round(happiness) })}</span>
-          </span>
-          <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium bg-white/5 text-emerald-100/80 border border-white/10 backdrop-blur-md italic">
-            {t(activeTheme.skyLabel)}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <div className="hidden md:flex items-center gap-0.5 bg-white/10 border border-white/10 backdrop-blur-md rounded-full p-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#18392c] px-3 py-2 text-white">
+        <span className="text-xs">{t(activeTheme.skyLabel)}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center rounded-full bg-white/10 px-1">
             {moodOptions.map((m) => (
               <button
                 key={m.id}
                 onClick={() => setTimeOfDay(m.id)}
+                aria-pressed={timeOfDay === m.id}
                 title={t(m.labelKey)}
                 aria-label={t('home.scene.switchTo', { mood: t(m.labelKey) })}
-                className={`grid place-items-center h-6 w-6 rounded-full transition-all cursor-pointer ${
+                className={`grid place-items-center h-8 w-8 rounded-full transition-all cursor-pointer ${
                   timeOfDay === m.id
                     ? 'bg-amber-300 text-forest-950 shadow'
                     : 'text-emerald-100/70 hover:text-white hover:bg-white/10'
@@ -364,7 +350,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
             onClick={toggleSound}
             title={soundOn ? t('home.scene.mute') : t('home.scene.play')}
             aria-label={soundOn ? t('home.scene.mute') : t('home.scene.play')}
-            className="grid h-7 w-7 place-items-center rounded-full bg-white/10 border border-white/10 text-emerald-100 backdrop-blur-md hover:bg-white/20 transition cursor-pointer"
+            className="grid h-8 w-8 place-items-center rounded-full bg-white/10 border border-white/10 text-emerald-100 backdrop-blur-md hover:bg-white/20 transition cursor-pointer"
           >
             {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
           </button>
@@ -394,7 +380,6 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
             <span className="text-2xl" role="img" aria-hidden="true">{activeSpeech.icon}</span>
             <div className="text-left">
               <strong className="block text-xs font-bold text-forest-900 leading-tight">{activeSpeech.title}</strong>
-              <span className="text-[11px] text-forest-700 leading-snug">{activeSpeech.message}</span>
             </div>
             <button
               onClick={() => setActiveSpeech(null)}
@@ -448,7 +433,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
           viewBox="0 0 960 600"
           className="w-full h-full"
           preserveAspectRatio="xMidYMid slice"
-          aria-label="Artistic living farm pasture illustration"
+          aria-label={t('publicSite.scene')}
         >
           <defs>
             <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
@@ -684,7 +669,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
           <g
             className="cursor-pointer transition-transform duration-300 hover:scale-[1.02]"
             style={ORIGIN_BASE}
-            onClick={() => triggerAnimal('barn', 'barn', '🏡')}
+            {...animalControl('barn', '🏡')}
           >
             <rect x="130" y="190" width="42" height="100" rx="4" fill="#64748b" />
             <path d="M 126 190 Q 151 160 176 190 Z" fill="#475569" />
@@ -713,7 +698,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
           <g
             className="cursor-pointer transition-transform duration-300 hover:scale-[1.02]"
             style={ORIGIN_BASE}
-            onClick={() => triggerAnimal('house', 'house', '☕')}
+            {...animalControl('house', '☕')}
           >
             <rect x="735" y="195" width="16" height="35" fill="#78350f" />
             <motion.circle
@@ -747,7 +732,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
           <g
             className="cursor-pointer transition-transform duration-200 hover:scale-105"
             style={ORIGIN_BASE}
-            onClick={() => triggerAnimal('coop', 'coop', '🛖')}
+            {...animalControl('coop', '🛖')}
           >
             <rect x="45" y="260" width="55" height="42" fill="#b45309" rx="2" />
             <polygon points="40,260 72,238 105,260" fill="#78350f" />
@@ -759,7 +744,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
           <g
             className="cursor-pointer transition-transform duration-200 hover:scale-105"
             style={ORIGIN_BASE}
-            onClick={() => triggerAnimal('goatshed', 'goatshed', '🐐')}
+            {...animalControl('goatshed', '🐐')}
           >
             <line x1="390" y1="255" x2="390" y2="295" stroke="#78350f" strokeWidth="4" />
             <line x1="440" y1="255" x2="440" y2="295" stroke="#78350f" strokeWidth="4" />
@@ -826,7 +811,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
           {/* ════════ 3. POND ════════ */}
           <g
             className="cursor-pointer"
-            onClick={() => triggerAnimal('pond', 'pond', '🦆')}
+            {...animalControl('pond', '🦆')}
           >
             <ellipse cx="730" cy="430" rx="165" ry="75" fill="#14532d" opacity="0.6" />
             <ellipse cx="730" cy="432" rx="158" ry="70" fill="#15803d" opacity="0.5" />
@@ -961,7 +946,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
             <g
               className="cursor-pointer transition-transform duration-300 hover:scale-105"
               style={ORIGIN_BASE}
-              onClick={() => triggerAnimal('cow', 'cow', '🐮')}
+              {...animalControl('cow', '🐮')}
             >
               <ellipse cx="55" cy="72" rx="55" ry="14" fill="#052e16" opacity="0.4" />
 
@@ -1040,7 +1025,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
             <g
               className="cursor-pointer transition-transform duration-300 hover:scale-105"
               style={ORIGIN_BASE}
-              onClick={() => triggerAnimal('goat', 'goat', '🐐')}
+              {...animalControl('goat', '🐐')}
             >
               <ellipse cx="30" cy="62" rx="36" ry="12" fill="#15803d" />
               <ellipse cx="30" cy="60" rx="30" ry="9" fill="#16a34a" />
@@ -1079,7 +1064,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
             <g
               className="cursor-pointer transition-transform duration-300 hover:scale-105"
               style={ORIGIN_BASE}
-              onClick={() => triggerAnimal('sheep', 'sheep', '🐑')}
+              {...animalControl('sheep', '🐑')}
             >
               <ellipse cx="36" cy="54" rx="34" ry="10" fill="#052e16" opacity="0.35" />
 
@@ -1113,7 +1098,7 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
             <g
               className="cursor-pointer transition-transform duration-300 hover:scale-105"
               style={ORIGIN_BASE}
-              onClick={() => triggerAnimal('chicken', 'chicken', '🐔')}
+              {...animalControl('chicken', '🐔')}
             >
               <ellipse cx="32" cy="34" rx="34" ry="7" fill="#052e16" opacity="0.4" />
 
@@ -1232,19 +1217,6 @@ export default function AnimatedPastureScene({ mood = 'morning' }) {
         </svg>
       </div>
 
-      {/* ── Bottom status bar ── */}
-      <div className="px-4 py-3 bg-white/10 backdrop-blur-md border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-100/90">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-amber-300" />
-          <span>{t('home.scene.clickStory')}</span>
-        </div>
-        <div className="flex items-center gap-3 text-[11px] text-emerald-200/75 flex-wrap">
-          <span className="inline-flex items-center gap-1"><Droplets className="h-3 w-3" /> {t('home.scene.bioflocPond')}</span>
-          <span className="inline-flex items-center gap-1"><Wind className="h-3 w-3" /> {t('home.scene.deltaBreeze')}</span>
-          <span className="inline-flex items-center gap-1"><Bird className="h-3 w-3" /> {t('home.scene.migratoryBirds')}</span>
-          <span className="inline-flex items-center gap-1"><Fish className="h-3 w-3" /> {t('home.scene.tilapiaActive')}</span>
-        </div>
-      </div>
     </div>
   )
 }
