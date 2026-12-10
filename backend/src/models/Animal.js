@@ -46,5 +46,7 @@ const animalSchema = new mongoose.Schema(
 animalSchema.index({ farmId: 1, tag: 1 }, { unique: true })
 
 animalSchema.index({ farmId: 1, createdAt: -1, _id: -1 })
+animalSchema.index({ farmId: 1, enclosureId: 1, status: 1, tag: 1 })
+animalSchema.index({ farmId: 1, branchId: 1, status: 1, tag: 1 })
 
 export const Animal = mongoose.model('Animal', animalSchema)

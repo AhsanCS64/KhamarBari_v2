@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -10,25 +11,28 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
 import { SALE_ITEM_TYPES, PAYMENT_STATUSES, PAYMENT_METHODS_SALE } from '@/lib/saleOptions'
+import { farmDate } from '@/lib/farmDates'
+import AnimalSearch from '@/components/animals/AnimalSearch'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import { listBranches } from '@/services/branchService'
-import { listAnimals } from '@/services/animalsService'
 import { listEnclosures } from '@/services/enclosuresService'
 import { createSale, updateSale, getProductionStock } from '@/services/salesService'
-import { AlertTriangle, Info, PackageCheck, TrendingDown, Warehouse, Beef, Fish, Bird } from 'lucide-react'
+import { AlertTriangle, Info, PackageCheck, TrendingDown, Warehouse } from 'lucide-react'
 
 export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
   const { t } = useTranslation()
   const farm = useAuthStore((s) => s.farm)
+  const user = useAuthStore((s) => s.user)
+  const assignedBranch = user?.role === 'manager' ? user.branchId : null
   const selectedBranchId = useAppStore((s) => s.selectedBranchId)
   const [branches, setBranches] = useState([])
-  const [animals, setAnimals] = useState([])
+  const [animal, setAnimal] = useState(null)
   const [enclosures, setEnclosures] = useState([])
-  const [stock, setStock] = useState({})
-  const [stockLoading, setStockLoading] = useState(false)
+  const [optionsError, setOptionsError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [serverError, setServerError] = useState('')
+  const queryClient = useQueryClient()
 
   const schema = z.object({
     itemType: z.string().min(1, t('errors.required')),
@@ -39,7 +43,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
     date: z.string().min(1, t('errors.required')),
     quantity: z.coerce.number().positive(t('errors.required')),
     unit: z.string().min(1, t('errors.required')),
-    unitPrice: z.coerce.number().nonnegative(t('errors.required')),
+    unitPrice: z.union([z.string().min(1, t('errors.required')), z.number()]).pipe(z.coerce.number().nonnegative()),
     paidAmount: z.coerce.number().nonnegative().optional(),
     buyer: z.string().min(2, t('errors.required')),
     buyerContact: z.string().optional(),
@@ -52,14 +56,14 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
   const { register, handleSubmit, setValue, watch, reset, formState: { errors } } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
-      itemType: 'beef',
+      itemType: 'animal',
       enclosureId: '',
       enclosureName: '',
       animalId: '',
       description: '',
-      date: new Date().toISOString().slice(0, 10),
+      date: farmDate(),
       quantity: '',
-      unit: 'kg',
+      unit: 'head',
       unitPrice: '',
       paidAmount: '',
       buyer: '',
@@ -71,30 +75,23 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
     },
   })
 
-  // Load branches, enclosures, animals and stock
-  useEffect(() => {
-    if (!farm) return
-    listBranches(farm.id).then(({ data }) => setBranches(data || []))
-    listEnclosures({ farmId: farm.id }).then(({ data }) => setEnclosures(data || []))
-    listAnimals({ farmId: farm.id }).then(({ data }) => {
-      setAnimals((data || []).filter((a) => a.status !== 'sold' && a.status !== 'dead' && a.status !== 'slaughtered'))
-    })
-  }, [farm])
-
-  // Reload stock whenever dialog opens or branch changes
   useEffect(() => {
     if (!open || !farm) return
-    setStockLoading(true)
-    getProductionStock({ farmId: farm.id, branchId: selectedBranchId })
-      .then(({ data, enclosures: encList }) => {
-        setStock(data || {})
-        if (encList && encList.length > 0) setEnclosures(encList)
-      })
-      .finally(() => setStockLoading(false))
-  }, [open, farm, selectedBranchId])
+    let active = true
+    Promise.all([listBranches(farm.id), listEnclosures({ includeCounts: true })]).then(([branchResult, enclosureResult]) => {
+      if (!active) return
+      setBranches(branchResult.data)
+      setEnclosures(enclosureResult.data)
+      setOptionsError(branchResult.error || enclosureResult.error || '')
+    })
+    return () => { active = false }
+  }, [open, farm])
 
   useEffect(() => {
     if (!open) return
+    setServerError('')
+    setOptionsError('')
+    setAnimal(editing?.animalId ? { id: editing.animalId, tag: editing.animalName } : null)
     if (editing) {
       reset({
         itemType: editing.itemType,
@@ -115,34 +112,26 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
         notes: editing.notes || '',
       })
     } else {
-      // Find first item type that has stock, default to beef or milk or animal
-      const firstAvailable = SALE_ITEM_TYPES.find((t) => {
-        if (t.id === 'animal') return true
-        const s = stock[t.id]
-        return s && s.available > 0
-      })
-      const defaultType = firstAvailable?.id || 'beef'
-      const typeDef = SALE_ITEM_TYPES.find((t) => t.id === defaultType)
       reset({
-        itemType: defaultType,
+        itemType: 'animal',
         enclosureId: '',
         enclosureName: '',
         animalId: '',
         description: '',
-        date: new Date().toISOString().slice(0, 10),
+        date: farmDate(),
         quantity: '',
-        unit: typeDef?.unit || 'kg',
+        unit: 'head',
         unitPrice: '',
         paidAmount: '',
         buyer: '',
         buyerContact: '',
         paymentStatus: 'unpaid',
         paymentMethod: 'cash',
-        branchId: selectedBranchId !== 'all' ? selectedBranchId : (branches[0]?.id || ''),
+        branchId: assignedBranch || (selectedBranchId !== 'all' ? selectedBranchId : ''),
         notes: '',
       })
     }
-  }, [open, editing, selectedBranchId, branches, reset, stock])
+  }, [open, editing, assignedBranch, selectedBranchId, reset])
 
   const itemType = watch('itemType')
   const currentBranchId = watch('branchId')
@@ -152,12 +141,22 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
   const paidAmount = watch('paidAmount')
   const computedTotal = Number(quantity || 0) * Number(unitPrice || 0)
   const quantityVal = Number(quantity || 0)
+  const itemConfig = SALE_ITEM_TYPES.find(item => item.id === itemType)
+  const standardUnit = editing?.itemType === itemType && quantityVal === editing.quantity ? editing.unit : itemConfig?.unit
+  const stockQuery = useQuery({
+    queryKey: ['sale-stock', farm?.id, user?.id, currentBranchId],
+    queryFn: ({ signal }) => getProductionStock(currentBranchId, signal),
+    enabled: open && Boolean(farm?.id),
+  })
+  const stock = stockQuery.data || {}
+  const stockLoading = stockQuery.isFetching
 
   // Current stock entry for selected type
   const currentStock = stock[itemType]
   // For editing: add back what this record originally sold so we don't block self
-  const editingBack = editing && editing.itemType === itemType ? Number(editing.quantity || 0) : 0
-  const effectiveAvailable = currentStock ? (currentStock.available + editingBack) : null
+  const editingBack = editing && editing.itemType === itemType && (editing.branchId || '') === currentBranchId
+    ? Number(editing.quantity || 0) : 0
+  const effectiveAvailable = currentStock ? Math.max(0, currentStock.produced - currentStock.sold + editingBack) : null
 
   // Filter enclosures by branch
   const filteredEnclosures = enclosures.filter((e) => {
@@ -168,29 +167,29 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
   // Selected enclosure object
   const selectedEnclosure = enclosures.find((e) => e.id === selectedEnclosureId)
 
-  // Filter animals by branch and selected enclosure/species
-  const filteredAnimals = animals.filter((a) => {
-    if (currentBranchId && currentBranchId !== 'none' && a.branchId && a.branchId !== currentBranchId) return false
-    if (selectedEnclosureId && a.enclosureId !== selectedEnclosureId) return false
-    if (selectedEnclosure?.speciesId && a.species) {
-      if (a.species !== selectedEnclosure.speciesId) return false
-    }
-    return true
-  })
+  const historicalSource = editing?.itemType === 'animal' && (editing.branchId || '') === currentBranchId &&
+    (editing.enclosureId || '') === selectedEnclosureId && (editing.animalId || '') === (animal?.id || '')
+  const sameHabitat = editing?.itemType === 'animal' && selectedEnclosureId && editing.enclosureId === selectedEnclosureId
+  const availableHeadcount = (selectedEnclosure?.occupied || 0) + (sameHabitat ? editing.quantity : 0)
+  const untagged = Math.max(0, availableHeadcount - (selectedEnclosure?.taggedCount || 0) - (sameHabitat && editing.animalId ? 1 : 0))
 
-  // Available item types to show in select: show types with stock plus animal & other
-  const availableItemTypes = SALE_ITEM_TYPES.filter((t) => {
-    if (!t.fromProduction) return true // Live Animal, Other always visible
-    const s = stock[t.id]
-    return s && s.produced > 0 // Show if production was recorded
-  })
+  function chooseAnimal(next) {
+    setServerError('')
+    setAnimal(next)
+    setValue('animalId', next?.id || '')
+    if (next) {
+      setValue('enclosureId', next.enclosureId || '')
+      setValue('branchId', next.branchId || '')
+    }
+    setValue('quantity', next ? 1 : '')
+  }
 
   const onSubmit = async (values) => {
     setServerError('')
 
     // 1. Validation for Live Animals from Enclosure: cannot exceed occupied headcount!
-    if (values.itemType === 'animal' && !Number.isInteger(Number(values.quantity))) {
-      setServerError('Live animal quantity must be a whole number.')
+    if (['animal', 'egg'].includes(values.itemType) && !Number.isInteger(Number(values.quantity))) {
+      setServerError(t('animalPicker.wholeQuantity'))
       return
     }
 
@@ -199,22 +198,18 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
       return
     }
 
-    if (values.itemType === 'animal' && selectedEnclosure) {
-      const availableHeadcount = Number(selectedEnclosure.occupied || 0) +
-        (editing && editing.enclosureId === selectedEnclosure.id ? Number(editing.quantity || 0) : 0)
-
-      if (Number(values.quantity) > availableHeadcount) {
-        setServerError(
-          `Cannot sell ${values.quantity} animals. ${selectedEnclosure.name} currently only has ${availableHeadcount} occupied animals available.`
-        )
-        return
+    const unchanged = historicalSource && editing.quantity === Number(values.quantity)
+    if (values.itemType === 'animal' && !unchanged) {
+      if (!selectedEnclosureId && !animal) return setServerError(t('animalPicker.sourceRequired'))
+      if (selectedEnclosure && !animal && Number(values.quantity) > untagged) {
+        return setServerError(t('animalPicker.untaggedLimit', { count: untagged }))
       }
     }
 
     // 2. Validation for Production-backed Stock items (Beef, Mutton, Chicken, Fish, Milk, Eggs)
     const typeDef = SALE_ITEM_TYPES.find((t) => t.id === values.itemType)
     if (typeDef?.fromProduction && effectiveAvailable !== null) {
-      if (Number(values.quantity) > effectiveAvailable) {
+      if (Number(values.quantity) - effectiveAvailable > 1e-9 && editingBack !== Number(values.quantity)) {
         setServerError(
           `Only ${effectiveAvailable.toLocaleString()} ${currentStock?.unit || 'units'} of ${typeDef.label} available from production. Record more production or reduce quantity.`
         )
@@ -222,13 +217,17 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
       }
     }
 
+    if (values.paymentStatus === 'partial' && (!(values.paidAmount > 0) || values.paidAmount >= computedTotal)) {
+      return setServerError(t('animalPicker.partialPayment'))
+    }
     setSubmitting(true)
     const payload = {
       ...values,
       farmId: farm.id,
-      branchId: values.branchId === 'none' ? null : values.branchId,
-      enclosureId: values.enclosureId === 'none' ? null : values.enclosureId,
-      animalId: values.animalId === 'none' ? null : values.animalId,
+      unit: values.itemType === 'other' ? values.unit : standardUnit,
+      branchId: values.branchId || null,
+      enclosureId: values.itemType === 'animal' ? values.enclosureId || null : null,
+      animalId: values.itemType === 'animal' ? animal?.id || null : null,
     }
 
     if (payload.paymentStatus === 'paid') payload.paidAmount = computedTotal
@@ -240,22 +239,27 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
 
     setSubmitting(false)
     if (error) { setServerError(error); return }
+    queryClient.invalidateQueries({ queryKey: ['sale-stock', farm.id] })
+    queryClient.invalidateQueries({ queryKey: ['livestock-habitats', farm.id] })
+    queryClient.invalidateQueries({ queryKey: ['animal-search', farm.id] })
+    queryClient.invalidateQueries({ queryKey: ['dashboard', farm.id] })
+    window.dispatchEvent(new Event('khamar:enclosures-changed'))
     onOpenChange(false)
     onSaved?.()
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!submitting) onOpenChange(next) }}>
       <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editing ? t('sales.edit') : t('sales.add')}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          {serverError && (
-            <div className="rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 flex items-start gap-2">
+          {(serverError || optionsError || stockQuery.error) && (
+            <div role="alert" className="rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
-              <span>{serverError}</span>
+              <span>{serverError || optionsError || stockQuery.error?.message}</span>
             </div>
           )}
 
@@ -267,13 +271,15 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
                 value={itemType}
                 onValueChange={(v) => {
                   setValue('itemType', v, { shouldValidate: true })
+                  setValue('enclosureId', '')
+                  chooseAnimal(null)
                   const found = SALE_ITEM_TYPES.find((s) => s.id === v)
                   setValue('unit', found?.unit || 'unit')
                 }}
               >
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {availableItemTypes.map((s) => {
+                  {SALE_ITEM_TYPES.map((s) => {
                     const st = stock[s.id]
                     return (
                       <SelectItem key={s.id} value={s.id}>
@@ -286,7 +292,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
                           )}
                           {s.id === 'animal' && (
                             <span className="ml-auto text-[10px] font-mono rounded px-1.5 py-0.5 bg-emerald-100 text-emerald-800">
-                              {enclosures.reduce((sum, e) => sum + Number(e.occupied || 0), 0)} live heads
+                              {filteredEnclosures.reduce((sum, e) => sum + Number(e.occupied || 0), 0)} live heads
                             </span>
                           )}
                         </span>
@@ -306,7 +312,11 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
           {/* Branch Picker */}
           <div>
             <Label>{t('sales.branch')}</Label>
-            <Select value={watch('branchId') || 'none'} onValueChange={(v) => setValue('branchId', v === 'none' ? '' : v)}>
+            <Select value={currentBranchId || 'none'} disabled={Boolean(assignedBranch)} onValueChange={v => {
+              setValue('branchId', v === 'none' ? '' : v)
+              setValue('enclosureId', '')
+              if (itemType === 'animal') chooseAnimal(null)
+            }}>
               <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">{t('sales.noBranch')}</SelectItem>
@@ -337,10 +347,10 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
                 onValueChange={(v) => {
                   const id = v === 'none' ? '' : v
                   setValue('enclosureId', id)
-                  setValue('animalId', '')
+                  chooseAnimal(null)
                   const found = enclosures.find((e) => e.id === id)
                   setValue('enclosureName', found ? found.name : '')
-                  if (found?.branchId) setValue('branchId', found.branchId)
+                  if (found) setValue('branchId', found.branchId || '')
                 }}
               >
                 <SelectTrigger className="bg-white"><SelectValue placeholder="Select Enclosure to Sell Animals From" /></SelectTrigger>
@@ -365,7 +375,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
                     <div className="mt-0.5 text-emerald-800">
                       Remaining in enclosure after sale:{' '}
                       <span className="font-mono font-bold">
-                        {Math.max(0, Number(selectedEnclosure.occupied || 0) - quantityVal).toLocaleString()}
+                        {Math.max(0, availableHeadcount - quantityVal).toLocaleString()}
                       </span>{' '}
                       heads.
                     </div>
@@ -373,22 +383,11 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
                 </div>
               )}
 
-              {/* Specific Animal Tag Picker (Optional within selected enclosure) */}
-              <div>
-                <Label className="flex items-center gap-1 text-xs text-forest-700">
-                  <Beef className="h-3 w-3 text-forest-500" />
-                  <span>Specific Individual Animal Tag (Optional)</span>
-                </Label>
-                <Select value={watch('animalId') || 'none'} onValueChange={(v) => setValue('animalId', v === 'none' ? '' : v)}>
-                  <SelectTrigger className="mt-1 bg-white"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t('sales.noAnimal')}</SelectItem>
-                    {filteredAnimals.map((a) => (
-                      <SelectItem key={a.id} value={a.id}>{a.name || a.tag} ({a.species || 'animal'})</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <AnimalSearch key={`${currentBranchId}/${selectedEnclosureId}`}
+                branchId={currentBranchId} enclosureId={selectedEnclosureId} selected={animal}
+                onSelect={chooseAnimal} autoSelect={Boolean(selectedEnclosureId) && !animal && !historicalSource} />
+              <p className="text-xs text-forest-800">{selectedEnclosure && !animal
+                ? t('animalPicker.untagged', { count: untagged }) : t('animalPicker.removalHint')}</p>
             </div>
           )}
 
@@ -431,12 +430,14 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
           <div className="grid sm:grid-cols-3 gap-4">
             <div>
               <Label>{t('sales.quantity')}</Label>
-              <Input type="number" step="any" min="0.01" {...register('quantity')} className="mt-1.5" />
+              <Input type="number" step={['animal', 'egg'].includes(itemType) ? 1 : 'any'} min="0"
+                readOnly={itemType === 'animal' && Boolean(animal)} {...register('quantity')} className="mt-1.5" />
               {errors.quantity && <p className="mt-1 text-xs text-red-600">{errors.quantity.message}</p>}
             </div>
             <div>
               <Label>{t('sales.unit')}</Label>
-              <Input {...register('unit')} className="mt-1.5" />
+              {itemType === 'other' ? <Input {...register('unit')} className="mt-1.5" />
+                : <Input value={standardUnit || ''} readOnly className="mt-1.5" />}
             </div>
             <div>
               <Label>{t('sales.unitPrice')} (৳)</Label>
@@ -504,7 +505,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" disabled={submitting} onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" disabled={submitting} className="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">

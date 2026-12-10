@@ -10,6 +10,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import FinancePanel from '@/components/dashboard/FinancePanel'
 import { getDashboardSummary } from '@/services/dashboardService'
+import { FARM_TIME_ZONE, farmDate } from '@/lib/farmDates'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import fieldSmall from '@/assets/farm-fields-640.webp'
@@ -161,7 +162,7 @@ export default function DashboardPage() {
           <img src={fieldWide} alt="" width="1280" height="427" fetchpriority="high" />
         </picture>
         <div className="farm-hero-content">
-          <p className="farm-date"><CalendarDays size={14} />{date.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
+          <p className="farm-date"><CalendarDays size={14} />{date.toLocaleDateString(locale, { timeZone: FARM_TIME_ZONE, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
           <h1>{t('overview.title')}</h1>
           <p className="farm-intro">{firstName ? t('overview.greeting', { name: firstName }) : t('dashboard.subtitle')}</p>
           <div className="farm-hero-actions">
@@ -173,7 +174,7 @@ export default function DashboardPage() {
 
       <div className="farm-section-head">
         <h2>{t('overview.snapshot')}</h2>
-        {updated && <div className="farm-update"><span>{t('overview.updated', { time: updated.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }) })}</span>
+        {updated && <div className="farm-update"><span>{t('overview.updated', { time: updated.toLocaleTimeString(locale, { timeZone: FARM_TIME_ZONE, hour: 'numeric', minute: '2-digit' }) })}</span>
           <button type="button" aria-label={t('overview.refresh')} title={t('overview.refresh')} onClick={() => refetch()} disabled={isFetching}><RefreshCw size={14} /></button></div>}
       </div>
       {(!farmId || error) && <div className="farm-error" role="alert">
@@ -188,8 +189,8 @@ export default function DashboardPage() {
       {data && <>
         <div className="farm-metrics">
           <Metric icon={Beef} tone="herd" label={t('overview.animals')} value={format(total)} period={t('overview.currentStock')} path="animals" />
-          <Metric icon={Milk} tone="milk" label={t('overview.milk')} value={format(data.production.milk || 0)} unit={t('overview.litres')} period={t('overview.today')} path="production" />
-          <Metric icon={Egg} tone="eggs" label={t('overview.eggs')} value={format(data.production.egg || 0)} unit={t('overview.pieces')} period={t('overview.today')} path="production" />
+          <Metric icon={Milk} tone="milk" label={t('overview.milk')} value={format(data.production.milk || 0)} unit={t('overview.litres')} period={t('overview.today')} path={`production?type=milk&date=${farmDate(date)}`} />
+          <Metric icon={Egg} tone="eggs" label={t('overview.eggs')} value={format(data.production.egg || 0)} unit={t('overview.pieces')} period={t('overview.today')} path={`production?type=egg&date=${farmDate(date)}`} />
           <Metric icon={Wallet} tone="revenue" label={t('overview.revenue')} value={money(revenue)} period={t('overview.last30')} path="sales" />
         </div>
         <div className="farm-analysis">

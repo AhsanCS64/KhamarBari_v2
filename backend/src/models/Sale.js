@@ -8,6 +8,8 @@ const saleSchema = new mongoose.Schema(
     itemType: { type: String, required: true },
     animalId: { type: mongoose.Schema.Types.ObjectId, ref: 'Animal', default: null },
     enclosureId: { type: mongoose.Schema.Types.ObjectId, ref: 'Enclosure', default: null },
+    enclosureName: { type: String, trim: true },
+    animalName: { type: String, trim: true },
     description: { type: String, default: '' },
     date: { type: String, required: true },
     quantity: { type: Number, required: true, min: 0 },

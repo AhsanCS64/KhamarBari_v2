@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   Plus, Search, Pencil, Trash2, ShoppingCart, AlertTriangle, Download,
@@ -23,6 +24,7 @@ export default function SalesPage() {
   const { t, i18n } = useTranslation()
   const farm = useAuthStore((s) => s.farm)
   const selectedBranchId = useAppStore((s) => s.selectedBranchId)
+  const queryClient = useQueryClient()
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -70,7 +72,6 @@ export default function SalesPage() {
 
   useEffect(() => {
     refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [farm.id, selectedBranchId, search, itemType, paymentStatus, dateFrom, dateTo])
 
   useEffect(() => {
@@ -82,6 +83,9 @@ export default function SalesPage() {
     [rows, page]
   )
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages)
+  }, [page, totalPages])
 
   const monthlyData = useMemo(() => {
     const byMonth = {}
@@ -100,9 +104,17 @@ export default function SalesPage() {
     `৳${Number(n || 0).toLocaleString(i18n.language === 'bn' ? 'bn-BD' : 'en-US')}`
 
   const onDelete = async () => {
-    setConfirm((c) => ({ ...c, loading: true }))
-    await deleteSale(confirm.row.id)
+    setConfirm(c => ({ ...c, loading: true, error: '' }))
+    const { error } = await deleteSale(confirm.row.id)
+    if (error) {
+      setConfirm(c => ({ ...c, loading: false, error }))
+      return
+    }
     setConfirm({ open: false, row: null, loading: false })
+    for (const key of ['dashboard', 'animal-search', 'livestock-habitats', 'sale-stock']) {
+      queryClient.invalidateQueries({ queryKey: [key, farm.id] })
+    }
+    window.dispatchEvent(new Event('khamar:enclosures-changed'))
     refresh()
   }
 
@@ -380,6 +392,7 @@ export default function SalesPage() {
         confirmLabel={t('common.delete')}
         destructive
         loading={confirm.loading}
+        error={confirm.error}
         onConfirm={onDelete}
       />
     </div>

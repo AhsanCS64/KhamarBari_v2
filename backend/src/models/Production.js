@@ -8,10 +8,12 @@ const productionSchema = new mongoose.Schema(
     retiredAnimal: { type: Boolean, default: false },
     animalId: { type: mongoose.Schema.Types.ObjectId, ref: 'Animal', default: null },
     enclosureId: { type: mongoose.Schema.Types.ObjectId, ref: 'Enclosure', default: null },
+    enclosureName: { type: String, trim: true },
     animalName: { type: String, trim: true },
     speciesId: { type: String, trim: true },
     meatType: { type: String, trim: true },
     meatYieldKg: { type: Number, min: 0, default: null },
+    harvestedHeads: { type: Number, min: 1, default: null },
     date: { type: String, required: true },
     session: { type: String, default: null },
     quantity: { type: Number, required: true, min: 0 },
@@ -22,7 +24,8 @@ const productionSchema = new mongoose.Schema(
   },
   { timestamps: true }
 )
-productionSchema.index({ farmId: 1, date: -1 })
+productionSchema.index({ farmId: 1, date: -1, _id: -1 })
+productionSchema.index({ farmId: 1, branchId: 1, date: -1, _id: -1 })
 productionSchema.index({ farmId: 1, createdAt: -1, _id: -1 })
 
 export const Production = mongoose.model('Production', productionSchema)

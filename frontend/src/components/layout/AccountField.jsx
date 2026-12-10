@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeOff } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff } from 'lucide-react'
 
-export default function AccountField({ name, label, error, action, full, type = 'text', registration, options, multiline, ...props }) {
+export default function AccountField({ name, label, error, action, full, type = 'text', registration, options, multiline, icon: Icon, ...props }) {
   const { t } = useTranslation()
   const [visible, setVisible] = useState(false)
   const attributes = {
@@ -11,23 +11,33 @@ export default function AccountField({ name, label, error, action, full, type = 
   }
   let control
   if (options) {
-    control = <select {...attributes}><option value="">{t('publicSite.choose')}</option>
-      {options.map((option) => <option key={option} value={option}>{option}</option>)}
-    </select>
+    control = <>
+      <select {...attributes}><option value="">{t('publicSite.choose')}</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+      <ChevronDown className="account-select-icon" size={17} aria-hidden="true" />
+    </>
   } else if (multiline) {
     control = <textarea rows={2} {...attributes} />
   } else if (type === 'password') {
-    control = <div className="password-wrap"><input type={visible ? 'text' : 'password'} {...attributes} />
-      <button type="button" aria-label={t(visible ? 'authExtra.hidePassword' : 'authExtra.showPassword')} aria-controls={name} onClick={() => setVisible(!visible)}>
-        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-      </button></div>
+    control = <>
+      <input type={visible ? 'text' : 'password'} {...attributes} />
+      <button className="account-password-toggle" type="button"
+        aria-label={t(visible ? 'authExtra.hidePassword' : 'authExtra.showPassword')}
+        aria-controls={name} onClick={() => setVisible(!visible)}>
+        {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+      </button>
+    </>
   } else {
     control = <input type={type} {...attributes} />
   }
   return (
-    <div className={full ? 'full-row' : undefined}>
+    <div className={full ? 'account-field full-row' : 'account-field'}>
       <div className="field-label-row"><label htmlFor={name}>{label}</label>{action}</div>
-      {control}
+      <div className={`account-input-wrap${Icon ? ' with-icon' : ''}${type === 'password' ? ' with-toggle' : ''}`}>
+        {Icon && <Icon className="account-input-icon" size={19} aria-hidden="true" />}
+        {control}
+      </div>
       {error && <p className="field-error" id={name + '-error'}>{error}</p>}
     </div>
   )

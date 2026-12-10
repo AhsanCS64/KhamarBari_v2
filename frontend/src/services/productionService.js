@@ -1,9 +1,16 @@
 import { createResource, deleteResource, listResource, updateResource } from './apiResource'
+import { apiFetch, queryString } from '@/lib/api'
+import { farmDate } from '@/lib/farmDates'
+import { PRODUCTION_TYPES } from '@/lib/productionTypes'
 
 const PATH = '/production'
 
 export async function listProduction(filters = {}) {
   return listResource(PATH, 'production', filters)
+}
+
+export function productionPage(filters, signal) {
+  return apiFetch(PATH + queryString(filters), { signal })
 }
 
 export async function createProduction(payload) {
@@ -18,30 +25,30 @@ export async function deleteProduction(id) {
   return deleteResource(PATH, id)
 }
 
-export async function getProductionTotals(filters = {}) {
-  const { data, error } = await listProduction(filters)
+export async function getProductionTotals(filters, signal) {
+  const { groups } = await productionPage({ ...filters, summary: 'totals' }, signal)
   const byType = {}
-  data.forEach((record) => {
-    if (!byType[record.type]) byType[record.type] = { quantity: 0, unit: record.unit, count: 0 }
-    byType[record.type].quantity += Number(record.quantity || 0)
-    byType[record.type].count += 1
-  })
-  return { data: { byType, count: data.length }, error }
+  for (const type of PRODUCTION_TYPES) {
+    const group = groups.find(row => row.id === type.id)
+    if (group) byType[type.id] = { ...group, unit: type.unit,
+      quantity: type.id === 'weight' ? group.quantity / group.count : group.quantity }
+  }
+  return byType
 }
 
-export async function getProductionTrend(options = {}) {
+export async function getProductionTrend(options = {}, signal) {
   const { type = 'milk', days = 14, ...filters } = options
-  const { data, error } = await listProduction({ ...filters, type })
-  const trend = new Map()
+  const dates = []
+  const now = Date.now()
   for (let offset = days - 1; offset >= 0; offset -= 1) {
-    const date = new Date()
-    date.setDate(date.getDate() - offset)
-    const key = date.toISOString().slice(0, 10)
-    trend.set(key, { date: key.slice(5), quantity: 0 })
+    dates.push(farmDate(new Date(now - offset * 86400000)))
   }
-  data.forEach((record) => {
-    const day = trend.get(String(record.date).slice(0, 10))
-    if (day) day.quantity += Number(record.quantity || 0)
+  const { groups } = await productionPage({
+    ...filters, type, summary: 'trend', dateFrom: dates[0], dateTo: dates.at(-1),
+  }, signal)
+  const byDate = new Map(groups.map(row => [row.id, row]))
+  return dates.map(date => {
+    const row = byDate.get(date)
+    return { date: date.slice(5), quantity: row ? (type === 'weight' ? row.quantity / row.count : row.quantity) : (type === 'weight' ? null : 0) }
   })
-  return { data: [...trend.values()], error }
 }

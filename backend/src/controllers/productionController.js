@@ -1,118 +1,185 @@
-import { Animal } from '../models/Animal.js'
-import { adjustHabitat, reject, scoped, writeRecord } from './herdRecords.js'
+import mongoose from 'mongoose'
 import { z } from 'zod'
+import { Animal } from '../models/Animal.js'
 import { Production } from '../models/Production.js'
 import { Enclosure } from '../models/Enclosure.js'
+import { adjustHabitat, checkBranch, reject, scoped, writeRecord } from './herdRecords.js'
+import { ACTIVITY_SPECIES, FEMALE_ACTIVITIES, PRODUCTION_UNITS, headcountDelta, meatCategory } from './productionRules.js'
+import { checkStock, lockStock, productionOutput } from './productionStock.js'
+import { limitQuery, literalSearch, objectId, pageQuery, searchQuery } from './recordFilters.js'
 
-const HEADCOUNT_INCREASE_TYPES = new Set(['birth'])
-const HEADCOUNT_DECREASE_TYPES = new Set(['death', 'slaughter'])
-
+const types = z.enum(Object.keys(PRODUCTION_UNITS))
+const dateKey = z.string().date()
 const createSchema = z.object({
-  type: z.string().min(1),
-  animalId: z.string().optional().nullable(),
-  enclosureId: z.string().optional().nullable(),
-  animalName: z.string().optional(),
-  speciesId: z.string().optional().nullable(),
-  meatType: z.string().optional().nullable(),
-  meatYieldKg: z.coerce.number().nonnegative().optional().nullable(),
-  date: z.string().min(1),
-  session: z.string().optional().nullable(),
-  quantity: z.coerce.number().nonnegative(),
+  type: types,
+  animalId: objectId.nullish(),
+  enclosureId: objectId.nullish(),
+  date: dateKey,
+  session: z.enum(['morning', 'evening', 'full']).nullish(),
+  quantity: z.coerce.number().positive().finite(),
   unit: z.string().min(1),
   quality: z.string().optional(),
   recorder: z.string().optional(),
   notes: z.string().optional(),
-  branchId: z.string().optional().nullable(),
+  meatYieldKg: z.coerce.number().positive().finite().nullish(),
+  harvestedHeads: z.coerce.number().int().positive().safe().nullish(),
+  branchId: objectId.nullish(),
 })
 
-function getHeadcountDelta(record) {
-  const quantity = Number(record.quantity || 0)
-  if (HEADCOUNT_INCREASE_TYPES.has(record.type)) return quantity
-  if (HEADCOUNT_DECREASE_TYPES.has(record.type)) return -quantity
-  return 0
+async function addHabitatNames(rows, farmId) {
+  const ids = [...new Set(rows.filter(row => row.enclosureId && !row.enclosureName).map(row => String(row.enclosureId)))]
+  if (!ids.length) return
+  const habitats = await Enclosure.find({ farmId, _id: { $in: ids } }, 'name').lean()
+  const names = new Map(habitats.map(row => [String(row._id), row.name]))
+  for (const row of rows) row.enclosureName ||= names.get(String(row.enclosureId))
 }
 
 export async function listProduction(req, res, next) {
   try {
-    const { branchId, type, search, dateFrom, dateTo } = req.query
-    const filter = { farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    else if (branchId) filter.branchId = branchId
-
-    if (type) filter.type = type
+    const { branchId, type, search, dateFrom, dateTo, summary, page, limit } = z.object({
+      branchId: objectId.or(z.literal('all')).optional(),
+      type: z.string().max(64).optional(),
+      search: searchQuery.optional(),
+      dateFrom: dateKey.optional(),
+      dateTo: dateKey.optional(),
+      summary: z.enum(['totals', 'trend']).optional(),
+      page: pageQuery.optional(),
+      limit: limitQuery.default(12),
+    }).parse(req.query)
+    const filter = scoped(req.user)
+    if (!filter.branchId && branchId && branchId !== 'all') filter.branchId = new mongoose.Types.ObjectId(branchId)
+    if (type && type !== 'all') filter.type = type
+    if (dateFrom || dateTo) filter.date = { ...(dateFrom && { $gte: dateFrom }), ...(dateTo && { $lte: dateTo }) }
     if (search) {
+      const match = literalSearch(search)
+      const habitats = await Enclosure.find({ ...scoped(req.user), name: match }, '_id').lean()
       filter.$or = [
-        { animalName: { $regex: search, $options: 'i' } },
-        { notes: { $regex: search, $options: 'i' } },
-        { recorder: { $regex: search, $options: 'i' } },
+        { animalName: match }, { enclosureName: match }, { notes: match }, { recorder: match },
+        { enclosureId: { $in: habitats.map(row => row._id) } },
       ]
     }
-    if (dateFrom || dateTo) {
-      filter.date = {}
-      if (dateFrom) filter.date.$gte = dateFrom
-      if (dateTo) filter.date.$lte = dateTo
-    }
 
-    const production = await Production.find(filter).sort({ date: -1 })
-    res.json({ production })
+    if (summary) {
+      const groups = await Production.aggregate([
+        { $match: filter },
+        { $group: {
+          _id: summary === 'trend' ? '$date' : '$type',
+          quantity: { $sum: '$quantity' },
+          count: { $sum: 1 },
+        } },
+      ])
+      return res.json({ groups })
+    }
+    const query = Production.find(filter).sort({ date: -1, _id: -1 }).lean()
+    const [production, total] = page ? await Promise.all([
+      query.skip((page - 1) * limit).limit(limit), Production.countDocuments(filter),
+    ]) : [await query, undefined]
+    await addHabitatNames(production, req.user.farmId)
+    res.json({ production, total })
   } catch (err) { next(err) }
 }
 
-async function writeProduction(req, operation) {
-  return writeRecord(async session => {
-    const filter = { ...scoped(req.user), _id: req.params.id }
-    const row = operation === 'create' ? new Production({ farmId: req.user.farmId })
-      : await Production.findOne(filter).session(session)
-    if (!row) reject(404, 'Production record not found')
+async function resolveSource(row, user, session) {
+  row.branchId = await checkBranch(row.branchId, user, session)
+  let animal
+  let habitat
+  if (row.animalId) {
+    animal = await Animal.findOne({ ...scoped(user), _id: row.animalId, status: 'active' }).session(session)
+    if (!animal) reject(409, 'Choose an active animal')
+    if (row.enclosureId && String(row.enclosureId) !== String(animal.enclosureId)) reject(409, 'Animal belongs to another habitat')
+    if (row.branchId && String(row.branchId) !== String(animal.branchId)) reject(409, 'Animal belongs to another branch')
+    if (FEMALE_ACTIVITIES.has(row.type) && animal.gender === 'male') reject(400, 'Choose an eligible female animal')
+    row.enclosureId = animal.enclosureId
+    row.branchId = animal.branchId
+  }
+  if (row.enclosureId) {
+    habitat = await Enclosure.findOne({ ...scoped(user), _id: row.enclosureId }).session(session)
+    if (!habitat || (row.branchId && String(row.branchId) !== String(habitat.branchId))) reject(409, 'Choose a habitat in this branch')
+    row.branchId = habitat.branchId
+  }
+  if (row.type !== 'harvest' && !habitat && !animal) reject(400, 'Choose a habitat or a tagged animal')
+  const species = animal?.species || habitat?.speciesId
+  const compatible = ACTIVITY_SPECIES[row.type]
+  if (species && compatible && !compatible.includes(species)) reject(400, 'Species is incompatible with this activity')
+  if (animal && habitat && animal.species !== habitat.speciesId) reject(409, 'Animal species does not match the habitat')
 
-    const oldId = row.enclosureId
-    const oldDelta = getHeadcountDelta(row)
-    if (row.retiredAnimal) {
-      const restored = await Animal.updateOne({ ...scoped(req.user), _id: row.animalId, status: 'dead' }, { status: 'active' }, { session })
-      if (!restored.modifiedCount) reject(409, 'The linked animal can no longer be restored')
-    }
-    let newDelta = 0
-    let newId = null
-    if (operation !== 'delete') {
-      const schema = operation === 'create' ? createSchema : createSchema.partial()
-      row.set(schema.parse(req.body))
-      if (scoped(req.user).branchId) {
-        if (row.branchId && String(row.branchId) !== String(req.user.branchId)) reject(403, 'Branch mismatch')
-        row.branchId = req.user.branchId
-      }
-      newDelta = getHeadcountDelta(row)
-      if (row.quantity <= 0 || ((newDelta || row.unit === 'head' || row.type === 'egg') && !Number.isInteger(row.quantity))) reject(400, 'Enter a positive quantity and a whole number for headcount or eggs')
-      row.retiredAnimal = false
-      if (row.animalId) {
-        const animal = await Animal.findOne({ ...scoped(req.user), _id: row.animalId }).session(session)
-        if (!animal || (animal.status !== 'active' && (operation === 'create' || row.isModified('animalId') || newDelta < 0))) reject(409, 'Choose an active animal')
-        if (row.enclosureId && String(row.enclosureId) !== String(animal.enclosureId)) reject(409, 'Animal belongs to another habitat')
-        if (row.branchId && String(animal.branchId) !== String(row.branchId)) reject(409, 'Animal belongs to another branch')
-        row.enclosureId = row.enclosureId || animal.enclosureId
-        row.branchId = animal.branchId
-        row.animalName = animal.tag
-        if (newDelta < 0) {
-          if (row.quantity !== 1) reject(400, 'A tagged animal represents one head')
-          animal.status = 'dead'
-          await animal.save({ session })
-          row.retiredAnimal = true
-        }
-      }
-      newId = row.enclosureId
-      if (newId) {
-        const habitat = await Enclosure.findOne({ ...scoped(req.user), _id: newId }).session(session)
-        if (!habitat || (row.branchId && String(row.branchId) !== String(habitat.branchId))) reject(409, 'Choose a habitat in this branch')
-        row.branchId = habitat.branchId
-      }
-      await row.save({ session })
+  row.animalName = animal?.tag || ''
+  row.enclosureName = habitat?.name || ''
+  row.speciesId = species || null
+  row.meatType = row.type === 'slaughter' ? meatCategory(species)
+    : row.type === 'harvest' && species ? 'fish' : null
+  if (animal) {
+    if (headcountDelta(row) < 0) {
+      animal.status = 'dead'
+      await animal.save({ session })
+      row.retiredAnimal = true
     } else {
-      await row.deleteOne({ session })
+      // Keep eligibility and the tag reference stable until the record commits.
+      await Animal.updateOne({ _id: animal._id }, { $inc: { __v: 1 } }, { session, timestamps: false })
     }
+  }
+}
+
+async function writeProduction(req, operation) {
+  const scope = scoped(req.user)
+  const input = operation === 'delete' ? null
+    : (operation === 'create' ? createSchema : createSchema.partial()).parse(req.body)
+  return writeRecord(async session => {
+    const row = operation === 'create' ? new Production({ farmId: req.user.farmId })
+      : await Production.findOne({ ...scope, _id: req.params.id }).session(session)
+    if (!row) reject(404, 'Production record not found')
+    const oldId = row.enclosureId
+    const oldDelta = row.isNew ? 0 : headcountDelta(row)
+    const oldAnimalId = row.animalId
+    const oldOutput = row.isNew ? null : productionOutput(row)
+    if (input) row.set(input)
+    const locationChanged = row.isNew || ['type', 'branchId', 'enclosureId', 'animalId'].some(field => row.isModified(field))
+    if (input && row.type !== 'harvest') row.harvestedHeads = null
+    if (input && locationChanged && row.type === 'harvest' && row.animalId && row.harvestedHeads == null) row.harvestedHeads = 1
+    const newDelta = input ? headcountDelta(row) : 0
+    const sourceChanged = locationChanged || Boolean(input && row.animalId && (newDelta < 0) !== (oldDelta < 0))
+    if (input && (sourceChanged || row.isModified('quantity') || row.isModified('unit') || row.isModified('harvestedHeads'))) {
+      const unit = PRODUCTION_UNITS[row.type]
+      if (!unit || row.unit !== unit) reject(400, 'Use the unit assigned to this activity')
+      if (row.quantity <= 0 || ((unit === 'head' || row.type === 'egg') && !Number.isInteger(row.quantity))) {
+        reject(400, 'Enter a positive quantity and use whole numbers for headcount or eggs')
+      }
+      if (row.animalId && newDelta < -1) reject(400, 'A tagged animal represents one head')
+      if (row.harvestedHeads && !row.enclosureId && !row.animalId) reject(400, 'Choose an aquatic habitat or a tagged animal to record harvested headcount')
+      if (!sourceChanged && newDelta !== oldDelta && !row.enclosureId && !row.animalId) reject(400, 'Choose a habitat or a tagged animal')
+    }
+
+    if (row.retiredAnimal && (!input || sourceChanged)) {
+      const restored = await Animal.updateOne({ ...scope, _id: oldAnimalId, status: 'dead' }, { status: 'active' }, { session })
+      if (!restored.modifiedCount) reject(409, 'The linked animal can no longer be restored')
+      row.retiredAnimal = false
+    }
+    if (input && sourceChanged) await resolveSource(row, req.user, session)
+    if (input) {
+      if (row.type !== 'slaughter') row.meatYieldKg = null
+      if (row.type !== 'milk' && row.type !== 'egg') {
+        row.session = null
+        row.quality = ''
+      }
+    }
+
+    const newId = input ? row.enclosureId : null
     if (String(oldId) === String(newId)) {
-      if (newDelta !== oldDelta) await adjustHabitat(newId, newDelta - oldDelta, req.user, session)
+      if (sourceChanged || newDelta !== oldDelta) await adjustHabitat(newId, newDelta - oldDelta, req.user, session)
     } else {
       if (oldDelta) await adjustHabitat(oldId, -oldDelta, req.user, session)
-      if (newDelta) await adjustHabitat(newId, newDelta, req.user, session)
+      await adjustHabitat(newId, newDelta, req.user, session)
+    }
+    const newOutput = input ? productionOutput(row) : null
+    const sameStock = oldOutput && newOutput && oldOutput.item === newOutput.item &&
+      String(oldOutput.branchId) === String(newOutput.branchId)
+    if ((oldOutput || newOutput) && (!sameStock || oldOutput.quantity !== newOutput.quantity)) {
+      await lockStock(row.farmId, session)
+    }
+    if (input) await row.save({ session })
+    else await row.deleteOne({ session })
+    if (oldOutput && (!sameStock || oldOutput.quantity > newOutput.quantity)) {
+      await checkStock(row.farmId, oldOutput.branchId, oldOutput.item, session)
     }
     return row
   })

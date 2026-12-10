@@ -1,27 +1,39 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import LanguageToggle from '@/components/common/LanguageToggle'
 import FarmBrand from './FarmBrand'
-import FieldPhoto from './FieldPhoto'
+import fieldSmall from '@/assets/account-fields-640.webp'
+import fieldLarge from '@/assets/account-fields-1280.webp'
 import './AuthLayout.css'
 
 export default function AuthLayout({ title, subtitle, children, wide = false }) {
   const { t } = useTranslation()
   return (
-    <div className="account-page">
+    <div className={wide ? 'account-page account-wide' : 'account-page'}>
       <header className="account-header">
-        <FarmBrand />
-        <div><Link to="/"><ArrowLeft size={15} />{t('auth.layout.backHome')}</Link><LanguageToggle /></div>
+        <div className="account-brand"><FarmBrand /></div>
+        <div className="account-nav">
+          <Link className="account-home" to="/" aria-label={t('auth.layout.backHome')}>
+            <ArrowLeft size={17} aria-hidden="true" /><span>{t('auth.layout.backHome')}</span>
+          </Link>
+          <LanguageToggle />
+        </div>
       </header>
-      <main className={'account-body' + (wide ? ' account-wide' : '')}>
-        <aside className="account-photo" aria-hidden="true">
-          <FieldPhoto sizes="(min-width: 860px) 1280px, 1px" />
-          <div className="account-photo-caption"><p>{t('brand.tagline')}</p><strong>KhamarBari</strong></div>
-        </aside>
+      <aside className="account-photo">
+        <img src={fieldLarge} srcSet={`${fieldSmall} 640w, ${fieldLarge} 1280w`}
+          sizes="(max-width: 760px) 100vw, 48vw" alt="" fetchPriority="high" />
+        <div className="account-photo-caption">
+          <p>{t('authExtra.farmWorkspace')}</p>
+          <Link to="/about">{t('authExtra.aboutKhamarBari')}<ArrowUpRight size={17} aria-hidden="true" /></Link>
+        </div>
+      </aside>
+      <main className="account-body">
         <section className="account-form" aria-labelledby="account-heading">
-          <h1 id="account-heading">{title}</h1>
-          {subtitle && <p className="account-subtitle">{subtitle}</p>}
+          <div className="account-intro">
+            <h1 id="account-heading">{title}</h1>
+            {subtitle && <p className="account-subtitle">{subtitle}</p>}
+          </div>
           {children}
         </section>
       </main>

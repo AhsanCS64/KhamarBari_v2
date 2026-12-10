@@ -2,6 +2,10 @@ import { adjustHabitat, reject, scoped, writeRecord } from './herdRecords.js'
 import { z } from 'zod'
 import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
+import { Production } from '../models/Production.js'
+import { Sale } from '../models/Sale.js'
+import { ACTIVITY_SPECIES, FEMALE_ACTIVITIES, PRODUCTION_UNITS, meatCategory } from './productionRules.js'
+import { limitQuery, literalSearch, objectId, pageQuery, searchQuery } from './recordFilters.js'
 
 const createSchema = z.object({
   tag: z.string().trim().min(1),
@@ -27,28 +31,47 @@ const updateSchema = createSchema.partial().extend({
 // GET /api/animals
 export async function listAnimals(req, res, next) {
   try {
-    const { branchId, enclosureId, search, status } = req.query
-    const filter = { farmId: req.user.farmId }
-
-    // Branch scoping (from query param, or enforced by role)
-    if (req.user.role === 'manager' && req.user.branchId) {
-      filter.branchId = req.user.branchId
-    } else if (branchId) {
-      filter.branchId = branchId
-    }
+    const { branchId, enclosureId, search, status, activity, page, limit } = z.object({
+      branchId: objectId.or(z.literal('all')).optional(),
+      enclosureId: objectId.optional(),
+      search: searchQuery.optional(),
+      status: z.enum(['active', 'sold', 'dead']).optional(),
+      activity: z.enum(Object.keys(PRODUCTION_UNITS)).optional(),
+      page: pageQuery.optional(),
+      limit: limitQuery.default(20),
+    }).parse(req.query)
+    const filter = scoped(req.user)
+    if (!filter.branchId && branchId && branchId !== 'all') filter.branchId = branchId
 
     if (status) filter.status = status
     if (enclosureId) filter.enclosureId = enclosureId
+    if (activity) {
+      filter.status = 'active'
+      if (ACTIVITY_SPECIES[activity]) filter.species = { $in: ACTIVITY_SPECIES[activity] }
+      if (FEMALE_ACTIVITIES.has(activity)) filter.gender = { $ne: 'male' }
+    }
+    if (page && enclosureId) {
+      const habitat = await Enclosure.findOne({ ...scoped(req.user), _id: enclosureId }, 'speciesId').lean()
+      if (!habitat) return res.json({ animals: [], total: 0 })
+      if (filter.species && !filter.species.$in.includes(habitat.speciesId)) return res.json({ animals: [], total: 0 })
+      filter.species = habitat.speciesId
+    }
     if (search) {
       filter.$or = [
-        { tag: { $regex: search, $options: 'i' } },
-        { name: { $regex: search, $options: 'i' } },
-        { species: { $regex: search, $options: 'i' } },
+        { tag: literalSearch(search) },
+        { name: literalSearch(search) },
+        { species: literalSearch(search) },
       ]
     }
 
-    const animals = await Animal.find(filter).sort({ createdAt: -1 })
-    res.json({ animals })
+    if (!page) return res.json({ animals: await Animal.find(filter).sort({ createdAt: -1, _id: -1 }) })
+
+    const [animals, total] = await Promise.all([
+      Animal.find(filter, 'tag name species breed gender health status branchId enclosureId')
+        .sort({ tag: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+      Animal.countDocuments(filter),
+    ])
+    res.json({ animals: animals.map(animal => ({ ...animal, meatType: meatCategory(animal.species) })), total })
   } catch (err) {
     next(err)
   }
@@ -98,6 +121,8 @@ export async function updateAnimal(req, res, next) {
       if (!row) reject(404, 'Animal not found')
       const before = row.status === 'active' ? row.enclosureId : null
       row.set(patch)
+      if ((row.isModified('status') || row.isModified('enclosureId') || row.isModified('branchId')) &&
+          await hasRetirement(row, session)) reject(409, 'Change the linked sale or production record to restore or move this animal')
       await checkLocation(row, req.user, session)
       await row.save({ session })
       const after = row.status === 'active' ? row.enclosureId : null
@@ -116,8 +141,16 @@ export async function deleteAnimal(req, res, next) {
     await writeRecord(async session => {
       const row = await Animal.findOneAndDelete({ ...scoped(req.user), _id: req.params.id }, { session })
       if (!row) reject(404, 'Animal not found')
+      if (await Production.exists({ farmId: row.farmId, animalId: row._id }).session(session) ||
+          await Sale.exists({ farmId: row.farmId, animalId: row._id }).session(session)) reject(409, 'This animal has linked production or sale records')
       if (row.status === 'active') await adjustHabitat(row.enclosureId, -1, req.user, session)
     })
     res.json({ message: 'Animal deleted successfully' })
   } catch (err) { next(err) }
+}
+
+async function hasRetirement(animal, session) {
+  const source = { farmId: animal.farmId, animalId: animal._id }
+  return await Production.exists({ ...source, retiredAnimal: true }).session(session) ||
+    await Sale.exists({ ...source, itemType: 'animal' }).session(session)
 }

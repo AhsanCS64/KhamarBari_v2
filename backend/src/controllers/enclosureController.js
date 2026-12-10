@@ -1,8 +1,10 @@
 import { Animal } from '../models/Animal.js'
 import { Production } from '../models/Production.js'
+import { Sale } from '../models/Sale.js'
 import { reject, writeRecord } from './herdRecords.js'
 import { z } from 'zod'
 import { Enclosure } from '../models/Enclosure.js'
+import { ACTIVITY_SPECIES, PRODUCTION_UNITS, meatCategory } from './productionRules.js'
 
 const createSchema = z.object({
   type: z.string().min(1),
@@ -35,7 +37,20 @@ export async function listEnclosures(req, res, next) {
         { speciesNote: { $regex: search, $options: 'i' } },
       ]
     }
-    const enclosures = await Enclosure.find(filter).sort({ createdAt: -1 })
+    const enclosures = await Enclosure.find(filter).sort({ createdAt: -1 }).lean()
+    if (req.query.includeCounts === 'true' && enclosures.length) {
+      const counts = await Animal.aggregate([
+        { $match: { farmId: req.user.farmId, status: 'active', enclosureId: { $in: enclosures.map(row => row._id) } } },
+        { $group: { _id: '$enclosureId', count: { $sum: 1 } } },
+      ])
+      const byId = new Map(counts.map(row => [String(row._id), row.count]))
+      for (const row of enclosures) {
+        row.taggedCount = byId.get(String(row._id)) || 0
+        row.productionTypes = Object.keys(PRODUCTION_UNITS).filter(type =>
+          !ACTIVITY_SPECIES[type] || ACTIVITY_SPECIES[type].includes(row.speciesId))
+        row.meatType = meatCategory(row.speciesId)
+      }
+    }
     res.json({ enclosures })
   } catch (error) {
     next(error)
@@ -68,6 +83,7 @@ export async function updateEnclosure(req, res, next) {
       if (data.branchId && data.branchId !== req.user.branchId.toString()) {
         return res.status(403).json({ error: 'You can only update enclosures in your assigned branch' })
       }
+      if ('branchId' in data) data.branchId = req.user.branchId
     }
     const enclosure = await writeRecord(async session => {
       const row = await Enclosure.findOne(filter).session(session)
@@ -76,7 +92,14 @@ export async function updateEnclosure(req, res, next) {
       row.set(data)
       const tracked = await Animal.countDocuments({ farmId: req.user.farmId, enclosureId: row._id, status: 'active' }).session(session)
       if (row.occupied < tracked || row.occupied > row.capacity || row.sickCount > row.occupied) reject(409, 'Check capacity, tagged animals and sick headcount')
-      if (tracked && (row.isModified('speciesId') || row.isModified('branchId'))) reject(409, 'Move tagged animals before changing branch or species')
+      if (row.isModified('speciesId') || row.isModified('branchId')) {
+        const source = { farmId: req.user.farmId, enclosureId: row._id }
+        if (tracked || await Animal.exists(source).session(session) ||
+            await Production.exists(source).session(session) || await Sale.exists(source).session(session)) {
+          reject(409, 'This habitat has linked animals, production or sales')
+        }
+        if (row.occupied) reject(409, 'Empty the habitat before changing its branch or species')
+      }
       return row.save({ session })
     })
     res.json({ enclosure })
@@ -91,7 +114,8 @@ export async function deleteEnclosure(req, res, next) {
     if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
     const enclosure = await writeRecord(async session => {
       if (await Animal.exists({ farmId: req.user.farmId, enclosureId: req.params.id }).session(session)
-        || await Production.exists({ farmId: req.user.farmId, enclosureId: req.params.id }).session(session)) reject(409, 'This habitat has linked records')
+        || await Production.exists({ farmId: req.user.farmId, enclosureId: req.params.id }).session(session)
+        || await Sale.exists({ farmId: req.user.farmId, enclosureId: req.params.id }).session(session)) reject(409, 'This habitat has linked records')
       const row = await Enclosure.findOne(filter).session(session)
       if (row?.occupied) reject(409, 'Empty the habitat before deleting it')
       if (row) await row.deleteOne({ session })

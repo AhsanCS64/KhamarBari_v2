@@ -12,7 +12,8 @@ import { WorkerPayment } from '../models/WorkerPayment.js'
 const ALERT_LIMIT = 6
 const ACTIVITY_LIMIT = 8
 const DAY = 86400000
-const dateKey = (date) => date.toISOString().slice(0, 10)
+const farmDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' })
+const dateKey = date => farmDay.format(date)
 
 function dailyTotals(model, filter, field) {
   return model.aggregate([
@@ -37,7 +38,7 @@ async function finances(scope, today) {
         amount: 1,
         date: { $cond: [
           { $gt: ['$paidDate', ''] }, { $substrCP: ['$paidDate', 0, 10] },
-          { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', onNull: { $concat: ['$billingPeriod', '-01'] } } },
+          { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: 'Asia/Dhaka', onNull: { $concat: ['$billingPeriod', '-01'] } } },
         ] },
       } },
       { $match: { date } },
@@ -81,12 +82,15 @@ async function livestock(scope) {
     ]),
   ])
   const health = { healthy: 0, watch: 0, affected: 0 }
-  const enclosed = new Map(enclosures.map((e) => [String(e._id), 0]))
+  const enclosed = new Map(enclosures.map(e => [String(e._id), { total: 0, watch: 0, affected: 0 }]))
   let individualAlerts = 0
   for (const { _id, count } of groups) {
     const key = String(_id.enclosure)
     if (enclosed.has(key)) {
-      if (_id.health !== 'healthy') enclosed.set(key, enclosed.get(key) + count)
+      const tagged = enclosed.get(key)
+      tagged.total += count
+      if (_id.health === 'watch') tagged.watch += count
+      else if (_id.health !== 'healthy') tagged.affected += count
     } else {
       health[_id.health === 'healthy' || _id.health === 'watch' ? _id.health : 'affected'] += count
       if (_id.health !== 'healthy') individualAlerts += count
@@ -96,18 +100,23 @@ async function livestock(scope) {
   let capacity = 0
   const alerts = []
   for (const e of enclosures) {
-    const count = e.occupied || 0
+    const tagged = enclosed.get(String(e._id))
+    const count = Math.max(e.occupied || 0, tagged.total)
     const sick = Math.min(count, e.sickCount || 0)
     const status = e.health || 'healthy'
-    const flagged = status === 'healthy' ? sick : sick || count
-    health.healthy += count - flagged
-    health[status === 'watch' ? 'watch' : 'affected'] += flagged
-    occupied += count
+    const reported = status === 'healthy' ? sick : sick || count
+    const extra = Math.max(0, reported - tagged.watch - tagged.affected)
+    const watch = tagged.watch + (status === 'watch' ? extra : 0)
+    const affected = tagged.affected + (status !== 'watch' ? extra : 0)
+    health.healthy += count - watch - affected
+    health.watch += watch
+    health.affected += affected
+    occupied += e.occupied || 0
     capacity += e.capacity || 0
-    const needsCare = Math.max(e.sickCount || 0, enclosed.get(String(e._id)))
+    const needsCare = watch + affected
     if (needsCare || status !== 'healthy') {
       alerts.push({ id: e._id, kind: 'enclosure', label: e.name, count: needsCare || count,
-        severity: status === 'watch' && !needsCare ? 'medium' : 'high' })
+        severity: affected || ['treatment', 'quarantine'].includes(status) ? 'high' : 'medium' })
     }
   }
   const alertCount = alerts.length + individualAlerts

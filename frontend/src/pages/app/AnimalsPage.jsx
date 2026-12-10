@@ -1,5 +1,5 @@
-import { listAnimals } from '@/services/animalsService'
 import { useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -14,6 +14,8 @@ import { listBranches } from '@/services/branchService'
 import { createEnclosure, deleteEnclosure, listEnclosures, updateEnclosure } from '@/services/enclosuresService'
 import SproutLoader from '@/components/common/SproutLoader'
 import AddAnimalModal from '@/components/animals/AddAnimalModal'
+import AnimalSearch from '@/components/animals/AnimalSearch'
+import ProductionDialog from '@/components/production/ProductionDialog'
 
 /* ────────────────────────────────────────────────────────────
    Domain model / constants
@@ -51,16 +53,36 @@ const ENCLOSURE_TYPES = [
   },
 ]
 
+function enclosureType(id) {
+  return ENCLOSURE_TYPES.find(type => type.id === id) || {
+    id, icon: Warehouse, label: id || 'Enclosure', sizeUnit: 'm²', capacityLabel: 'Max headcount',
+    accent: 'var(--color-forest-500)',
+  }
+}
+
 const SPECIES = [
   { id: 'chicken',  label: 'Chicken',      icon: Bird,    enclosure: 'room', defaultBreed: 'Broiler / Layer' },
-  { id: 'duck',     label: 'Duck',         icon: Bird,    enclosure: 'pond', defaultBreed: 'Khaki Campbell' },
   { id: 'cow',      label: 'Cow',          icon: Beef,    enclosure: 'line', defaultBreed: 'Holstein Friesian' },
   { id: 'goat',     label: 'Goat',         icon: Beef,    enclosure: 'line', defaultBreed: 'Black Bengal' },
   { id: 'sheep',    label: 'Sheep',        icon: Beef,    enclosure: 'line', defaultBreed: 'Garole' },
   { id: 'fish',     label: 'Fish',         icon: Fish,    enclosure: 'pond', defaultBreed: 'Tilapia / Rohu' },
   { id: 'shrimp',   label: 'Shrimp',       icon: Fish,    enclosure: 'pond', defaultBreed: 'Bagda' },
   { id: 'rabbit',   label: 'Rabbit',       icon: Rabbit,  enclosure: 'room', defaultBreed: 'New Zealand' },
+  { id: 'duck',     label: 'Duck',         icon: Bird,    enclosure: 'pond', also: 'room', defaultBreed: 'Khaki Campbell' },
+  { id: 'buffalo',  label: 'Buffalo',      icon: Beef,    enclosure: 'line', defaultBreed: 'River buffalo' },
+  { id: 'goose',    label: 'Goose',        icon: Bird,    enclosure: 'room', also: 'pond', defaultBreed: 'Domestic goose' },
+  { id: 'turkey',   label: 'Turkey',       icon: Bird,    enclosure: 'room' },
+  { id: 'quail',    label: 'Quail',        icon: Bird,    enclosure: 'room', defaultBreed: 'Japanese quail' },
+  { id: 'pigeon',   label: 'Pigeon',       icon: Bird,    enclosure: 'room' },
+  { id: 'pig',      label: 'Pig',          icon: Beef,    enclosure: 'room' },
+  { id: 'tilapia',  label: 'Tilapia',      icon: Fish,    enclosure: 'pond' },
+  { id: 'carp',     label: 'Carp',         icon: Fish,    enclosure: 'pond', defaultBreed: 'Rohu / Catla' },
+  { id: 'catfish',  label: 'Catfish',      icon: Fish,    enclosure: 'pond', defaultBreed: 'Pangas / Shing' },
+  { id: 'prawn',    label: 'Prawn',        icon: Fish,    enclosure: 'pond', defaultBreed: 'Golda' },
+  { id: 'crab',     label: 'Crab',         icon: Fish,    enclosure: 'pond', defaultBreed: 'Mud crab' },
 ]
+
+const speciesFor = type => SPECIES.filter(species => species.enclosure === type || species.also === type)
 
 const HEALTH_STATES = [
   { id: 'healthy',   label: 'Healthy',   color: 'var(--color-forest-500)' },
@@ -129,9 +151,9 @@ const OccupancyBar = ({ occupied, capacity }) => {
 ──────────────────────────────────────────────────────────── */
 const EnclosureCard = ({ enc, branchName, onOpen }) => {
   const { t } = useTranslation()
-  const type = ENCLOSURE_TYPES.find((t) => t.id === enc.type)
+  const type = enclosureType(enc.type)
   const species = SPECIES.find((s) => s.id === enc.speciesId)
-  const health = HEALTH_STATES.find((h) => h.id === enc.health)
+  const health = HEALTH_STATES.find((h) => h.id === enc.health) || HEALTH_STATES[0]
   const TypeIcon = type.icon
   const SpeciesIcon = species?.icon ?? Beef
 
@@ -214,7 +236,7 @@ const EnclosureCard = ({ enc, branchName, onOpen }) => {
 /* ────────────────────────────────────────────────────────────
    Create enclosure modal
 ──────────────────────────────────────────────────────────── */
-function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranchId }) {
+function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranchId, error }) {
   const [type, setType] = useState('room')
   const [speciesId, setSpeciesId] = useState('chicken')
   const [branchId, setBranchId] = useState('')
@@ -224,6 +246,7 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
   const [size, setSize] = useState('')
   const [capacity, setCapacity] = useState('')
   const [notes, setNotes] = useState('')
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -232,14 +255,14 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
 
   if (!open) return null
   const cfg = ENCLOSURE_TYPES.find((t) => t.id === type)
-  const allowedSpecies = SPECIES.filter((s) => s.enclosure === type)
+  const allowedSpecies = speciesFor(type)
 
-  const valid = branchId && name.trim() && Number(size) > 0 && Number(capacity) > 0 && speciesId
+  const valid = branchId && name.trim() && Number(size) > 0 && Number.isInteger(Number(capacity)) && Number(capacity) > 0 && speciesId
 
-  const submit = () => {
-    if (!valid) return
-    onCreate({
-      id: `e${Date.now()}`,
+  const submit = async () => {
+    if (!valid || saving) return
+    setSaving(true)
+    await onCreate({
       branchId,
       type,
       name,
@@ -255,6 +278,7 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
       notes,
       ageDays: 0,
     })
+    setSaving(false)
   }
 
   return (
@@ -268,12 +292,13 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
             <h2 className="text-[15px] font-bold text-slate-ink">New Enclosure</h2>
             <p className="text-[11px] text-slate-soft">Define a space, its size, and its species.</p>
           </div>
-          <button onClick={onClose} className="rounded-md p-1.5 text-slate-soft hover:bg-cream-100">
+          <button onClick={onClose} disabled={saving} className="rounded-md p-1.5 text-slate-soft hover:bg-cream-100">
             <X size={16} />
           </button>
         </div>
 
         <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
+          {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           {/* Type */}
           <div>
             <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-soft">
@@ -288,8 +313,11 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
                     key={t.id}
                     onClick={() => {
                       setType(t.id)
-                      const first = SPECIES.find((s) => s.enclosure === t.id)
-                      setSpeciesId(first?.id)
+                      const options = speciesFor(t.id)
+                      if (!options.some(species => species.id === speciesId)) {
+                        setSpeciesId(options[0].id)
+                        setSpeciesNote('')
+                      }
                     }}
                     className="flex flex-col items-center gap-1.5 rounded-xl border p-3 transition-all"
                     style={{
@@ -356,7 +384,7 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
                 return (
                   <button
                     key={s.id}
-                    onClick={() => setSpeciesId(s.id)}
+                    onClick={() => { if (speciesId !== s.id) setSpeciesNote(''); setSpeciesId(s.id) }}
                     className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all"
                     style={{
                       borderColor: active ? 'var(--color-forest-500)' : 'var(--color-cream-200)',
@@ -432,7 +460,7 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
           </button>
           <button
             onClick={submit}
-            disabled={!valid}
+            disabled={!valid || saving}
             className="rounded-lg bg-forest-600 px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-forest-700 disabled:opacity-40"
           >
             Create enclosure
@@ -443,19 +471,13 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
   )
 }
 
-function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, onAddAnimal }) {
+function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, onAddAnimal, onRecord, error }) {
   const { t } = useTranslation()
   const [form, setForm] = useState(() => ({ ...enclosure }))
-  const [roster, setRoster] = useState(null)
-  useEffect(() => {
-    let active = true
-    listAnimals({ enclosureId: enclosure.id, status: 'active' }).then(result => {
-      if (active) setRoster(result)
-    })
-    return () => { active = false }
-  }, [enclosure.id])
-  const type = ENCLOSURE_TYPES.find((item) => item.id === enclosure.type)
-  const speciesOptions = SPECIES.filter((item) => item.enclosure === enclosure.type)
+  const [rosterOpen, setRosterOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const type = enclosureType(enclosure.type)
+  const speciesOptions = speciesFor(enclosure.type)
   const occupied = Number(form.occupied)
   const capacity = Number(form.capacity)
   const sickCount = Number(form.sickCount || 0)
@@ -464,10 +486,11 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
     && Number.isInteger(sickCount) && sickCount >= 0 && sickCount <= occupied
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
-  const save = (event) => {
+  const save = async event => {
     event.preventDefault()
-    if (!valid) return
-    onSave({
+    if (!valid || !onSave || saving) return
+    setSaving(true)
+    await onSave({
       ...form,
       expectedUpdatedAt: enclosure.updatedAt,
       name: form.name.trim(),
@@ -477,15 +500,16 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
       sickCount,
       lastCheck: 'just now',
     })
+    setSaving(false)
   }
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape' && !saving) onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [onClose, saving])
 
   return (
     <motion.div
@@ -494,7 +518,7 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget && !saving) onClose()
       }}
     >
       <motion.form
@@ -519,10 +543,10 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
               <p className="mt-1 text-xs text-white/65">Update capacity, stock, health and habitat details.</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <button type="button" onClick={onAddAnimal} className="rounded-lg bg-fresh-300 px-3 py-2 text-xs font-bold text-forest-950 transition hover:bg-fresh-200">
+              {onAddAnimal && <button type="button" disabled={saving} onClick={onAddAnimal} className="rounded-lg bg-fresh-300 px-3 py-2 text-xs font-bold text-forest-950 transition hover:bg-fresh-200">
                 Add animals
-              </button>
-              <button type="button" onClick={onClose} aria-label="Close enclosure management" className="rounded-lg p-2 text-white/75 transition hover:bg-white/10 hover:text-white">
+              </button>}
+              <button type="button" disabled={saving} onClick={onClose} aria-label="Close enclosure management" className="rounded-lg p-2 text-white/75 transition hover:bg-white/10 hover:text-white">
                 <X size={17} />
               </button>
             </div>
@@ -542,6 +566,10 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
         </div>
 
         <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5 sm:p-6">
+          {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+          {onRecord && <button type="button" disabled={saving} onClick={onRecord} className="rounded-lg bg-forest-700 px-3 py-2 text-xs font-semibold text-white">
+            {t('overview.actions.production')}
+          </button>}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Enclosure name">
               <input value={form.name} onChange={(event) => update('name', event.target.value)} className={fieldClass} required />
@@ -551,6 +579,7 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
             </Field>
             <Field label="Species">
               <select value={form.speciesId} onChange={(event) => update('speciesId', event.target.value)} className={fieldClass}>
+                {!speciesOptions.some(species => species.id === form.speciesId) && <option value={form.speciesId}>{form.speciesId}</option>}
                 {speciesOptions.map((species) => <option key={species.id} value={species.id}>{species.label}</option>)}
               </select>
             </Field>
@@ -588,11 +617,9 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
               </button>
               <span className="ml-1 shrink-0 text-xs text-slate-soft">head</span>
             </div>
-            <details className="mt-3 text-sm">
-              <summary>Tagged animals {roster && !roster.error && (`(${roster.data.length})`)}</summary>
-              {roster?.error || (roster ? <ul className="mt-2 max-h-40 overflow-auto">
-                {roster.data.map(animal => <li key={animal.id}>{animal.tag} � {animal.species} � {animal.health}</li>)}
-              </ul> : 'Loading�')}
+            <details className="mt-3 text-sm" onToggle={event => setRosterOpen(event.currentTarget.open)}>
+              <summary>{t('animalPicker.roster')}</summary>
+              {rosterOpen && <div className="mt-2"><AnimalSearch enclosureId={enclosure.id} /></div>}
             </details>
             {occupied > capacity && <p className="mt-2 text-xs font-medium text-alert-600">Headcount is above capacity. Lower it or increase capacity to save.</p>}
           </section>
@@ -622,16 +649,20 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cream-200 bg-cream-50 px-5 py-3 sm:px-6">
-          <button type="button" onClick={() => {
-            if (window.confirm(`Delete ${enclosure.name}? This cannot be undone.`)) onDelete(enclosure.id)
+          {onDelete && <button type="button" disabled={saving} onClick={async () => {
+            if (window.confirm(`Delete ${enclosure.name}? This cannot be undone.`)) {
+              setSaving(true)
+              await onDelete(enclosure.id)
+              setSaving(false)
+            }
           }} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-alert-600 transition hover:bg-alert-50">
             <Trash2 size={14} /> Delete enclosure
-          </button>
+          </button>}
           <div className="ml-auto flex items-center gap-2">
-            <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-soft transition hover:bg-cream-100">Cancel</button>
-            <button type="submit" disabled={!valid} className="inline-flex items-center gap-1.5 rounded-lg bg-forest-700 px-4 py-2 text-xs font-semibold text-white shadow-soft transition hover:bg-forest-800 disabled:cursor-not-allowed disabled:opacity-40">
+            <button type="button" disabled={saving} onClick={onClose} className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-soft transition hover:bg-cream-100">Cancel</button>
+            {onSave && <button type="submit" disabled={!valid || saving} className="inline-flex items-center gap-1.5 rounded-lg bg-forest-700 px-4 py-2 text-xs font-semibold text-white shadow-soft transition hover:bg-forest-800 disabled:cursor-not-allowed disabled:opacity-40">
               <Check size={14} /> Save changes
-            </button>
+            </button>}
           </div>
         </div>
       </motion.form>
@@ -656,6 +687,9 @@ function Field({ label, children }) {
 export default function AnimalsPage() {
   const { t } = useTranslation()
   const farm = useAuthStore((state) => state.farm)
+  const role = useAuthStore(state => state.user?.role)
+  const canEdit = ['owner', 'admin', 'manager'].includes(role)
+  const queryClient = useQueryClient()
   const selectedBranchId = useAppStore((state) => state.selectedBranchId)
   const branchRevision = useAppStore((state) => state.branchRevision)
   const [enclosures, setEnclosures] = useState([])
@@ -668,15 +702,17 @@ export default function AnimalsPage() {
   const [openCreate, setOpenCreate] = useState(false)
   const [selectedEnclosure, setSelectedEnclosure] = useState(null)
   const [animalEnclosure, setAnimalEnclosure] = useState(null)
+  const [productionEnclosure, setProductionEnclosure] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     if (!farm?.id) return undefined
     setLoading(true)
     setError('')
-    Promise.all([listBranches(farm.id), listEnclosures({ farmId: farm.id })])
+    Promise.all([listBranches(farm.id), listEnclosures({ includeCounts: true })])
       .then(([branchResult, enclosureResult]) => {
         if (cancelled) return
+        if (branchResult.error || enclosureResult.error) setError(branchResult.error || enclosureResult.error)
         setBranches(branchResult.data || [])
         setEnclosures(enclosureResult.data || [])
         setLoading(false)
@@ -693,8 +729,9 @@ export default function AnimalsPage() {
   useEffect(() => {
     const refreshEnclosures = () => {
       if (!farm?.id) return
-      listEnclosures({ farmId: farm.id }).then(({ data }) => {
-        if (data) setEnclosures(data)
+      listEnclosures({ includeCounts: true }).then(({ data, error }) => {
+        if (error) setError(error)
+        else setEnclosures(data)
       })
     }
     window.addEventListener('khamar:enclosures-changed', refreshEnclosures)
@@ -709,7 +746,7 @@ export default function AnimalsPage() {
   const filtered = useMemo(() => {
     return branchEnclosures.filter((e) => {
       if (filter !== 'all' && e.type !== filter) return false
-      if (query && !`${e.name} ${e.speciesNote}`.toLowerCase().includes(query.toLowerCase())) return false
+      if (query && !`${e.name} ${e.speciesId} ${e.speciesNote} ${e.barnId}`.toLowerCase().includes(query.trim().toLowerCase())) return false
       return true
     })
   }, [branchEnclosures, filter, query])
@@ -725,10 +762,13 @@ export default function AnimalsPage() {
     const result = await updateEnclosure(updated.id, updated, farm.id)
     if (result.error) {
       setError(result.error)
+      window.dispatchEvent(new Event('khamar:enclosures-changed'))
       return
     }
-    setEnclosures((current) => current.map((item) => item.id === updated.id ? result.data : item))
+    setEnclosures((current) => current.map((item) => item.id === updated.id ? { ...item, ...result.data } : item))
     setSelectedEnclosure(null)
+    setError('')
+    refreshLivestock()
   }
 
   const removeEnclosure = async (id) => {
@@ -739,6 +779,20 @@ export default function AnimalsPage() {
     }
     setEnclosures((current) => current.filter((item) => item.id !== id))
     setSelectedEnclosure(null)
+    setError('')
+    refreshLivestock()
+  }
+
+  function refreshLivestock() {
+    queryClient.invalidateQueries({ queryKey: ['dashboard', farm.id] })
+    queryClient.invalidateQueries({ queryKey: ['livestock-habitats', farm.id] })
+    queryClient.invalidateQueries({ queryKey: ['animal-search', farm.id] })
+    window.dispatchEvent(new Event('khamar:enclosures-changed'))
+  }
+
+  function openEnclosure(enclosure) {
+    setError('')
+    setSelectedEnclosure(enclosure)
   }
 
   return (
@@ -751,12 +805,12 @@ export default function AnimalsPage() {
             Enclosures, occupancy, and per-species management across the farm.
           </p>
         </div>
-        <button
-          onClick={() => setOpenCreate(true)}
+        {canEdit && <button
+          onClick={() => { setError(''); setOpenCreate(true) }}
           className="inline-flex items-center gap-2 rounded-xl bg-forest-600 px-4 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-forest-700 hover:shadow-md"
         >
           <Plus size={16} /> New enclosure
-        </button>
+        </button>}
       </div>
 
       {/* ── Aggregate stats ─────────────────────────────────── */}
@@ -817,10 +871,9 @@ export default function AnimalsPage() {
       </div>
 
       {/* ── Grid ───────────────────────────────────────────── */}
+      {error && !selectedEnclosure && !openCreate && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
       {loading ? (
         <div className="rounded-2xl border border-cream-200 bg-white"><SproutLoader label={t('common.loading')} /></div>
-      ) : error ? (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-cream-200 bg-white p-12 text-center">
           <Warehouse size={28} className="mx-auto text-slate-soft" />
@@ -831,17 +884,18 @@ export default function AnimalsPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((enc, index) => (
             <motion.div key={enc.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: Math.min(index * 0.045, 0.2) }}>
-              <EnclosureCard enc={enc} branchName={branches.find((branch) => branch.id === enc.branchId)?.name} onOpen={setSelectedEnclosure} />
+              <EnclosureCard enc={enc} branchName={branches.find((branch) => branch.id === enc.branchId)?.name} onOpen={openEnclosure} />
             </motion.div>
           ))}
         </div>
       ) : (
-        <EnclosureTable rows={filtered} branches={branches} onOpen={setSelectedEnclosure} />
+        <EnclosureTable rows={filtered} branches={branches} onOpen={openEnclosure} />
       )}
 
-      <CreateEnclosureModal
-        open={openCreate}
-        onClose={() => setOpenCreate(false)}
+      {openCreate && <CreateEnclosureModal
+        open
+        error={error}
+        onClose={() => { setError(''); setOpenCreate(false) }}
         branches={branches}
         selectedBranchId={selectedBranchId}
         onCreate={async (enclosure) => {
@@ -851,22 +905,29 @@ export default function AnimalsPage() {
             return
           }
           setEnclosures((current) => [result.data, ...current])
+          setError('')
+          refreshLivestock()
           setOpenCreate(false)
         }}
-      />
+      />}
       <AnimatePresence>
         {selectedEnclosure && (
           <ManageEnclosureModal
             key={selectedEnclosure.id}
             enclosure={selectedEnclosure}
             branches={branches}
-            onClose={() => setSelectedEnclosure(null)}
-            onSave={saveEnclosure}
-            onDelete={removeEnclosure}
-            onAddAnimal={() => {
+            error={error}
+            onClose={() => { setError(''); setSelectedEnclosure(null) }}
+            onSave={canEdit ? saveEnclosure : undefined}
+            onDelete={['owner', 'admin'].includes(role) ? removeEnclosure : undefined}
+            onRecord={canEdit ? () => {
+              setProductionEnclosure(selectedEnclosure)
+              setSelectedEnclosure(null)
+            } : undefined}
+            onAddAnimal={canEdit ? () => {
               setAnimalEnclosure(selectedEnclosure)
               setSelectedEnclosure(null)
-            }}
+            } : undefined}
           />
         )}
       </AnimatePresence>
@@ -876,12 +937,11 @@ export default function AnimalsPage() {
           if (!open) setAnimalEnclosure(null)
         }}
         enclosure={animalEnclosure}
-        onSaved={() => {
-          listEnclosures({ farmId: farm.id }).then(({ data }) => {
-            if (data) setEnclosures(data)
-          })
-        }}
+        onSaved={refreshLivestock}
       />
+      {productionEnclosure && <ProductionDialog open defaultEnclosure={productionEnclosure}
+        defaultType={['harvest', 'milk', 'egg'].find(type => productionEnclosure.productionTypes?.includes(type)) || 'weight'}
+        onOpenChange={open => { if (!open) setProductionEnclosure(null) }} onSaved={refreshLivestock} />}
     </motion.div>
   )
 }
@@ -907,9 +967,9 @@ function EnclosureTable({ rows, branches, onOpen }) {
         </thead>
         <tbody>
           {rows.map((e) => {
-            const type = ENCLOSURE_TYPES.find((t) => t.id === e.type)
+            const type = enclosureType(e.type)
             const species = SPECIES.find((s) => s.id === e.speciesId)
-            const health = HEALTH_STATES.find((h) => h.id === e.health)
+            const health = HEALTH_STATES.find((h) => h.id === e.health) || HEALTH_STATES[0]
             const TypeIcon = type.icon
             return (
               <tr key={e.id} className="border-t border-cream-200 transition-colors hover:bg-cream-50">
@@ -921,7 +981,7 @@ function EnclosureTable({ rows, branches, onOpen }) {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-slate-mid">
-                  {species?.label} <span className="text-slate-soft">· {e.speciesNote}</span>
+                  {species?.label || e.speciesId} {e.speciesNote && <span className="text-slate-soft">· {e.speciesNote}</span>}
                 </td>
                 <td className="w-48 px-4 py-3">
                   <OccupancyBar occupied={e.occupied} capacity={e.capacity} />

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowRight, Check, Upload, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleAlert, ImagePlus, Upload, X } from 'lucide-react'
 import AuthLayout from '@/components/layout/AuthLayout'
 import AccountField from '@/components/layout/AccountField'
 import { buildSignupSchema } from '@/lib/validators/authSchemas'
@@ -53,7 +53,7 @@ export default function SignupPage() {
     if (file.size > 1024 * 1024) return setLogoError(t('authExtra.logoTooLarge'))
     const reader = new FileReader()
     readerRef.current = reader
-    reader.onload = () => setLogo(reader.result)
+    reader.onload = () => setLogo({ src: reader.result, name: file.name })
     reader.onerror = () => setLogoError(t('publicSite.logoRead'))
     reader.readAsDataURL(file)
   }
@@ -65,7 +65,7 @@ export default function SignupPage() {
 
   async function onSubmit(values) {
     setServerError('')
-    const { error } = await registerFarm({ ...values, logo })
+    const { error } = await registerFarm({ ...values, logo: logo?.src ?? null })
     if (error) return setServerError(error)
     navigate('/login?registered=1')
   }
@@ -77,14 +77,20 @@ export default function SignupPage() {
 
   return (
     <AuthLayout wide title={t('auth.signup.title')} subtitle={t('publicSite.signupIntro')}>
-      <ol className="signup-steps">
+      <ol className="signup-steps" aria-label={t('authExtra.registrationProgress')}>
         <li aria-current={step === 1 ? 'step' : undefined} className={step === 2 ? 'done' : undefined}>
-          {step === 2 ? <Check size={15} /> : <span>{t('publicSite.one')}</span>}{t('publicSite.farmDetails')}
+          <span className="signup-step-number">
+            {step === 2 ? <Check size={17} aria-label={t('authExtra.stepComplete')} /> : t('publicSite.one')}
+          </span>
+          <span>{t('publicSite.farmDetails')}</span>
         </li>
-        <li aria-current={step === 2 ? 'step' : undefined}><span>{t('publicSite.two')}</span>{t('publicSite.ownerDetails')}</li>
+        <li aria-current={step === 2 ? 'step' : undefined}>
+          <span className="signup-step-number">{t('publicSite.two')}</span><span>{t('publicSite.ownerDetails')}</span>
+        </li>
       </ol>
       <form className="account-fields" onSubmit={step === 1 ? nextStep : handleSubmit(onSubmit)} noValidate>
         {serverError && <p role="alert" className="account-notice">
+          <CircleAlert size={19} aria-hidden="true" />
           {serverError === 'This contact number is already registered' ? t('authExtra.alreadyRegistered') : serverError}
         </p>}
         {step === 1 ? <>
@@ -103,10 +109,14 @@ export default function SignupPage() {
           </div>
           <div>
             <div className="upload-row">
-              {logo && <img src={logo} alt={t('authExtra.logoUpload')} />}
-              <div><span className="account-label">{t('authExtra.logoUpload')}</span><small>{t('authExtra.logoHint')}</small></div>
-              <button type="button" className="upload-button" onClick={() => fileRef.current?.click()}><Upload size={15} />{t('authExtra.chooseFile')}</button>
-              {logo && <button type="button" onClick={() => { setLogo(null); setLogoError('') }} aria-label={t('authExtra.removeLogo')}><X size={18} /></button>}
+              <div className="upload-preview">{logo ? <img src={logo.src} alt="" /> : <ImagePlus size={22} aria-hidden="true" />}</div>
+              <div className="upload-copy"><span className="account-label">{t('authExtra.logoUpload')}</span>
+                <small title={logo?.name}>{logo?.name || t('authExtra.logoHint')}</small>
+              </div>
+              <div className="upload-actions">
+                <button type="button" className="upload-button" onClick={() => fileRef.current?.click()}><Upload size={15} aria-hidden="true" />{t('authExtra.chooseFile')}</button>
+                {logo && <button type="button" className="upload-remove" onClick={() => { setLogo(null); setLogoError('') }} aria-label={t('authExtra.removeLogo')}><X size={18} /></button>}
+              </div>
               <input hidden type="file" accept="image/png,image/jpeg" ref={fileRef} onChange={selectLogo} />
             </div>
             {logoError && <p className="field-error" role="alert">{logoError}</p>}
@@ -128,13 +138,14 @@ export default function SignupPage() {
           </div>
         </>}
         <div className="signup-actions">
-          {step === 2 && <button type="button" className="back-step" disabled={isSubmitting} onClick={() => setStep(1)}><ArrowLeft size={16} />{t('publicSite.back')}</button>}
+          {step === 2 && <button type="button" className="back-step" disabled={isSubmitting} onClick={() => setStep(1)}><ArrowLeft size={16} aria-hidden="true" />{t('publicSite.back')}</button>}
           <button className="account-submit" type="submit" disabled={isSubmitting}>
-            {t(step === 1 ? 'publicSite.continue' : isSubmitting ? 'auth.signup.submitting' : 'publicSite.create')} <ArrowRight size={16} />
+            {t(step === 1 ? 'publicSite.continue' : isSubmitting ? 'auth.signup.submitting' : 'publicSite.create')}
+            <span className="account-submit-icon"><ArrowRight size={18} aria-hidden="true" /></span>
           </button>
         </div>
-        <p className="account-switch">{t('auth.signup.haveAccount')} <Link to="/login">{t('publicSite.signIn')}</Link></p>
       </form>
+      <div className="account-switch"><p>{t('auth.signup.haveAccount')}</p><Link to="/login">{t('publicSite.signIn')}<ArrowRight size={15} aria-hidden="true" /></Link></div>
     </AuthLayout>
   )
 }

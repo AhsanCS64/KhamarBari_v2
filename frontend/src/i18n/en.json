@@ -525,6 +525,10 @@
     "generic": "Something went wrong"
   },
   "authExtra": {
+    "farmWorkspace": "One place to manage your farm.",
+    "aboutKhamarBari": "Explore KhamarBari",
+    "registrationProgress": "Registration progress",
+    "stepComplete": "Step complete",
     "alreadyRegistered": "This contact number is already registered",
     "loginSuccess": "Welcome back!",
     "signupSuccess": "Account created — please log in.",
@@ -854,7 +858,35 @@
     "deleteDesc": "This cannot be undone."
   },
 
-"animalsPage": {
+  "animalPicker": {
+    "search": "Search tagged animals",
+    "placeholder": "Tag, name or species",
+    "clear": "Clear tag",
+    "empty": "No eligible tagged animals found.",
+    "matches_one": "{{count}} matching animal",
+    "matches_other": "{{count}} matching animals",
+    "enclosure": "Enclosure",
+    "noEnclosure": "No specific enclosure",
+    "occupancy": "{{species}} · {{count}} of {{capacity}} occupied",
+    "untagged": "{{count}} untagged available",
+    "roster": "Tagged animals",
+    "groupHint": "Leave the tag blank to record a total for the enclosure.",
+    "removalHint": "Choose a tag for an individual animal. Leaving it blank uses untagged stock.",
+    "sourceRequired": "Choose an enclosure or a tagged animal.",
+    "wholeQuantity": "Enter a positive whole number.",
+    "positiveQuantity": "Enter a positive quantity.",
+    "untaggedLimit": "Only {{count}} untagged animals are available. Select a tag for an individual animal.",
+    "capacityLimit": "This birth would exceed the enclosure capacity.",
+    "meatYield": "Meat yield (kg)",
+    "harvestedHeads": "Number harvested (optional)",
+    "stockCategory": "Sales stock category: {{category}}",
+    "partialPayment": "Enter a partial payment greater than zero and below the sale total.",
+    "averageWeight": "Average recorded weight",
+    "dateFrom": "From date",
+    "dateTo": "To date",
+    "invalidDates": "The end date must be on or after the start date."
+  },
+  "animalsPage": {
   "title": "Animals & Habitats",
   "subtitle": "Enclosures, animal occupancy, and species-specific management across the farm.",
   "newEnclosure": "New enclosure",

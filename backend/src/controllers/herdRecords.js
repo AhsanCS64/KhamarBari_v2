@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
+import { Branch } from '../models/Branch.js'
 
 export function reject(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode })
@@ -14,6 +15,18 @@ export function scoped(user) {
 
 export function writeRecord(work) {
   return mongoose.connection.transaction(work)
+}
+
+export async function checkBranch(branchId, user, session) {
+  const assigned = scoped(user).branchId
+  if (assigned) {
+    if (branchId && String(branchId) !== String(assigned)) reject(403, 'Branch mismatch')
+    return assigned
+  }
+  if (branchId && !await Branch.exists({ _id: branchId, farmId: user.farmId }).session(session)) {
+    reject(400, 'Choose a branch in this farm')
+  }
+  return branchId
 }
 
 // Call after the individual record changes so the roster reflects the final state.
