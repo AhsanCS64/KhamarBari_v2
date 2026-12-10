@@ -31,6 +31,7 @@ export async function apiFetch(endpoint, options = {}) {
       },
     })
   } catch (netErr) {
+    if (options.signal?.aborted) throw netErr
     console.error(`[API] Failed to fetch from ${url}:`, netErr)
     throw new Error(
       `Unable to connect to server at ${url}. ${
