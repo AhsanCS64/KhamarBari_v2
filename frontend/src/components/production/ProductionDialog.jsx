@@ -174,7 +174,7 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
             {PRODUCTION_TYPES.map(row => <option key={row.id} value={row.id}>{i18n.language === 'bn' ? row.labelBn : row.label}</option>)}
           </select>
         </Label>
-        <Label>{t('production.date')}<Input className="mt-1.5" type="date" required {...register('date')} /></Label>
+        <Label>{t('production.date')}<Input className="mt-1.5" type="date" max={farmDate()} required {...register('date')} /></Label>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Label>{t('production.branch')}

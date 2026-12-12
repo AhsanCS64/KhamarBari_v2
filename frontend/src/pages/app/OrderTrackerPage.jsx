@@ -99,7 +99,7 @@ export default function OrderTrackerPage() {
   })
   const rows = (source.data?.orders || []).filter(row => filter === 'all' || row.status === filter)
     .sort((a, b) => statusOrder[a.status] - statusOrder[b.status] || a.readyBy.localeCompare(b.readyBy))
-  const tomorrow = source.data?.today ? new Date((asDay(source.data.today) + 1) * day).toISOString().slice(0, 10) : undefined
+  const planningDate = source.data?.today
 
   function addPlan(event) {
     event.preventDefault()
@@ -123,7 +123,7 @@ export default function OrderTrackerPage() {
       <Field label={t('ops.product')}><select name="product" className={selectClass} value={product} onChange={e => setProduct(e.target.value)}>
         {Object.keys(orderProducts).filter(key => key !== 'harvest').map(key => <option key={key} value={key}>{orderName(t, key)}</option>)}
       </select></Field>
-      <Field label={t('ops.expectedDate')}><Input type="date" name="date" min={tomorrow} defaultValue={tomorrow} required /></Field>
+      <Field label={t('ops.expectedDate')}><Input type="date" name="date" min={planningDate} defaultValue={planningDate} required /></Field>
       <Field label={t('ops.quantityUnit', { unit: orderProducts[product] })}><Input type="number" name="quantity" required
         min={product === 'egg' ? 1 : .001} step={product === 'egg' ? 1 : 'any'} /></Field>
       <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">

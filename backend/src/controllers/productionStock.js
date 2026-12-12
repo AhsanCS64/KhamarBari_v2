@@ -3,6 +3,7 @@ import { Farm } from '../models/Farm.js'
 import { Production } from '../models/Production.js'
 import { Sale } from '../models/Sale.js'
 import { reject } from './herdRecords.js'
+import { cropDate } from './cropRecords.js'
 
 export const STOCK_UNITS = {
   milk: 'L', egg: 'pcs', harvest: 'kg', beef: 'kg', mutton: 'kg',
@@ -27,7 +28,7 @@ export async function lockStock(farmId, session) {
 
 export async function productionStock(scope, session) {
   const outputs = Production.aggregate([
-    { $match: { ...scope, type: { $in: ['milk', 'egg', 'slaughter', 'harvest'] } } },
+    { $match: { ...scope, date: { $lte: cropDate() }, type: { $in: ['milk', 'egg', 'slaughter', 'harvest'] } } },
     { $group: {
       _id: { $switch: { branches: [
         { case: { $eq: ['$type', 'slaughter'] }, then: '$meatType' },
@@ -53,7 +54,7 @@ export async function productionStock(scope, session) {
 
 export async function cropStock(scope, session) {
   const production = Production.aggregate([
-    { $match: { ...scope, type: 'harvest', meatType: { $ne: 'fish' } } },
+    { $match: { ...scope, date: { $lte: cropDate() }, type: 'harvest', meatType: { $ne: 'fish' } } },
     { $group: { _id: '$cropKey', name: { $max: '$cropName' }, amount: { $sum: '$quantity' } } },
   ])
   const sales = Sale.aggregate([

@@ -5,11 +5,12 @@ import { Field, Notice, panelClass } from '@/components/common/OperationsPage'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { apiFetch, queryString } from '@/lib/api'
+import { PRODUCTION_TYPES } from '@/lib/productionTypes'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 
 export default function ProductionReview() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const user = useAuthStore(state => state.user)
   const branchId = useAppStore(state => state.selectedBranchId)
   const [returning, setReturning] = useState(null)
@@ -31,6 +32,10 @@ export default function ProductionReview() {
     },
   })
   const supervisor = user.role === 'supervisor'
+  function productionLabel(type) {
+    const entry = PRODUCTION_TYPES.find(item => item.id === type)
+    return (i18n.language === 'bn' ? entry?.labelBn : entry?.label) || type
+  }
   if (!source.data?.submissions.length && !source.error) return null
 
   return <section className={panelClass + ' my-5 space-y-3'}>
@@ -39,7 +44,7 @@ export default function ProductionReview() {
     <div className="divide-y divide-forest-100">
       {source.data?.submissions.map(item => <article key={item.id} className="space-y-2 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><strong>{t('production.types.' + item.payload.type)} · {item.payload.quantity} {item.payload.unit}</strong>
+          <div><strong>{productionLabel(item.payload.type)} · {item.payload.quantity} {item.payload.unit}</strong>
             <p className="text-sm text-forest-700">{item.payload.date} · {item.submitterName}</p></div>
           <div className="flex gap-2">
             {supervisor ? <span className="rounded-full bg-sage px-3 py-1 text-sm">{t('ops.production_' + item.status)}</span> : <>

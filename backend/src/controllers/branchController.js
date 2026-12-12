@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { Branch } from '../models/Branch.js'
-import { scoped } from './herdRecords.js'
+import { reject, scoped, writeRecord } from './herdRecords.js'
+import { BuyerOrder } from '../models/BuyerOrder.js'
+import { lockStock } from './productionStock.js'
 
 const createSchema = z.object({
   name: z.string().min(2),
@@ -62,15 +64,25 @@ export async function createBranch(req, res, next) {
   }
 }
 
+async function saveBranch(req, data) {
+  const scope = { _id: req.params.id, farmId: req.farmId }
+  const options = { new: true, runValidators: true }
+  if (data.status !== 'archived') return Branch.findOneAndUpdate(scope, data, options)
+  return writeRecord(async session => {
+    await lockStock(req.farmId, session)
+    const open = await BuyerOrder.exists({
+      farmId: req.farmId, branchId: req.params.id, status: { $in: ['confirmed', 'in_production', 'ready'] },
+    }).session(session)
+    if (open) reject(409, 'Complete or cancel active buyer orders before archiving this branch')
+    return Branch.findOneAndUpdate(scope, data, { ...options, session })
+  })
+}
+
 // PATCH /api/branches/:id
 export async function updateBranch(req, res, next) {
   try {
     const data = updateSchema.parse(req.body)
-    const branch = await Branch.findOneAndUpdate(
-      { _id: req.params.id, farmId: req.user.farmId },
-      data,
-      { new: true, runValidators: true }
-    )
+    const branch = await saveBranch(req, data)
     if (!branch) return res.status(404).json({ error: 'Branch not found' })
     res.json({ branch })
   } catch (err) {
@@ -81,11 +93,7 @@ export async function updateBranch(req, res, next) {
 // DELETE /api/branches/:id
 export async function archiveBranch(req, res, next) {
   try {
-    const branch = await Branch.findOneAndUpdate(
-      { _id: req.params.id, farmId: req.user.farmId },
-      { status: 'archived' },
-      { new: true }
-    )
+    const branch = await saveBranch(req, { status: 'archived' })
     if (!branch) return res.status(404).json({ error: 'Branch not found' })
     res.json({ branch, message: 'Branch archived successfully' })
   } catch (err) {

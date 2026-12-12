@@ -41,7 +41,7 @@ function OrderEditor({ initial, defaultBranch, branches, allowBranch, busy, clos
     })
   }
   return <form className={panelClass + ' space-y-5'} onSubmit={submit}>
-    <h2 className="text-lg font-bold">{t(initial ? 'ops.editOrder' : 'ops.newOrder')}</h2>
+    <h2 className="text-lg font-bold">{t(initial ? 'common.edit' : 'ops.newOrder')}</h2>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {allowBranch && <Field label={t('ops.branch')}><select className={selectClass} required value={branchId} onChange={e => setBranchId(e.target.value)}>
         <option value="">{t('ops.chooseBranch')}</option>
@@ -87,13 +87,14 @@ export default function BuyerOrdersPage() {
   const user = useAuthStore(state => state.user)
   const branchId = useAppStore(state => state.selectedBranchId)
   const [editor, setEditor] = useState(null)
-  const [selection, setSelection] = useState({ page: 1, status: '' })
+  const [selection, setSelection] = useState({ branchId, page: 1, status: '' })
+  const page = selection.branchId === branchId ? selection.page : 1
   const client = useQueryClient()
   const prefix = ['buyer-orders', user.id]
   const branches = useQuery({ queryKey: ['order-branches', user.id], queryFn: () => apiFetch('/branches?status=active') })
   const records = useQuery({
-    queryKey: [...prefix, branchId, selection],
-    queryFn: () => apiFetch('/orders' + queryString({ branchId, ...selection })),
+    queryKey: [...prefix, branchId, page, selection.status],
+    queryFn: () => apiFetch('/orders' + queryString({ branchId, page, status: selection.status })),
   })
   const mutation = useMutation({
     mutationFn: ({ id, action, body }) => apiFetch('/orders' + (id ? '/' + id : '') + (action ? '/actions' : ''), {
@@ -117,11 +118,11 @@ export default function BuyerOrdersPage() {
     <Notice error={records.error?.message || branches.error?.message || mutation.error?.message} />
     {branches.isSuccess && !branches.data.branches.length && <Notice>{t('ops.branchRequired')}</Notice>}
     {editor && <OrderEditor key={editor.id || 'new'} initial={editor.id ? editor : null}
-      allowBranch={companyWide(user)} branches={branches.data?.branches || []}
+      allowBranch={companyWide(user) && (!editor.id || editor.status === 'draft')} branches={branches.data?.branches || []}
       defaultBranch={user.branchId || (branchId === 'all' ? '' : branchId)} busy={mutation.isPending}
       close={() => setEditor(null)} save={body => mutation.mutate({ id: editor.id, body })} />}
     <div className="max-w-xs"><Field label={t('ops.status')}><select value={selection.status} className={selectClass}
-      onChange={e => setSelection({ page: 1, status: e.target.value })}>
+      onChange={e => setSelection({ branchId, page: 1, status: e.target.value })}>
       <option value="">{t('ops.allStatuses')}</option>
       {orderStates.map(status => <option key={status} value={status}>{t('ops.order_' + status)}</option>)}
     </select></Field></div>
@@ -144,7 +145,8 @@ export default function BuyerOrdersPage() {
           </li>)}</ul>
           {row.notes && <p className="whitespace-pre-wrap break-words text-sm">{row.notes}</p>}
           {action && <div className="flex flex-wrap gap-2">
-            {row.status === 'draft' && <Button variant="outline" onClick={() => setEditor(row)}>{t('common.edit')}</Button>}
+            {['draft', 'confirmed', 'in_production'].includes(row.status) &&
+              <Button variant="outline" onClick={() => setEditor(row)}>{t('common.edit')}</Button>}
             <Button disabled={mutation.isPending} onClick={() => {
               if (action !== 'fulfill' || window.confirm(t('ops.confirmFulfillment'))) mutation.mutate({ id: row.id, action })
             }}>{t('ops.action_' + action)}</Button>
@@ -154,6 +156,6 @@ export default function BuyerOrdersPage() {
         </article>
       })}
     </div>
-    <Pagination page={selection.page} total={records.data?.total || 0} setPage={page => setSelection({ ...selection, page })} />
+    <Pagination page={page} total={records.data?.total || 0} setPage={page => setSelection({ ...selection, branchId, page })} />
   </OperationsPage>
 }

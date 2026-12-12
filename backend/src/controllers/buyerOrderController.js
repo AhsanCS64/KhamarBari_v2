@@ -99,7 +99,10 @@ export async function saveOrder(req, res, next) {
         farmId: req.farmId, reference: 'ORD-' + randomUUID().slice(0, 8).toUpperCase(),
       }) : await BuyerOrder.findOne({ ...scoped(req.user), _id: id }).session(session)
       if (!row) reject(404, 'Order not found')
-      if (row.status !== 'draft') reject(409, 'Only draft orders can be edited')
+      if (!['draft', 'confirmed', 'in_production'].includes(row.status)) reject(409, 'Orders can be edited before stock is reserved')
+      if (row.status !== 'draft' && data.branchId && String(row.branchId) !== data.branchId) {
+        reject(409, 'The fulfillment branch can only change on a draft order')
+      }
       const branchId = await orderBranch(data.branchId ?? row.branchId, req.user, session)
       row.set({ ...data, branchId })
       row.history.push(event(req, creating ? 'created' : 'edited'))
@@ -170,7 +173,7 @@ export async function savePlan(req, res, next) {
   try {
     const data = z.object({
       product: z.enum(products.filter(product => product !== 'harvest')),
-      date: z.string().date().refine(value => value > cropDate(), 'Choose a future production date'),
+      date: z.string().date().refine(value => value >= cropDate(), 'Choose today or a future production date'),
       quantity: z.number().positive().max(1000000000), branchId: objectId.optional(),
     }).parse(req.body)
     if (data.product === 'egg' && !Number.isInteger(data.quantity)) reject(400, 'Enter a whole number of eggs')

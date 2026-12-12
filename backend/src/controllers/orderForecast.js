@@ -2,7 +2,7 @@ import { BuyerOrder } from '../models/BuyerOrder.js'
 import { OutputPlan } from '../models/OutputPlan.js'
 import { CropCycle } from '../models/CropCycle.js'
 import { Production } from '../models/Production.js'
-import { cropStock, productionStock } from './productionStock.js'
+import { cropStock, productionOutput, productionStock } from './productionStock.js'
 
 export const stockKey = item => item.product === 'harvest' ? 'crop:' + item.cropKey : item.product
 const epsilon = 1e-9
@@ -56,13 +56,22 @@ export async function branchForecast(scope, today) {
     productionStock(scope), cropStock(scope),
     CropCycle.find({ ...scope, status: { $in: ['planned', 'growing'] },
       expectedHarvestOn: { $gte: today }, targetKg: { $gt: 0 } }).lean(),
-    OutputPlan.find({ ...scope, date: { $gt: today } }).sort({ date: 1, product: 1 }).lean(),
+    OutputPlan.find({ ...scope, date: { $gte: today } }).sort({ date: 1, product: 1 }).lean(),
   ])
   const harvested = cycles.length ? await Production.aggregate([
-    { $match: { ...scope, type: 'harvest', cropCycleId: { $in: cycles.map(cycle => cycle._id) } } },
+    { $match: { ...scope, date: { $lte: today }, type: 'harvest', cropCycleId: { $in: cycles.map(cycle => cycle._id) } } },
     { $group: { _id: '$cropCycleId', quantity: { $sum: '$quantity' } } },
   ]) : []
   const actualByCycle = new Map(harvested.map(row => [String(row._id), row.quantity]))
+  const postedToday = new Map()
+  if (plans.some(plan => plan.date === today)) {
+    const output = await Production.find({ ...scope, date: today, type: { $in: ['milk', 'egg', 'slaughter', 'harvest'] } },
+      'type cropKey quantity meatType meatYieldKg').lean()
+    for (const record of output) {
+      const item = productionOutput(record)
+      if (item) postedToday.set(item.item, (postedToday.get(item.item) ?? 0) + item.quantity)
+    }
+  }
   const supplies = [
     ...Object.entries(stock).filter(([product]) => product !== 'harvest')
       .map(([product, row]) => ({ product, quantity: row.available, actual: true, date: today })),
@@ -73,7 +82,8 @@ export async function branchForecast(scope, today) {
       product: 'harvest', cropKey: cycle.cropKey, date: cycle.expectedHarvestOn,
       quantity: Math.max(0, cycle.targetKg - (actualByCycle.get(String(cycle._id)) ?? 0)),
     })),
-    ...plans,
+    ...plans.map(plan => ({ ...plan, quantity: plan.date === today
+      ? Math.max(0, plan.quantity - (postedToday.get(plan.product) ?? 0)) : plan.quantity })),
   ]
   return { orders: allocateOrders(orders, supplies, today), plans }
 }

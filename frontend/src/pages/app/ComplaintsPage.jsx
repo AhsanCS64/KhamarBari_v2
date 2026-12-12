@@ -41,7 +41,8 @@ export default function ComplaintsPage() {
   const [creating, setCreating] = useState(false)
   const [review, setReview] = useState(null)
   const [attachment, setAttachment] = useState(null)
-  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState({ branchId, page: 1 })
+  const page = pagination.branchId === branchId ? pagination.page : 1
   const client = useQueryClient()
   const prefix = ['complaints', user.id]
   const records = useQuery({
@@ -128,6 +129,6 @@ export default function ComplaintsPage() {
         </form>}
       </article>)}
     </div>
-    <Pagination page={page} total={records.data?.total || 0} setPage={setPage} />
+    <Pagination page={page} total={records.data?.total || 0} setPage={page => setPagination({ branchId, page })} />
   </OperationsPage>
 }

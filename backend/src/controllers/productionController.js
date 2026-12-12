@@ -7,7 +7,7 @@ import { adjustHabitat, checkBranch, reject, scoped, writeRecord } from './herdR
 import { ACTIVITY_SPECIES, FEMALE_ACTIVITIES, PRODUCTION_UNITS, headcountDelta, meatCategory } from './productionRules.js'
 import { checkStock, lockStock, productionOutput } from './productionStock.js'
 import { limitQuery, literalSearch, objectId, pageQuery, searchQuery } from './recordFilters.js'
-import { getCropCycle, touchCropCycle, validateCropEntry } from './cropRecords.js'
+import { cropDate, getCropCycle, touchCropCycle, validateCropEntry } from './cropRecords.js'
 
 const types = z.enum(Object.keys(PRODUCTION_UNITS))
 const dateKey = z.string().date()
@@ -138,6 +138,7 @@ export async function writeProduction(req, operation, cropCycleId = null, curren
     const oldAnimalId = row.animalId
     const oldOutput = row.isNew ? null : productionOutput(row)
     if (input) row.set(input)
+    if (input?.date && row.isModified('date') && row.date > cropDate()) reject(400, 'Use a date on or before today for actual production')
     if (cycle) {
       if (input) {
         if (!['growing', 'completed'].includes(cycle.status)) reject(409, 'Choose a planted crop cycle')

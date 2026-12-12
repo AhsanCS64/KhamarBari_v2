@@ -146,6 +146,7 @@ export default function ProductionPage() {
         </div>
       </div>
 
+      <ProductionReview />
       {/* KPI tiles per type */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         {PRODUCTION_TYPES.slice(0, 4).map((p) => {
@@ -318,7 +319,6 @@ export default function ProductionPage() {
         )}
       </div>
 
-      <ProductionReview />
       <ProductionDialog
         open={dialogOpen}
         onOpenChange={(o) => { setDialogOpen(o); if (!o) setEditing(null) }}
