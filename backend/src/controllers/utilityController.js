@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { checkBranch, scoped } from './herdRecords.js'
 import { Utility } from '../models/Utility.js'
 
 const createSchema = z.object({
@@ -21,9 +22,8 @@ const createSchema = z.object({
 export async function listUtilities(req, res, next) {
   try {
     const { branchId, type, status, month, search } = req.query
-    const filter = { farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    else if (branchId) filter.branchId = branchId
+    const filter = scoped(req.user)
+    if (!filter.branchId && branchId) filter.branchId = branchId
 
     if (type) filter.type = type
     if (status) filter.status = status
@@ -44,6 +44,7 @@ export async function listUtilities(req, res, next) {
 export async function createUtility(req, res, next) {
   try {
     const data = createSchema.parse(req.body)
+    data.branchId = await checkBranch(data.branchId, req.user)
     const util = await Utility.create({
       farmId: req.user.farmId,
       ...data,
@@ -56,12 +57,13 @@ export async function createUtility(req, res, next) {
 export async function updateUtility(req, res, next) {
   try {
     const data = createSchema.partial().parse(req.body)
-    const existing = await Utility.findOne({ _id: req.params.id, farmId: req.user.farmId })
+    if (data.branchId !== undefined) data.branchId = await checkBranch(data.branchId, req.user)
+    const existing = await Utility.findOne({ _id: req.params.id, ...scoped(req.user) })
     if (!existing) return res.status(404).json({ error: 'Utility not found' })
     const prevReading = data.prevReading ?? existing.prevReading
     const currentReading = data.currentReading ?? existing.currentReading
     const util = await Utility.findOneAndUpdate(
-      { _id: req.params.id, farmId: req.user.farmId },
+      { _id: req.params.id, ...scoped(req.user) },
       { ...data, consumption: Math.max(0, Number(currentReading || 0) - Number(prevReading || 0)) },
       { new: true, runValidators: true }
     )
@@ -72,7 +74,7 @@ export async function updateUtility(req, res, next) {
 
 export async function deleteUtility(req, res, next) {
   try {
-    const util = await Utility.findOneAndDelete({ _id: req.params.id, farmId: req.user.farmId })
+    const util = await Utility.findOneAndDelete({ _id: req.params.id, ...scoped(req.user) })
     if (!util) return res.status(404).json({ error: 'Utility not found' })
     res.json({ message: 'Utility deleted' })
   } catch (err) { next(err) }

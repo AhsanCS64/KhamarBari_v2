@@ -3,16 +3,17 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BarChart3, Beef, Boxes, ChevronLeft, ChevronRight, GitBranch, LayoutDashboard, Milk,
-  Settings, ShoppingBasket, Sprout, Sun, Users, Wallet, X, Zap,
+  ClipboardList, MessageSquare, ShieldCheck, Settings, ShoppingBasket, Sprout, Sun, Users, Wallet, X, Zap,
 } from 'lucide-react'
+import { canAccess } from '@/lib/access'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import farmMark from '@/assets/farm-mark.webp'
 
 const groups = [
-  ['workspace', [['dashboard', LayoutDashboard], ['reports', BarChart3]]],
-  ['operations', [['animals', Beef], ['crops', Sprout], ['production', Milk], ['inventory', Boxes], ['workers', Users], ['branches', GitBranch]]],
-  ['finance', [['sales', ShoppingBasket], ['expenses', Wallet], ['utilities', Zap]]],
+  ['workspace', [['dashboard', LayoutDashboard], ['reports', BarChart3], ['tracker', BarChart3]]],
+  ['operations', [['animals', Beef], ['crops', Sprout], ['production', Milk], ['inventory', Boxes], ['workers', Users], ['branches', GitBranch], ['staff', ShieldCheck], ['complaints', MessageSquare]]],
+  ['finance', [['orders', ClipboardList], ['sales', ShoppingBasket], ['expenses', Wallet], ['utilities', Zap]]],
 ]
 
 function FieldScene() {
@@ -113,15 +114,15 @@ function Rail({ mobile = false, collapsed = false, onClose }) {
           {mobile && <button type="button" className="farm-close" onClick={onClose} aria-label={t('sidebar.hide')}><X size={19} /></button>}
         </div>
         <nav className="farm-nav" aria-label={t('overview.navigation')} onScroll={collapsed ? hideTip : undefined}>
-          {groups.map(([group, items]) => (
+          {groups.map(([group, items]) => [group, items.filter(([key]) => key === 'dashboard' || canAccess(user, key))]).filter(([, items]) => items.length).map(([group, items]) => (
             <div className="farm-nav-group" key={group}>
               {!collapsed && <p>{t('overview.' + group)}</p>}
-              {items.filter(([key]) => key !== 'branches' || ['owner', 'admin'].includes(user?.role)).map(navItem)}
+              {items.map(navItem)}
             </div>
           ))}
         </nav>
         <div className="farm-rail-foot">
-          {navItem(['settings', Settings])}
+          {canAccess(user, 'settings') && navItem(['settings', Settings])}
           <NavLink to="/dashboard/profile" className="farm-member" onClick={onClose} aria-label={t('profile.title')} {...tipEvents}>
             {user?.avatar ? <img src={user.avatar} width="35" height="35" alt="" /> : <span className="farm-member-initial">{user?.name?.trim().charAt(0) || '?'}</span>}
             {!collapsed && <>

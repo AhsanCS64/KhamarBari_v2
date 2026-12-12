@@ -27,7 +27,8 @@ export default function ProductionPage() {
   const farm = useAuthStore((s) => s.farm)
   const user = useAuthStore(s => s.user)
   const role = user?.role
-  const canEdit = ['owner', 'admin', 'manager'].includes(role)
+  const canEdit = ['owner', 'admin', 'manager', 'production_manager'].includes(role)
+  const canCreate = canEdit || role === 'supervisor'
   const canDelete = ['owner', 'admin'].includes(role)
   const selectedBranchId = useAppStore((s) => s.selectedBranchId)
   const queryClient = useQueryClient()
@@ -138,7 +139,7 @@ export default function ProductionPage() {
           <Button variant="outline" onClick={exportCsv} disabled={exporting || !records.data?.total || Boolean(invalidDates)}>
             <Download className="h-4 w-4" /> {t('common.export')}
           </Button>
-          {canEdit && <Button onClick={() => { setEditing(null); setDialogOpen(true) }}>
+          {canCreate && <Button onClick={() => { setEditing(null); setDialogOpen(true) }}>
             <Plus className="h-4 w-4" /> {t('production.add')}
           </Button>}
         </div>
@@ -225,7 +226,7 @@ export default function ProductionPage() {
             icon={Milk}
             title={t('production.emptyTitle')}
             description={t('production.emptyDesc')}
-            action={canEdit && <Button onClick={() => setDialogOpen(true)}><Plus className="h-4 w-4" /> {t('production.add')}</Button>}
+            action={canCreate && <Button onClick={() => setDialogOpen(true)}><Plus className="h-4 w-4" /> {t('production.add')}</Button>}
           />
         ) : (
           <>

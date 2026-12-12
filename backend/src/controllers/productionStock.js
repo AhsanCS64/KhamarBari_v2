@@ -1,3 +1,4 @@
+import { BuyerOrder } from '../models/BuyerOrder.js'
 import { Farm } from '../models/Farm.js'
 import { Production } from '../models/Production.js'
 import { Sale } from '../models/Sale.js'
@@ -80,5 +81,16 @@ export async function checkStock(farmId, branchId, item, session, cropKey = null
     : (await productionStock(scope, session))[item]
   if (entry && entry.sold - entry.produced > 1e-9) {
     reject(409, 'This change would leave sales above recorded production in this branch')
+  }
+  if (!branchId) return
+  const line = { 'items.product': item, ...(item === 'harvest' && { 'items.cropKey': cropKey }) }
+  const [reservation] = await BuyerOrder.aggregate([
+    { $match: { ...scope, status: 'ready' } },
+    { $unwind: '$items' },
+    { $match: line },
+    { $group: { _id: null, quantity: { $sum: '$items.quantity' } } },
+  ]).session(session)
+  if ((reservation?.quantity ?? 0) - (entry?.available ?? 0) > 1e-9) {
+    reject(409, 'Stock is reserved for ready buyer orders or there is not enough recorded stock')
   }
 }

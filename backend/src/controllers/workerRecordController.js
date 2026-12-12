@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { scoped } from './herdRecords.js'
 import { Worker } from '../models/Worker.js'
 import { WorkerAttendance } from '../models/WorkerAttendance.js'
 import { WorkerPayment } from '../models/WorkerPayment.js'
@@ -21,15 +22,13 @@ const paymentSchema = z.object({
 })
 
 async function findWorker(req, workerId) {
-  const filter = { _id: workerId, farmId: req.user.farmId }
-  if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
+  const filter = { _id: workerId, ...scoped(req.user) }
   return Worker.findOne(filter)
 }
 
 function recordFilter(req) {
-  const filter = { farmId: req.user.farmId }
-  if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-  else if (req.query.branchId) filter.branchId = req.query.branchId
+  const filter = scoped(req.user)
+  if (!filter.branchId && req.query.branchId) filter.branchId = req.query.branchId
   if (req.query.workerId) filter.workerId = req.query.workerId
   return filter
 }
@@ -55,7 +54,7 @@ export async function markAttendance(req, res, next) {
     const worker = await findWorker(req, data.workerId)
     if (!worker) return res.status(404).json({ error: 'Worker not found' })
     const attendance = await WorkerAttendance.findOneAndUpdate(
-      { farmId: req.user.farmId, workerId: worker._id, date: data.date },
+      { ...scoped(req.user), workerId: worker._id, date: data.date },
       { ...data, farmId: req.user.farmId, branchId: worker.branchId },
       { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
     )
@@ -99,8 +98,7 @@ export async function recordPayment(req, res, next) {
 
 export async function deletePayment(req, res, next) {
   try {
-    const filter = { _id: req.params.id, farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
+    const filter = { _id: req.params.id, ...scoped(req.user) }
     const payment = await WorkerPayment.findOneAndDelete(filter)
     if (!payment) return res.status(404).json({ error: 'Payment not found' })
     res.json({ message: 'Payment deleted' })

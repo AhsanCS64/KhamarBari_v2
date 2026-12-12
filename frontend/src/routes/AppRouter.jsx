@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate, useRouteError } from 'react-router-dom'
+import ServiceRoute from '@/routes/ServiceRoute'
+import { canAccess } from '@/lib/access'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import PublicOnlyRoute from '@/routes/PublicOnlyRoute'
 import SproutLoader from '@/components/common/SproutLoader'
@@ -14,6 +16,12 @@ const ContactPage = lazy(() => import('@/pages/public/ContactPage'))
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
 const SignupPage = lazy(() => import('@/pages/auth/SignupPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'))
+const StaffHomePage = lazy(() => import('@/pages/app/StaffHomePage'))
+const StaffAccountsPage = lazy(() => import('@/pages/app/StaffAccountsPage'))
+const StaffSetupPage = lazy(() => import('@/pages/auth/StaffSetupPage'))
+const ComplaintsPage = lazy(() => import('@/pages/app/ComplaintsPage'))
+const BuyerOrdersPage = lazy(() => import('@/pages/app/BuyerOrdersPage'))
+const OrderTrackerPage = lazy(() => import('@/pages/app/OrderTrackerPage'))
 const DashboardPage = lazy(() => import('@/pages/app/DashboardPage'))
 const AnimalsPage = lazy(() => import('@/pages/app/AnimalsPage'))
 const CropsPage = lazy(() => import('@/pages/app/CropsPage'))
@@ -46,6 +54,11 @@ function RouteError() {
   )
 }
 
+function WorkspaceHome() {
+  const user = useAuthStore(state => state.user)
+  return canAccess(user, 'overview') ? <DashboardPage /> : <StaffHomePage />
+}
+
 const router = createBrowserRouter([
   {
     path: '/',
@@ -60,25 +73,30 @@ const router = createBrowserRouter([
   },
   { path: '/login', errorElement: <RouteError />, element: <PublicOnlyRoute><LoginPage /></PublicOnlyRoute> },
   { path: '/signup', errorElement: <RouteError />, element: <PublicOnlyRoute><SignupPage /></PublicOnlyRoute> },
+  { path: '/staff-setup', errorElement: <RouteError />, element: <StaffSetupPage /> },
   { path: '/forgot-password', errorElement: <RouteError />, element: <PublicOnlyRoute><ForgotPasswordPage /></PublicOnlyRoute> },
   {
     path: '/dashboard',
     errorElement: <RouteError />,
     element: <ProtectedRoute><AppLayout /></ProtectedRoute>,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'animals', element: <AnimalsPage /> },
-      { path: 'crops', element: <CropsPage /> },
-      { path: 'crops/:cycleId', element: <CropsPage /> },
-      { path: 'branches', element: <BranchesPage /> },
-      { path: 'expenses', element: <ExpensesPage /> },
-      { path: 'sales', element: <SalesPage /> },
-      { path: 'production', element: <ProductionPage /> },
-      { path: 'inventory', element: <InventoryPage /> },
-      { path: 'utilities', element: <UtilitiesPage /> },
-      { path: 'workers', element: <WorkersPage /> },
-      { path: 'reports', element: <ReportsPage /> },
-      { path: 'settings', element: <SettingsPage /> },
+      { index: true, element: <WorkspaceHome /> },
+      { path: 'staff', element: <ServiceRoute service="staff"><StaffAccountsPage /></ServiceRoute> },
+      { path: 'complaints', element: <ServiceRoute service="complaints"><ComplaintsPage /></ServiceRoute> },
+      { path: 'orders', element: <ServiceRoute service="orders"><BuyerOrdersPage /></ServiceRoute> },
+      { path: 'tracker', element: <ServiceRoute service="tracker"><OrderTrackerPage /></ServiceRoute> },
+      { path: 'animals', element: <ServiceRoute service="animals"><AnimalsPage /></ServiceRoute> },
+      { path: 'crops', element: <ServiceRoute service="crops"><CropsPage /></ServiceRoute> },
+      { path: 'crops/:cycleId', element: <ServiceRoute service="crops"><CropsPage /></ServiceRoute> },
+      { path: 'branches', element: <ServiceRoute service="branches"><BranchesPage /></ServiceRoute> },
+      { path: 'expenses', element: <ServiceRoute service="expenses"><ExpensesPage /></ServiceRoute> },
+      { path: 'sales', element: <ServiceRoute service="sales"><SalesPage /></ServiceRoute> },
+      { path: 'production', element: <ServiceRoute service="production"><ProductionPage /></ServiceRoute> },
+      { path: 'inventory', element: <ServiceRoute service="inventory"><InventoryPage /></ServiceRoute> },
+      { path: 'utilities', element: <ServiceRoute service="utilities"><UtilitiesPage /></ServiceRoute> },
+      { path: 'workers', element: <ServiceRoute service="workers"><WorkersPage /></ServiceRoute> },
+      { path: 'reports', element: <ServiceRoute service="reports"><ReportsPage /></ServiceRoute> },
+      { path: 'settings', element: <ServiceRoute service="settings"><SettingsPage /></ServiceRoute> },
       { path: 'profile', element: <ProfilePage /> },
     ],
   },

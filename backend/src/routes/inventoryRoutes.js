@@ -2,10 +2,10 @@ import { Router } from 'express'
 import {
   listInventory, createInventory, updateInventory, deleteInventory, listMovements, recordMovement,
 } from '../controllers/inventoryController.js'
-import { requireAuth, requireRole } from '../middleware/auth.js'
+import { requireAuth, requireRole, requireService } from '../middleware/auth.js'
 
 const router = Router()
-router.use(requireAuth)
+router.use(requireAuth, requireService('inventory'))
 router.get('/', listInventory)
 router.get('/movements', listMovements)
 router.post('/movements', requireRole('owner', 'admin', 'manager'), recordMovement)

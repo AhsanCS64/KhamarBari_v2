@@ -1,4 +1,4 @@
-import { scoped, reject } from './herdRecords.js'
+import { checkBranch, scoped, reject } from './herdRecords.js'
 import { z } from 'zod'
 import { Inventory } from '../models/Inventory.js'
 
@@ -29,9 +29,8 @@ const createSchema = z.object({
 export async function listInventory(req, res, next) {
   try {
     const { branchId, category, search } = req.query
-    const filter = { farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    else if (branchId) filter.branchId = branchId
+    const filter = scoped(req.user)
+    if (!filter.branchId && branchId) filter.branchId = branchId
 
     if (category) filter.category = category
     if (search) {
@@ -50,7 +49,7 @@ export async function listInventory(req, res, next) {
 export async function createInventory(req, res, next) {
   try {
     const data = createSchema.parse(req.body)
-    if (scoped(req.user).branchId) data.branchId = req.user.branchId
+    if (data.branchId !== undefined || scoped(req.user).branchId) data.branchId = await checkBranch(data.branchId, req.user)
     const item = await Inventory.create({ farmId: req.user.farmId, ...data })
     res.status(201).json({ inventory: item })
   } catch (err) { next(err) }
@@ -59,7 +58,7 @@ export async function createInventory(req, res, next) {
 export async function updateInventory(req, res, next) {
   try {
     const data = createSchema.partial().parse(req.body)
-    if (scoped(req.user).branchId) data.branchId = req.user.branchId
+    if (data.branchId !== undefined || scoped(req.user).branchId) data.branchId = await checkBranch(data.branchId, req.user)
     if (data.quantity !== undefined) reject(400, 'Record a stock movement to change the balance')
     const item = await Inventory.findOneAndUpdate(
       { _id: req.params.id, ...scoped(req.user) },
@@ -81,9 +80,8 @@ export async function deleteInventory(req, res, next) {
 
 export async function listMovements(req, res, next) {
   try {
-    const filter = { farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    else if (req.query.branchId) filter.branchId = req.query.branchId
+    const filter = scoped(req.user)
+    if (!filter.branchId && req.query.branchId) filter.branchId = req.query.branchId
     if (req.query.itemId) filter._id = req.query.itemId
     const inventory = await Inventory.find(filter).select('name unit branchId movements')
     const movements = inventory.flatMap((item) => item.movements.map((movement) => ({
@@ -106,8 +104,7 @@ export async function recordMovement(req, res, next) {
       return res.status(400).json({ error: 'Movement quantity must be greater than zero' })
     }
 
-    const filter = { _id: data.itemId, farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
+    const filter = { _id: data.itemId, ...scoped(req.user) }
     const item = await Inventory.findOne(filter)
     if (!item) return res.status(404).json({ error: 'Item not found' })
 

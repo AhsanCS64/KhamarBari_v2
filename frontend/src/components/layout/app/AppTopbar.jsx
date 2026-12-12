@@ -5,6 +5,7 @@ import { ChevronRight, KeyRound, LogOut, Menu, PanelLeft, Settings as Cog, User 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import LanguageToggle from '@/components/common/LanguageToggle'
 import BranchSelector from './BranchSelector'
+import { canAccess } from '@/lib/access'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 
@@ -67,11 +68,11 @@ export default function AppTopbar({ collapsed, toggleRail }) {
                   <KeyRound className="h-4 w-4" /> {t('profile.changePassword')}
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
+              {canAccess(user, 'settings') && <DropdownMenuItem asChild>
                 <Link to="/dashboard/settings" className="flex items-center gap-2 cursor-pointer">
                   <Cog className="h-4 w-4" /> {t('sidebar.settings')}
                 </Link>
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={onLogout} className="text-red-600 focus:bg-red-50">
                 <LogOut className="h-4 w-4" /> {t('dashboard.logout')}

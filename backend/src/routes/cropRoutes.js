@@ -1,13 +1,13 @@
 import { Router } from 'express'
-import { requireAuth, requireRole } from '../middleware/auth.js'
+import { requireAuth, requireRole, requireService } from '../middleware/auth.js'
 import {
   changeCropEntry, getCropDetail, getCropSummary, listCropCycles, listCropEntries, listCropFields, saveCropCycle, saveCropField,
 } from '../controllers/cropController.js'
 
 const router = Router()
-const edit = requireRole('owner', 'admin', 'manager')
+const edit = requireRole('owner', 'admin', 'manager', 'crop_manager')
 const remove = requireRole('owner', 'admin')
-router.use(requireAuth)
+router.use(requireAuth, requireService('crops'))
 router.get('/summary', getCropSummary)
 router.get('/fields', listCropFields)
 router.post('/fields', edit, saveCropField)

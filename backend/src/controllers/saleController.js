@@ -113,6 +113,7 @@ async function writeSale(req, operation) {
       ? new Sale({ farmId: req.user.farmId, invoiceNo: 'INV-' + randomUUID().slice(0, 12).toUpperCase() })
       : await Sale.findOne({ ...scope, _id: req.params.id }).session(session)
     if (!row) reject(404, 'Sale not found')
+    if (row.buyerOrderId && !input) reject(409, 'This sale records a fulfilled buyer order')
     const oldType = row.itemType
     const oldQuantity = row.quantity
     const oldBranch = row.branchId
@@ -120,6 +121,8 @@ async function writeSale(req, operation) {
     const oldId = oldType === 'animal' ? row.enclosureId : null
     const oldAnimal = oldType === 'animal' ? row.animalId : null
     if (input) row.set(input)
+    if (row.buyerOrderId && ['itemType', 'cropKey', 'branchId', 'quantity', 'unit', 'unitPrice', 'animalId', 'enclosureId']
+      .some(field => row.isModified(field))) reject(409, 'The products and prices of a fulfilled order cannot be changed')
     if (input && row.itemType !== 'harvest') row.cropKey = null
     const sourceChanged = row.isNew || ['itemType', 'branchId', 'enclosureId', 'animalId', 'cropKey'].some(field => row.isModified(field))
     const isLive = input && row.itemType === 'animal'

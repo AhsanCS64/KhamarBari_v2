@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { Branch } from '../models/Branch.js'
+import { scoped } from './herdRecords.js'
 
 const createSchema = z.object({
   name: z.string().min(2),
@@ -23,12 +24,10 @@ export async function listBranches(req, res, next) {
     const filter = { farmId: req.user.farmId }
     if (status) filter.status = status
     
-    // Branch-level scoping: managers only see their own branch
-    if (req.user.role === 'manager' && req.user.branchId) {
-      filter._id = req.user.branchId
-    }
-
-    const branches = await Branch.find(filter).sort({ createdAt: 1 })
+    const assigned = scoped(req.user).branchId
+    if (assigned) filter._id = assigned
+    const query = Branch.find(filter).sort({ createdAt: 1 })
+    const branches = await (assigned ? query.select('name location status') : query)
     res.json({ branches })
   } catch (err) {
     next(err)
@@ -38,10 +37,10 @@ export async function listBranches(req, res, next) {
 // GET /api/branches/:id
 export async function getBranch(req, res, next) {
   try {
-    const branch = await Branch.findOne({
-      _id: req.params.id,
-      farmId: req.user.farmId,
-    })
+    const { branchId } = scoped(req.user)
+    if (branchId && String(branchId) !== req.params.id) return res.status(404).json({ error: 'Branch not found' })
+    const query = Branch.findOne({ _id: req.params.id, farmId: req.user.farmId })
+    const branch = await (branchId ? query.select('name location status') : query)
     if (!branch) return res.status(404).json({ error: 'Branch not found' })
     res.json({ branch })
   } catch (err) {

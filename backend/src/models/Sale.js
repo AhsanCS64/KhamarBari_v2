@@ -4,6 +4,7 @@ const saleSchema = new mongoose.Schema(
   {
     farmId: { type: mongoose.Schema.Types.ObjectId, ref: 'Farm', required: true, index: true },
     branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', default: null, index: true },
+    buyerOrderId: { type: mongoose.Schema.Types.ObjectId, ref: 'BuyerOrder', default: null, index: true },
     invoiceNo: { type: String, required: true },
     itemType: { type: String, required: true },
     animalId: { type: mongoose.Schema.Types.ObjectId, ref: 'Animal', default: null },

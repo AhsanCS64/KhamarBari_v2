@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { checkBranch, scoped } from './herdRecords.js'
 import { Expense } from '../models/Expense.js'
 
 const createSchema = z.object({
@@ -20,13 +21,8 @@ const updateSchema = createSchema.partial()
 export async function listExpenses(req, res, next) {
   try {
     const { branchId, category, dateFrom, dateTo, search } = req.query
-    const filter = { farmId: req.user.farmId }
-
-    if (req.user.role === 'manager' && req.user.branchId) {
-      filter.branchId = req.user.branchId
-    } else if (branchId) {
-      filter.branchId = branchId
-    }
+    const filter = scoped(req.user)
+    if (!filter.branchId && branchId) filter.branchId = branchId
 
     if (category) filter.category = category
     if (dateFrom || dateTo) {
@@ -54,6 +50,7 @@ export async function listExpenses(req, res, next) {
 export async function createExpense(req, res, next) {
   try {
     const data = createSchema.parse(req.body)
+    data.branchId = await checkBranch(data.branchId, req.user)
     const expense = await Expense.create({
       farmId: req.user.farmId,
       ...data,
@@ -68,8 +65,9 @@ export async function createExpense(req, res, next) {
 export async function updateExpense(req, res, next) {
   try {
     const data = updateSchema.parse(req.body)
+    if (data.branchId !== undefined) data.branchId = await checkBranch(data.branchId, req.user)
     const expense = await Expense.findOneAndUpdate(
-      { _id: req.params.id, farmId: req.user.farmId },
+      { _id: req.params.id, ...scoped(req.user) },
       data,
       { new: true, runValidators: true }
     )
@@ -84,7 +82,7 @@ export async function updateExpense(req, res, next) {
 export async function deleteExpense(req, res, next) {
   try {
     const expense = await Expense.findOneAndDelete({
-      _id: req.params.id, farmId: req.user.farmId,
+      _id: req.params.id, ...scoped(req.user),
     })
     if (!expense) return res.status(404).json({ error: 'Expense not found' })
     res.json({ message: 'Expense deleted' })

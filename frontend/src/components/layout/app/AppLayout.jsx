@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import SproutLoader from '@/components/common/SproutLoader'
 import AppSidebar from './AppSidebar'
 import AppTopbar from './AppTopbar'
+import { companyWide } from '@/lib/access'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import './AppLayout.css'
@@ -26,7 +27,7 @@ export default function AppLayout() {
   const user = useAuthStore((state) => state.user)
   const selectedBranchId = useAppStore((state) => state.selectedBranchId)
   const setBranch = useAppStore((state) => state.setBranch)
-  const assignedBranchId = user?.role === 'manager' ? user.branchId : null
+  const assignedBranchId = companyWide(user) ? null : user?.branchId
   const mode = useSyncExternalStore(watchViewport, viewportMode, () => 'desktop')
   const collapsed = useAppStore((s) => mode === 'tablet' ? s.tabletSidebarCollapsed : s.sidebarCollapsed)
   const toggle = useAppStore((s) => s.toggleSidebarCollapsed)

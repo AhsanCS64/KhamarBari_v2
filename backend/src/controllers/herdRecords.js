@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
 import { Branch } from '../models/Branch.js'
+import { companyWide } from '../utils/access.js'
 
 export function reject(statusCode, message) {
   throw Object.assign(new Error(message), { statusCode })
@@ -9,7 +10,10 @@ export function reject(statusCode, message) {
 
 export function scoped(user) {
   const filter = { farmId: user.farmId }
-  if (user.role === 'manager' && user.branchId) filter.branchId = user.branchId
+  if (!companyWide(user.role)) {
+    if (!user.branchId) reject(403, 'An active branch assignment is required')
+    filter.branchId = user.branchId
+  }
   return filter
 }
 

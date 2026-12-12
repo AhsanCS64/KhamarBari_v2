@@ -2,11 +2,11 @@ import { Router } from 'express'
 import {
   listAnimals, createAnimal, updateAnimal, deleteAnimal
 } from '../controllers/animalController.js'
-import { requireAuth, requireRole } from '../middleware/auth.js'
+import { requireAuth, requireRole, requireService } from '../middleware/auth.js'
 
 const router = Router()
 
-router.use(requireAuth)
+router.use(requireAuth, requireService('animals'))
 
 router.get('/', listAnimals)
 router.post('/', requireRole('owner', 'admin', 'manager'), createAnimal)

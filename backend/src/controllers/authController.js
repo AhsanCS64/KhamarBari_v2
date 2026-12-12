@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { User } from '../models/User.js'
 import { Farm } from '../models/Farm.js'
+import { Branch } from '../models/Branch.js'
+import { companyWide } from '../utils/access.js'
 import { hashPassword, verifyPassword } from '../utils/hash.js'
 import { signToken } from '../utils/jwt.js'
 
@@ -91,7 +93,7 @@ export async function login(req, res, next) {
     const data = loginSchema.parse(req.body)
 
     const user = await User.findOne({ contact: data.contact })
-    if (!user) return res.status(401).json({ error: 'Invalid contact or password' })
+    if (!user?.passwordHash) return res.status(401).json({ error: 'Invalid contact or password' })
 
     const ok = await verifyPassword(data.password, user.passwordHash)
     if (!ok) return res.status(401).json({ error: 'Invalid contact or password' })
@@ -100,8 +102,12 @@ export async function login(req, res, next) {
       return res.status(403).json({ error: 'Account is inactive' })
     }
 
-    const farm = await Farm.findById(user.farmId)
-    const token = signToken({ userId: user._id.toString(), farmId: user.farmId.toString(), role: user.role })
+    if (!companyWide(user.role) && (!user.branchId || !await Branch.exists({
+      _id: user.branchId, farmId: user.farmId, status: 'active',
+    }))) return res.status(403).json({ error: 'An active branch assignment is required' })
+
+    const farm = await sessionFarm(user)
+    const token = signToken({ userId: user._id.toString(), farmId: user.farmId.toString(), role: user.role, authVersion: user.authVersion ?? 0 })
 
     res.json({
       token,
@@ -113,9 +119,13 @@ export async function login(req, res, next) {
   }
 }
 
+function sessionFarm(user) {
+  return companyWide(user.role) ? Farm.findById(user.farmId) : Farm.findById(user.farmId).select('name logo')
+}
+
 export async function me(req, res, next) {
   try {
-    const farm = await Farm.findById(req.user.farmId)
+    const farm = await sessionFarm(req.user)
     res.json({ user: req.user.toPublic(), farm })
   } catch (err) {
     next(err)
@@ -125,6 +135,9 @@ export async function me(req, res, next) {
 export async function updateMe(req, res, next) {
   try {
     const data = profileSchema.parse(req.body)
+    if (data.contact && !companyWide(req.user.role) && data.contact !== req.user.contact) {
+      return res.status(403).json({ error: 'Ask the owner to update your sign-in number' })
+    }
     const user = await User.findByIdAndUpdate(
       req.user._id,
       { ...data, ...(data.email === undefined ? {} : { email: data.email || null }) },

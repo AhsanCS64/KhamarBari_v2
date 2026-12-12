@@ -1,9 +1,9 @@
 import { Router } from 'express'
 import { getSaleStock, listSales, createSale, updateSale, deleteSale } from '../controllers/saleController.js'
-import { requireAuth, requireRole } from '../middleware/auth.js'
+import { requireAuth, requireRole, requireService } from '../middleware/auth.js'
 
 const router = Router()
-router.use(requireAuth)
+router.use(requireAuth, requireService('sales'))
 router.get('/', listSales)
 router.get('/stock', getSaleStock)
 router.post('/', requireRole('owner', 'admin', 'manager'), createSale)

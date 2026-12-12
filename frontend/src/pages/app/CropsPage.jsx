@@ -16,6 +16,7 @@ import { farmDate } from '@/lib/farmDates'
 import { getCropCycle, getCropSummary, listCropEntries, listCropRecords, removeCropEntry, saveCropRecord } from '@/services/cropService'
 import { listBranches } from '@/services/branchService'
 import { useAppStore } from '@/store/appStore'
+import { companyWide } from '@/lib/access'
 import { useAuthStore } from '@/store/authStore'
 import farmPhoto from '@/assets/farm-fields-1280.avif'
 import './CropsPage.css'
@@ -34,9 +35,9 @@ function useCropContext() {
   }
   return {
     scope: ['crops', farmId, user?.id], branchId,
-    canEdit: ['owner', 'admin', 'manager'].includes(user?.role),
+    canEdit: ['owner', 'admin', 'manager', 'crop_manager'].includes(user?.role),
     canDelete: ['owner', 'admin'].includes(user?.role),
-    assignedBranch: user?.role === 'manager' ? user.branchId : null,
+    assignedBranch: companyWide(user) ? null : user?.branchId,
     refresh,
   }
 }

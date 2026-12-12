@@ -1,12 +1,12 @@
 import { Router } from 'express'
 import { listWorkers, createWorker, updateWorker, deleteWorker } from '../controllers/workerController.js'
-import { requireAuth, requireRole } from '../middleware/auth.js'
+import { requireAuth, requireRole, requireService } from '../middleware/auth.js'
 import {
   deletePayment, listAttendance, listPayments, markAttendance, recordPayment,
 } from '../controllers/workerRecordController.js'
 
 const router = Router()
-router.use(requireAuth)
+router.use(requireAuth, requireService('workers'))
 router.get('/', listWorkers)
 router.get('/attendance', listAttendance)
 router.post('/attendance', requireRole('owner', 'admin', 'manager'), markAttendance)

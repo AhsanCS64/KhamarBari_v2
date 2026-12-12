@@ -11,7 +11,10 @@ import workerRoutes from './workerRoutes.js'
 import farmRoutes from './farmRoutes.js'
 import enclosureRoutes from './enclosureRoutes.js'
 import cropRoutes from './cropRoutes.js'
-import { requireAuth } from '../middleware/auth.js'
+import staffRoutes from './staffRoutes.js'
+import complaintRoutes from './complaintRoutes.js'
+import buyerOrderRoutes from './buyerOrderRoutes.js'
+import { requireAuth, requireService } from '../middleware/auth.js'
 import { getDashboard } from '../controllers/dashboardController.js'
 
 const router = Router()
@@ -21,7 +24,10 @@ router.get('/health', (req, res) => {
 })
 
 router.use('/auth', authRoutes)
-router.get('/dashboard/summary', requireAuth, getDashboard)
+router.get('/dashboard/summary', requireAuth, requireService('overview'), getDashboard)
+router.use('/staff', staffRoutes)
+router.use('/complaints', complaintRoutes)
+router.use('/orders', buyerOrderRoutes)
 router.use('/farms', farmRoutes)
 router.use('/enclosures', enclosureRoutes)
 router.use('/branches', branchRoutes)

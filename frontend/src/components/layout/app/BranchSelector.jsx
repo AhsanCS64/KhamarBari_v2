@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ChevronDown, GitBranch, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { companyWide } from '@/lib/access'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import { listBranches } from '@/services/branchService'
@@ -24,14 +25,15 @@ export default function BranchSelector({ onCreate }) {
     let active = true
     listBranches(farm.id).then(({ data }) => { if (active) setBranches(data || []) })
     return () => { active = false }
-  }, [farm?.id, branchRevision])
+  }, [farm?.id, user?.id, branchRevision])
 
-  useEffect(() => {
-    if (user?.role === 'manager' && user.branchId) setBranch(user.branchId)
-  }, [user?.role, user?.branchId, setBranch])
-
-  const canViewAll = user?.role !== 'manager' || !user.branchId
-  const visibleBranches = canViewAll ? branches : branches.filter((branch) => branch.id === user.branchId)
+  if (!companyWide(user)) {
+    const assigned = branches.find(branch => branch.id === user?.branchId)
+    return <span className="farm-branch-button"><GitBranch size={16} aria-hidden="true" />
+      <span>{assigned?.name || t('ops.assignedBranch')}</span></span>
+  }
+  const canViewAll = true
+  const visibleBranches = branches
 
   const current = canViewAll && selectedBranchId === 'all'
     ? { name: t('branch.all') }

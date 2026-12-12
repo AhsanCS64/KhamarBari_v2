@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { scoped } from './herdRecords.js'
 import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
 import { Expense } from '../models/Expense.js'
@@ -163,8 +164,8 @@ async function stockAndBills(scope) {
 
 export async function getDashboard(req, res, next) {
   try {
-    const scope = { farmId: req.user.farmId }
-    const branch = req.user.role === 'manager' && req.user.branchId ? req.user.branchId : req.query.branchId
+    const scope = scoped(req.user)
+    const branch = scope.branchId ?? req.query.branchId
     if (branch && branch !== 'all') {
       if (!mongoose.isObjectIdOrHexString(branch)) return res.status(400).json({ error: 'Invalid branch' })
       scope.branchId = new mongoose.Types.ObjectId(branch)
