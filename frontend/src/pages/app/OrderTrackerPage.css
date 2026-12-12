@@ -1,0 +1,27 @@
+.order-timeline{border:1px solid #dce5d8;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 8px 24px #1438250b}
+.order-timeline-legend{display:flex;flex-wrap:wrap;gap:.7rem 1.25rem;padding:1rem 1.25rem;border-bottom:1px solid #e2ebde;background:#f7faf4;color:#3c5a46;font-size:.8rem}
+.order-timeline-legend span{display:inline-flex;align-items:center;gap:.5rem}
+.order-legend-bar{width:1.25rem;height:.45rem;border-radius:99px;background:#327856}
+.order-legend-deadline{width:3px;height:.8rem;border-radius:1px;background:#8b5713}
+.order-legend-today{height:.8rem;border-left:2px dashed #3d6551}
+.order-timeline-scroll{overflow-x:auto;padding:0 1.25rem}
+.order-timeline-grid{min-width:610px}
+.order-timeline-header,.order-timeline-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(270px,2.7fr) minmax(126px,1fr);align-items:center;gap:.25rem 1.1rem}
+.order-timeline-header{padding:.9rem 0 .6rem;color:#355141;font-size:.76rem}
+.order-axis,.order-track{position:relative}
+.order-axis{height:1.2rem}
+.order-axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;font-size:.7rem}
+.order-timeline-row{padding:1rem 0;border-top:1px solid #e8eee6}
+.order-timeline-row small{color:#4b6454;font-size:.72rem}
+.order-track{height:2.15rem;border-radius:7px;background:#f2f7ef}
+.order-axis-line,.order-today,.order-deadline{position:absolute;top:0;bottom:0}
+.order-axis-line{border-left:1px solid #d8e5d7}
+.order-today{border-left:2px dashed #739a7e}
+.order-deadline{border-left:2px solid #8b5713;z-index:1}
+.order-forecast-bar{position:absolute;top:10px;bottom:10px;min-width:5px;border-radius:999px;background:linear-gradient(90deg,#8bbd92,#327856)}
+.order-track[data-status=late] .order-forecast-bar{background:linear-gradient(90deg,#edbf7b,#9a4e20)}
+.order-forecast-summary{display:grid;justify-items:start;gap:.25rem}
+.order-status{padding:.2rem .5rem;border-radius:99px;background:#e5f2e4;color:#235839;font-size:.72rem;white-space:nowrap}
+.order-status[data-status=late]{background:#fae8d2;color:#793c16}
+.order-status[data-status=unknown]{background:#eceef0;color:#3d4b52}
+.order-line-quantities{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.35rem .8rem;color:#3c5a46;font-size:.78rem;padding-top:.2rem}
