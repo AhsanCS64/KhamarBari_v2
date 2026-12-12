@@ -64,11 +64,13 @@ export async function listAnimals(req, res, next) {
       ]
     }
 
-    if (!page) return res.json({ animals: await Animal.find(filter).sort({ createdAt: -1, _id: -1 }) })
+    if (!page && ['owner', 'admin', 'manager'].includes(req.user.role)) {
+      return res.json({ animals: await Animal.find(filter).sort({ createdAt: -1, _id: -1 }) })
+    }
 
     const [animals, total] = await Promise.all([
       Animal.find(filter, 'tag name species breed gender health status branchId enclosureId')
-        .sort({ tag: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+        .sort({ tag: 1, _id: 1 }).skip(((page ?? 1) - 1) * limit).limit(limit).lean(),
       Animal.countDocuments(filter),
     ])
     res.json({ animals: animals.map(animal => ({ ...animal, meatType: meatCategory(animal.species) })), total })

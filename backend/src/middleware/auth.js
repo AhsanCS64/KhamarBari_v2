@@ -30,8 +30,8 @@ export async function requireAuth(req, res, next) {
   }
 }
 
-export function requireService(service) {
-  return (req, res, next) => canAccess(req.user, service)
+export function requireService(...services) {
+  return (req, res, next) => services.some(service => canAccess(req.user, service))
     ? next()
     : res.status(403).json({ error: 'You do not have access to this service' })
 }

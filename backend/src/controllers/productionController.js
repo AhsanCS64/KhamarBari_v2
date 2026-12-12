@@ -11,7 +11,7 @@ import { getCropCycle, touchCropCycle, validateCropEntry } from './cropRecords.j
 
 const types = z.enum(Object.keys(PRODUCTION_UNITS))
 const dateKey = z.string().date()
-const createSchema = z.object({
+export const productionInput = z.object({
   type: types,
   animalId: objectId.nullish(),
   enclosureId: objectId.nullish(),
@@ -26,7 +26,7 @@ const createSchema = z.object({
   harvestedHeads: z.coerce.number().int().positive().safe().nullish(),
   branchId: objectId.nullish(),
 })
-const cropInput = createSchema.pick({ date: true, quantity: true, recorder: true, notes: true })
+const cropInput = productionInput.pick({ date: true, quantity: true, recorder: true, notes: true })
 
 async function addHabitatNames(rows, farmId) {
   const ids = [...new Set(rows.filter(row => row.enclosureId && !row.enclosureName).map(row => String(row.enclosureId)))]
@@ -123,11 +123,11 @@ async function resolveSource(row, user, session) {
   }
 }
 
-export async function writeProduction(req, operation, cropCycleId = null) {
+export async function writeProduction(req, operation, cropCycleId = null, currentSession = null) {
   const scope = scoped(req.user)
-  const schema = cropCycleId ? cropInput : createSchema
+  const schema = cropCycleId ? cropInput : productionInput
   const input = operation === 'delete' ? null : (operation === 'create' ? schema : schema.partial()).parse(req.body)
-  return writeRecord(async session => {
+  const write = async session => {
     const cycle = cropCycleId ? await getCropCycle(objectId.parse(cropCycleId), req.user, session) : null
     const row = operation === 'create' ? new Production({ farmId: req.user.farmId })
       : await Production.findOne({ ...scope, _id: req.params.id }).session(session)
@@ -198,7 +198,8 @@ export async function writeProduction(req, operation, cropCycleId = null) {
       await checkStock(row.farmId, oldOutput.branchId, oldOutput.item, session, oldOutput.cropKey)
     }
     return row
-  })
+  }
+  return currentSession ? write(currentSession) : writeRecord(write)
 }
 
 export async function createProduction(req, res, next) {

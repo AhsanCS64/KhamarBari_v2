@@ -12,6 +12,8 @@ import AnimalSearch from '@/components/animals/AnimalSearch'
 import { PRODUCTION_TYPES, SESSIONS, QUALITY_GRADES } from '@/lib/productionTypes'
 import { SALE_ITEM_TYPES } from '@/lib/saleOptions'
 import { farmDate } from '@/lib/farmDates'
+import { companyWide } from '@/lib/access'
+import { apiFetch } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import { listBranches } from '@/services/branchService'
@@ -42,7 +44,8 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
   const { t, i18n } = useTranslation()
   const farmId = useAuthStore(s => s.farm?.id)
   const user = useAuthStore(s => s.user)
-  const assignedBranch = user?.role === 'manager' ? user.branchId : null
+  const assignedBranch = companyWide(user) ? null : user?.branchId
+  const submissionOnly = user?.role === 'supervisor'
   const dashboardBranch = useAppStore(s => s.selectedBranchId)
   const queryClient = useQueryClient()
   const [serverError, setServerError] = useState('')
@@ -136,13 +139,18 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
     if (editing && Number(editing.quantity) === amount) delete payload.quantity
     onSaving(true)
     try {
-      const result = editing ? await updateProduction(editing.id, payload) : await createProduction(payload)
+      const result = submissionOnly
+        ? await apiFetch('/production/submissions', { method: 'POST', body: JSON.stringify(payload) }).then(() => ({ error: null }))
+        : editing ? await updateProduction(editing.id, payload) : await createProduction(payload)
       if (result.error) return setServerError(result.error)
       queryClient.invalidateQueries({ queryKey: ['animal-search', farmId] })
       queryClient.invalidateQueries({ queryKey: ['livestock-habitats', farmId] })
       queryClient.invalidateQueries({ queryKey: ['sale-stock', farmId] })
       queryClient.invalidateQueries({ queryKey: ['dashboard', farmId] })
+      queryClient.invalidateQueries({ queryKey: ['production-submissions', user?.id] })
       onSaved()
+    } catch (error) {
+      setServerError(error.message)
     } finally {
       onSaving(false)
     }

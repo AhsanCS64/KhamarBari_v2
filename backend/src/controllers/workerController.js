@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { checkBranch, scoped } from './herdRecords.js'
+import { checkBranch, reject, scoped, writeRecord } from './herdRecords.js'
 import { Worker } from '../models/Worker.js'
 import { WorkerAttendance } from '../models/WorkerAttendance.js'
 import { WorkerPayment } from '../models/WorkerPayment.js'
@@ -56,12 +56,21 @@ export async function updateWorker(req, res, next) {
 
 export async function deleteWorker(req, res, next) {
   try {
-    const worker = await Worker.findOneAndDelete({ _id: req.params.id, ...scoped(req.user) })
-    if (!worker) return res.status(404).json({ error: 'Worker not found' })
-    await Promise.all([
-      WorkerAttendance.deleteMany({ farmId: req.user.farmId, workerId: worker._id }),
-      WorkerPayment.deleteMany({ farmId: req.user.farmId, workerId: worker._id }),
-    ])
+    await writeRecord(async session => {
+      const scope = scoped(req.user)
+      const worker = await Worker.findOne({ _id: req.params.id, ...scope }).session(session)
+      if (!worker) reject(404, 'Worker not found')
+      const records = { farmId: scope.farmId, workerId: worker._id }
+      if (scope.branchId) {
+        const otherBranch = { ...records, branchId: { $ne: scope.branchId } }
+        if (await WorkerAttendance.exists(otherBranch).session(session) || await WorkerPayment.exists(otherBranch).session(session)) {
+          reject(409, 'Ask the owner to manage this worker’s existing records')
+        }
+      }
+      await WorkerAttendance.deleteMany({ ...records, ...scope }).session(session)
+      await WorkerPayment.deleteMany({ ...records, ...scope }).session(session)
+      await worker.deleteOne({ session })
+    })
     res.json({ message: 'Worker deleted' })
   } catch (err) { next(err) }
 }

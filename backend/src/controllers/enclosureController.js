@@ -1,7 +1,7 @@
 import { Animal } from '../models/Animal.js'
 import { Production } from '../models/Production.js'
 import { Sale } from '../models/Sale.js'
-import { reject, writeRecord } from './herdRecords.js'
+import { checkBranch, reject, scoped, writeRecord } from './herdRecords.js'
 import { z } from 'zod'
 import { Enclosure } from '../models/Enclosure.js'
 import { ACTIVITY_SPECIES, PRODUCTION_UNITS, meatCategory } from './productionRules.js'
@@ -26,9 +26,8 @@ const createSchema = z.object({
 export async function listEnclosures(req, res, next) {
   try {
     const { branchId, type, search } = req.query
-    const filter = { farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
-    else if (branchId) filter.branchId = branchId
+    const filter = scoped(req.user)
+    if (!filter.branchId && branchId) filter.branchId = branchId
     if (type) filter.type = type
     if (search) {
       filter.$or = [
@@ -60,12 +59,7 @@ export async function listEnclosures(req, res, next) {
 export async function createEnclosure(req, res, next) {
   try {
     const data = createSchema.parse(req.body)
-    if (req.user.role === 'manager' && req.user.branchId) {
-      if (data.branchId && data.branchId !== req.user.branchId.toString()) {
-        return res.status(403).json({ error: 'You can only create enclosures for your assigned branch' })
-      }
-      data.branchId = req.user.branchId.toString()
-    }
+    data.branchId = await checkBranch(data.branchId, req.user)
     if ((data.occupied || 0) > data.capacity || (data.sickCount || 0) > (data.occupied || 0)) reject(400, 'Invalid habitat counts')
     const enclosure = await Enclosure.create({ farmId: req.user.farmId, ...data })
     res.status(201).json({ enclosure })
@@ -77,14 +71,8 @@ export async function createEnclosure(req, res, next) {
 export async function updateEnclosure(req, res, next) {
   try {
     const data = createSchema.partial().parse(req.body)
-    const filter = { _id: req.params.id, farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) {
-      filter.branchId = req.user.branchId
-      if (data.branchId && data.branchId !== req.user.branchId.toString()) {
-        return res.status(403).json({ error: 'You can only update enclosures in your assigned branch' })
-      }
-      if ('branchId' in data) data.branchId = req.user.branchId
-    }
+    const filter = { _id: req.params.id, ...scoped(req.user) }
+    if (data.branchId !== undefined) data.branchId = await checkBranch(data.branchId, req.user)
     const enclosure = await writeRecord(async session => {
       const row = await Enclosure.findOne(filter).session(session)
       if (!row) reject(404, 'Enclosure not found')
@@ -110,8 +98,7 @@ export async function updateEnclosure(req, res, next) {
 
 export async function deleteEnclosure(req, res, next) {
   try {
-    const filter = { _id: req.params.id, farmId: req.user.farmId }
-    if (req.user.role === 'manager' && req.user.branchId) filter.branchId = req.user.branchId
+    const filter = { _id: req.params.id, ...scoped(req.user) }
     const enclosure = await writeRecord(async session => {
       if (await Animal.exists({ farmId: req.user.farmId, enclosureId: req.params.id }).session(session)
         || await Production.exists({ farmId: req.user.farmId, enclosureId: req.params.id }).session(session)

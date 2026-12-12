@@ -37,7 +37,7 @@ async function activeBranch(id, farmId, session) {
 export async function listStaff(req, res, next) {
   try {
     const users = await User.find(accountFilter(req)).sort({ name: 1, _id: 1 })
-    res.json({ staff: users.map(user => user.toPublic()) })
+    res.json({ staff: users.map(user => ({ ...user.toPublic(), accessHistory: user.accessHistory })) })
   } catch (error) { next(error) }
 }
 
