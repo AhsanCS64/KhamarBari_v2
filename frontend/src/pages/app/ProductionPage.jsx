@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import SproutLoader from '@/components/common/SproutLoader'
 import EmptyState from '@/components/common/EmptyState'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
+import ProductionReview from '@/components/production/ProductionReview'
 import ProductionDialog from '@/components/production/ProductionDialog'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
@@ -317,6 +318,7 @@ export default function ProductionPage() {
         )}
       </div>
 
+      <ProductionReview />
       <ProductionDialog
         open={dialogOpen}
         onOpenChange={(o) => { setDialogOpen(o); if (!o) setEditing(null) }}

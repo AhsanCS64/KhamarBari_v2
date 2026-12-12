@@ -81,6 +81,12 @@ export default function StaffAccountsPage() {
           <p className="mt-1 text-sm text-forest-700">
             {t('overview.roles.' + row.role)} · {branches.data?.branches.find(branch => branch.id === row.branchId)?.name || t('ops.inactiveBranch')} · {row.contact}
           </p>
+          {row.accessHistory?.length > 0 && <details className="mt-2 text-sm text-forest-700">
+            <summary className="cursor-pointer">{t('ops.history')}</summary>
+            <ul className="space-y-1 pl-2 pt-1">{row.accessHistory.map((entry, index) => <li key={index}>
+              {t('ops.access_' + entry.action)} · {new Date(entry.at).toLocaleDateString()}
+            </li>)}</ul>
+          </details>}
         </div>
         <div className="flex flex-wrap gap-2">
           {branches.data?.branches.some(branch => branch.id === row.branchId) && <Button variant="outline" disabled={action.isPending}
