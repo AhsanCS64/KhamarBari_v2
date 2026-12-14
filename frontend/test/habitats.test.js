@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkDate, filterHabitats } from '../src/lib/habitats.js'
+import { checkDate, filterHabitats, occupancyPercent } from '../src/lib/habitats.js'
+
+test('occupancy reserves empty and full percentages for actual capacity boundaries', () => {
+  assert.deepEqual([0, 1, 12000, 19999, 20000].map(occupied =>
+    occupancyPercent({ occupied, capacity: 20000 })), [0, 0.1, 60, 99.9, 100])
+})
 
 const habitats = [
   { name: 'A', occupied: 8, capacity: 10, health: 'healthy', flaggedCount: 1, branchId: 'north', lastCheck: '2026-12-01' },

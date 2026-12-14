@@ -996,6 +996,9 @@
     "invalidDates": "শেষের তারিখ শুরুর তারিখের আগে হতে পারে না।"
   },
   "animalsPage": {
+    "availableSpaces": "{{n}}টি খালি",
+    "missingTags": "{{n}}টি ট্যাগবিহীন",
+    "ageInDays": "বয়স · {{n}} দিন",
   "addAnimal": "প্রাণী যোগ করুন",
   "chooseHome": "প্রাণীর জন্য ঘের নির্বাচন করুন",
   "register": "ট্যাগযুক্ত প্রাণী",

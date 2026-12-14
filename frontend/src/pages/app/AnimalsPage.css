@@ -47,11 +47,55 @@
 .animal-switch button[aria-pressed=true] { color: white; background: #20573e; }
 .animal-caption { margin-top: 12px; color: #53685d; font-size: .82rem; justify-content: space-between; }
 .animal-caption button, .animal-row div button { color: #1f6945; text-decoration: underline; text-underline-offset: 3px; }
-.habitat-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,280px),1fr)); gap: 14px; }
-.habitat-grid > button { display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.habitat-grid > button > div { width: 100%; }
-.habitat-grid > button > div:last-child { margin-top: auto; gap: 6px; }
-.habitat-grid > button > div:nth-last-child(2) { margin-bottom: 14px; }
+.habitat-grid {
+  display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,310px),1fr)); gap: 16px;
+}
+.habitat-card {
+  --ink: #256447; --wash: #e6f3e4;
+  position: relative; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere;
+  background: white; border-radius: 18px; border: 1px solid #d6e4d9; box-shadow: 0 4px 14px #15372508;
+  font-size: .82rem; color: #53685d; font-variant-numeric: tabular-nums;
+}
+.habitat-card[data-type=line] { --ink: #84521e; --wash: #fdf0d6; }
+.habitat-card[data-type=pond] { --ink: #216678; --wash: #dff3f6; }
+.habitat-card:hover, .habitat-card:focus-within { border-color: var(--ink); box-shadow: 0 6px 20px #15372514; }
+.habitat-card > header {
+  position: relative; padding: 16px 37% 16px 18px; border-radius: 17px 17px 0 0;
+  color: var(--ink); background: linear-gradient(115deg,var(--wash),#fff9e9); min-height: 105px;
+}
+.habitat-scene { position: absolute; width: 38%; max-width: 155px; right: 0; bottom: 0; }
+.habitat-card svg { flex-shrink: 0; }
+.habitat-card > header span, .habitat-card > header p, .habitat-card button,
+.habitat-capacity span:has(svg), .habitat-check, .habitat-alert { display: flex; align-items: center; gap: 6px; }
+.habitat-card > header span { font-weight: 650; font-size: .77rem; }
+.habitat-card > header p { font-size: .76rem; }
+.habitat-card h3 { font: 600 1.28rem/1.2 Georgia,serif; margin: 6px 0; color: #163528; }
+.habitat-body { padding: 16px 18px 12px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.habitat-pair { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.habitat-body > .habitat-pair { align-items: flex-start; }
+.habitat-body > .habitat-pair strong { font-size: .94rem; color: #183d30; }
+.habitat-alert { background: #fff1df; color: #913711; border-radius: 8px; padding: 7px 9px; font-weight: 600; }
+.habitat-capacity { margin-top: auto; color: #52685c; }
+.habitat-capacity b { color: #163528; font-size: 1.55rem; line-height: 1.2; }
+.habitat-capacity strong { color: var(--ink); }
+.habitat-meter { margin: 7px 0; height: 8px; border-radius: 8px; background: #eaf0eb; }
+.habitat-meter div { height: 100%; border-radius: inherit; background: var(--ink); }
+.habitat-capacity[data-level=high] .habitat-meter div { background: #cf831f; }
+.habitat-capacity[data-level=full] strong { color: #a13419; }
+.habitat-capacity[data-level=full] .habitat-meter div { background: #bd5233; }
+.habitat-check, .habitat-meter + div { font-size: .76rem; }
+.habitat-card footer { display: flex; flex-wrap: wrap; gap: 7px; border-top: 1px solid #e5ece5; padding: 12px 14px; }
+.habitat-card button {
+  font-weight: 600; color: #20573e; background: #edf4ed; justify-content: center;
+  min-height: 40px; padding: 6px 10px; border-radius: 10px; font-size: .79rem;
+}
+.habitat-card .habitat-open { background: #20573e; color: white; flex: 1; white-space: nowrap; }
+:lang(bn) .habitat-card button { padding-inline: 7px; gap: 4px; }
+.habitat-open::after { content: ''; position: absolute; inset: 0; border-radius: 18px; }
+.habitat-card button + button { position: relative; }
+.habitat-card button:hover { background: #dae9dd; }
+.habitat-card .habitat-open:hover { background: #16462f; }
+.habitat-card button:focus-visible { outline: 3px solid #2788bf; outline-offset: 2px; }
 .animal-row { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)) auto; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid #e0eae0; font-size: .88rem; overflow-wrap: anywhere; }
 .animal-row small { display: block; color: #52685c; font-size: .8rem; }
 .animal-caption + .animal-row { margin-top: 12px; }

@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import AnimalRegister, { animalLabel } from '@/components/animals/AnimalRegister'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { checkDate, filterHabitats, needsAttention } from '@/lib/habitats'
+import { checkDate, occupancyPercent, filterHabitats, needsAttention } from '@/lib/habitats'
 import { farmDate } from '@/lib/farmDates'
 import './AnimalsPage.css'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Beef, Warehouse, Waves, Rows3, Plus, Tag, RefreshCw, LayoutGrid, List,
-  ChevronRight, MoreVertical, X, Bird, Fish, Rabbit, HeartPulse,
+  ChevronRight, X, Bird, Fish, Rabbit, HeartPulse,
   CalendarDays, Users, MapPin, Trash2, AlertTriangle, TrendingUp, GitBranch,
-  Ruler, Boxes, Check, Minus,
+  Boxes, Check, Minus,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
@@ -90,10 +90,10 @@ const SPECIES = [
 const speciesFor = type => SPECIES.filter(species => species.enclosure === type || species.also === type)
 
 const HEALTH_STATES = [
-  { id: 'healthy',   label: 'Healthy',   color: 'var(--color-forest-500)' },
-  { id: 'watch',     label: 'Watch',     color: 'var(--color-warn-500)' },
-  { id: 'treatment', label: 'Treatment', color: 'var(--color-alert-500)' },
-  { id: 'quarantine',label: 'Quarantine',color: 'var(--color-info-500)' },
+  { id: 'healthy',   label: 'Healthy',   color: '#206143' },
+  { id: 'watch',     label: 'Watch',     color: '#88420e' },
+  { id: 'treatment', label: 'Treatment', color: '#a02b1f' },
+  { id: 'quarantine',label: 'Quarantine',color: '#20597c' },
 ]
 
 /* ────────────────────────────────────────────────────────────
@@ -121,7 +121,7 @@ function Stat({ icon: Icon, label, value, detail, onClick, alert }) {
 }
 
 const OccupancyBar = ({ occupied, capacity }) => {
-  const pct = Math.min(100, Math.round((occupied / Math.max(capacity, 1)) * 100))
+  const pct = occupancyPercent({ occupied, capacity })
   const color =
     pct >= 95 ? 'var(--color-alert-500)'
     : pct >= 80 ? 'var(--color-warn-500)'
@@ -144,89 +144,85 @@ const OccupancyBar = ({ occupied, capacity }) => {
 /* ────────────────────────────────────────────────────────────
    Enclosure card
 ──────────────────────────────────────────────────────────── */
-const EnclosureCard = ({ enc, branchName, onOpen }) => {
-  const { t } = useTranslation()
+function HabitatScene({ type }) {
+  return <svg aria-hidden="true" className="habitat-scene" viewBox="0 0 142 90" fill="none">
+    <circle cx="104" cy="26" r="18" fill="#ffcc72" />
+    <path d="M38 38q5-2 8 3 2-6 8-6m4-13q4-1 6 3 1-5 6-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    <path d="M0 79Q50 39 88 52T142 41V90H0" fill="currentColor" opacity=".16" />
+    <path d="M0 90Q50 69 142 57V90" fill="currentColor" opacity=".26" />
+    <g stroke="currentColor" strokeLinejoin="round" strokeWidth="2.4" strokeLinecap="round">
+      <path d="M125 66V44m-8 5q8-41 16 0 1 10-8 10t-8-10Z" fill="currentColor" fillOpacity=".45" />
+      {type === 'pond' ? <>
+        <path d="M22 74Q48 50 96 60T152 77Q115 94 22 74" fill="#99d9dd" />
+        <path d="M45 68h20m20 5h18m-33-8h9" stroke="white" />
+        <path d="M36 72l-2-16m7 15 3-12m-14 13-6-7m91 15 4-17m0 17 9-9" />
+      </> : type === 'line' ? <>
+        <path d="M30 55 123 39v7L30 64Zm0 15 93-15v6L30 78Z" fill="#fff2ce" />
+        {[36,73,110].map((x,i) => <path key={x} transform={`translate(${x} ${48-i*6})`} d="M0 34V0L4-4 8 0V34Z" fill="#d49b54" />)}
+      </> : <>
+        <path d="M38 73V50l22-15 24 15v23Z" fill="#fff9e4" />
+        <path d="M84 73V50h28v23Z" fill="#a9c9a2" />
+        <path d="M32 52 60 31h31l25 21H84L60 37 39 52Z" fill="currentColor" />
+        <path d="M51 72V55h20v17m-20-17 20 17m0-17L51 72m8-26h4m31 14h8v5h-8Z" />
+      </>}
+    </g>
+    <path d="M0 90Q57 69 142 82V90" fill="currentColor" opacity=".44" />
+  </svg>
+}
+
+export function EnclosureCard({ enc, branchName, onOpen, onAdd, onRecord }) {
+  const { t, i18n } = useTranslation()
+  const a = (key, options) => t('animalsPage.' + key, options)
   const type = enclosureType(enc.type)
-  const species = SPECIES.find((s) => s.id === enc.speciesId)
   const TypeIcon = type.icon
-  const SpeciesIcon = species?.icon ?? Beef
+  const locale = i18n.language
+  const number = value => Number(value).toLocaleString(locale)
+  const tagged = enc.taggedCount || 0
+  const free = enc.capacity - enc.occupied
+  const checked = checkDate(enc)
+  const percent = occupancyPercent(enc)
+  const alerts = [
+    enc.sickCount > 0 && a(enc.type === 'pond' ? 'affectedBadge' : 'sickBadge', { count: number(enc.sickCount) }),
+    enc.flaggedCount > 0 && number(enc.flaggedCount) + ' ' + a('flagged'),
+  ].filter(Boolean)
 
-  return (
-    <button
-      onClick={() => onOpen(enc)}
-      className="group relative overflow-hidden rounded-2xl border bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(6,28,21,0.10)]"
-      style={{ borderColor: 'var(--color-cream-200)' }}
-    >
-      {/* Type ribbon */}
-      <div
-        className="absolute inset-x-0 top-0 h-1"
-        style={{ background: type.accent }}
-      />
-
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="flex h-10 w-10 items-center justify-center rounded-xl"
-            style={{ background: `color-mix(in srgb, ${type.accent} 10%, white)` }}
-          >
-            <TypeIcon size={18} style={{ color: type.accent }} />
-          </div>
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: type.accent }}>
-              {animalLabel(t, 'type', type.id)}
-            </p>
-            <h3 className="text-[15px] font-bold leading-tight text-slate-ink">{enc.name}</h3>
-          </div>
+  return <article className="habitat-card" data-type={type.id} aria-label={enc.name}>
+    <header>
+      <HabitatScene type={type.id} />
+      <span><TypeIcon size={15} />{animalLabel(t, 'type', type.id)} · {number(enc.size)} {type.sizeUnit}</span>
+      <h3>{enc.name}</h3>
+      {(branchName || enc.barnId) && <p><MapPin size={13} />{[branchName, enc.barnId].filter(Boolean).join(' / ')}</p>}
+    </header>
+    <div className="habitat-body">
+      <div className="habitat-pair">
+        <div><strong>{animalLabel(t, 'species', enc.speciesId)}</strong>
+          {enc.speciesNote && <p>{enc.speciesNote}</p>}
+          {enc.ageDays > 0 && <p>{a('ageInDays', { n: number(enc.ageDays) })}</p>}
         </div>
-        <MoreVertical size={16} className="text-slate-soft opacity-0 group-hover:opacity-100 transition-opacity" />
+        {enc.occupied || needsAttention(enc) ? <HealthChip row={enc} /> : <span>{a('empty')}</span>}
       </div>
-
-      {/* Species row */}
-      <div className="mt-3 flex items-center gap-2">
-        <SpeciesIcon size={14} className="text-slate-soft" />
-        <span className="text-[12px] font-medium text-slate-ink">{animalLabel(t, 'species', enc.speciesId)}</span>
-        <span className="text-[11px] text-slate-soft">· {enc.speciesNote}</span>
-      </div>
-
-      {/* Occupancy */}
-      <div className="mt-3 space-y-1.5">
-        <div className="flex items-baseline justify-between">
-          <span className="text-[11px] font-medium text-slate-soft">{t('animalsPage.occupancy')}</span>
-          <span className="text-[12px] font-semibold tabular-nums text-slate-ink">
-            {enc.occupied.toLocaleString()}
-            <span className="text-slate-soft"> / {enc.capacity.toLocaleString()}</span>
-          </span>
+      {alerts.length > 0 && <p className="habitat-alert"><AlertTriangle size={14} />{alerts.join(' · ')}</p>}
+      <div className="habitat-capacity" data-level={free <= 0 ? 'full' : percent >= 80 ? 'high' : 'normal'}>
+        <div className="habitat-pair">
+          <span aria-label={a('occupancy')}><b>{number(enc.occupied)}</b> / {number(enc.capacity)}</span>
+          <strong>{free <= 0 ? a('full') : a('availableSpaces', { n: number(free) })}</strong>
         </div>
-        <OccupancyBar occupied={enc.occupied} capacity={enc.capacity} />
+        <div className="habitat-meter" aria-hidden="true"><div style={{ width: percent + '%' }} /></div>
+        <div className="habitat-pair">
+          <span><Tag size={13} />{number(tagged)} {a('tagged')}{enc.occupied > tagged && ' · ' + a('missingTags', { n: number(enc.occupied - tagged) })}</span>
+          <span>{number(percent)}%</span>
+        </div>
       </div>
-
-      {/* Meta chips */}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <HealthChip row={enc} />
-        <Chip color="var(--color-forest-600)" soft icon={Tag}>{enc.taggedCount || 0} {t('animalsPage.tagged')}</Chip>
-        {enc.flaggedCount > 0 && <Chip color="#9f4016" soft>{enc.flaggedCount} {t('animalsPage.flagged')}</Chip>}
-        {Number(enc.sickCount) > 0 && <Chip color="var(--color-alert-500)" soft icon={AlertTriangle}>{t(enc.type === 'pond' ? 'animalsPage.affectedBadge' : 'animalsPage.sickBadge', { count: Number(enc.sickCount).toLocaleString() })}</Chip>}
-        <Chip color="var(--color-slate-soft)" soft icon={Ruler}>
-          {enc.size} {type.sizeUnit}
-        </Chip>
-        <Chip color="var(--color-slate-soft)" soft icon={CalendarDays}>
-          {enc.ageDays}d
-        </Chip>
-        <Chip color="var(--color-slate-soft)" soft icon={MapPin}>
-          {enc.barnId}
-        </Chip>
-        {branchName && <Chip color="var(--color-forest-600)" soft icon={GitBranch}>{branchName}</Chip>}
-      </div>
-
-      {/* Footer */}
-      <div className="mt-3 flex items-center justify-between border-t border-cream-200 pt-3">
-        <span className="text-xs text-slate-soft">{checkDate(enc) ? t('animalsPage.checkedPrefix') + ' · ' + checkDate(enc) : t('animalsPage.unchecked')}</span>
-        <span className="flex items-center gap-1 text-[11px] font-semibold" style={{ color: type.accent }}>
-          {t('animalsPage.manage')} <ChevronRight size={12} />
-        </span>
-      </div>
-    </button>
-  )
+      <p className="habitat-check"><CalendarDays size={14} />
+        {checked ? a('checkedPrefix') + ' · ' + new Date(checked).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' }) : a('unchecked')}
+      </p>
+    </div>
+    <footer>
+      <button className="habitat-open" onClick={() => onOpen(enc)}>{a('manage')}<ChevronRight size={15} /></button>
+      {onAdd && tagged < enc.capacity && <button onClick={() => onAdd(enc)}><Plus size={15} />{a('addAnimal')}</button>}
+      {onRecord && <button title={t('overview.actions.production')} aria-label={t('overview.actions.production')} onClick={() => onRecord(enc)}><TrendingUp size={18} /></button>}
+    </footer>
+  </article>
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -847,7 +843,8 @@ function AnimalWorkspace({ selectedBranchId }) {
             <strong>{habitats.length ? a('noMatches') : a('emptyTitle')}</strong>
             {!habitats.length && <p>{a('emptyDesc')}</p>}
           </div> : view === 'grid' ? <div className="habitat-grid">
-            {filtered.map(enc => <EnclosureCard key={enc.id} enc={enc} branchName={branchNames.get(enc.branchId)} onOpen={openEnclosure} />)}
+            {filtered.map(enc => <EnclosureCard key={enc.id} enc={enc} branchName={branchNames.get(enc.branchId)} onOpen={openEnclosure}
+              onAdd={canEdit ? setAnimalEnclosure : undefined} onRecord={canEdit ? setProductionEnclosure : undefined} />)}
           </div> : <EnclosureTable rows={filtered} branches={branches} onOpen={openEnclosure} />}
         </>}
       </>}

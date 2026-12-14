@@ -978,6 +978,9 @@
     "invalidDates": "The end date must be on or after the start date."
   },
   "animalsPage": {
+    "availableSpaces": "{{n}} free",
+    "missingTags": "{{n}} untagged",
+    "ageInDays": "Age in days · {{n}}",
   "addAnimal": "Add animal",
   "chooseHome": "Choose an enclosure for the animal",
   "register": "Tagged animals",
