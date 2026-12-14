@@ -50,9 +50,16 @@
   box-shadow: 0 3px 14px #081c1b4d, inset 0 1px 0 #fff6;
 }
 .farm-brand-mark img { width: 39px; height: 39px; object-fit: contain; }
-.farm-brand-words { min-width: 0; }
-.farm-brand-words strong { display: block; font: 600 clamp(19px, 1.5vw, 24px)/1.15 var(--display); letter-spacing: -.045em; }
-.farm-brand-words small { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: #c5d9b9; }
+.farm-brand-words { min-width: 0; overflow: hidden; }
+.farm-brand-words strong {
+  display: block; font: 600 clamp(19px, 1.5vw, 22px)/1.15 var(--display); letter-spacing: -.045em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.farm-brand-words small {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  margin-top: 3px; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance;
+  font-size: 14px; font-weight: 600; line-height: 1.35; color: #d8eabf;
+}
 .farm-nav { min-height: 0; flex: 1; padding: 15px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #a2be83 transparent; }
 /* Keep native scrolling and a generous grab area around the fine painted line. */
 @supports selector(::-webkit-scrollbar) {
@@ -155,6 +162,7 @@
 @media (max-height: 790px) { .farm-rail-landscape { opacity: .24; } }
 @media (max-height: 650px) {
   .farm-brand-row { min-height: 60px; }
+  .farm-brand-words small { -webkit-line-clamp: 1; }
   .farm-rail-handle { top: 12px; }
   .farm-nav { padding-block: 8px; }
   .farm-nav-group + .farm-nav-group { margin-top: 10px; }

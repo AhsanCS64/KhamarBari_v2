@@ -105,7 +105,7 @@ function Rail({ mobile = false, collapsed = false, onClose }) {
         <Sun className="farm-rail-sun" strokeWidth={0.7} aria-hidden="true" />
         {!collapsed && <FieldScene />}
         <div className="farm-brand-row">
-          <Link to="/dashboard" aria-label={t('brand.name')} className="farm-brand" onClick={onClose} {...tipEvents}>
+          <Link to="/dashboard" aria-label={[t('brand.name'), farmName].filter(Boolean).join(' - ')} className="farm-brand" onClick={onClose} {...tipEvents}>
             <span className="farm-brand-mark"><img src={farmMark} width="44" height="44" alt="" /></span>
             {!collapsed && <span className="farm-brand-words">
               <strong>{t('brand.name')}</strong><small title={farmName}>{farmName || t('overview.farmAccount')}</small>
