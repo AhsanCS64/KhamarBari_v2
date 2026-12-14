@@ -5,7 +5,7 @@ import {
   Plus, Search, Pencil, Trash2, ShoppingCart, AlertTriangle, Download,
   TrendingUp, Wallet, Receipt,
 } from 'lucide-react'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
+import SalesChart from '@/components/sales/SalesChart'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import SproutLoader from '@/components/common/SproutLoader'
@@ -87,19 +87,6 @@ export default function SalesPage() {
     if (page > totalPages) setPage(totalPages)
   }, [page, totalPages])
 
-  const monthlyData = useMemo(() => {
-    const byMonth = {}
-    rows.forEach((r) => {
-      const m = r.date?.slice(0, 7) || 'unknown'
-      if (!byMonth[m]) byMonth[m] = { month: m, revenue: 0, collected: 0 }
-      byMonth[m].revenue += r.total
-      byMonth[m].collected += r.paidAmount
-    })
-    return Object.values(byMonth)
-      .sort((a, b) => (a.month < b.month ? -1 : 1))
-      .slice(-6)
-  }, [rows])
-
   const bdt = (n) =>
     `৳${Number(n || 0).toLocaleString(i18n.language === 'bn' ? 'bn-BD' : 'en-US')}`
 
@@ -174,31 +161,14 @@ export default function SalesPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard label={t('sales.revenue')} value={bdt(totals.revenue)} tone="fresh" icon={TrendingUp} />
         <KpiCard label={t('sales.collected')} value={bdt(totals.collected)} tone="default" icon={Wallet} />
         <KpiCard label={t('sales.outstanding')} value={bdt(totals.outstanding)} tone="earth" icon={Receipt} />
         <KpiCard label={t('sales.count')} value={totals.count} tone="default" icon={ShoppingCart} />
       </div>
 
-      {monthlyData.length > 0 && (
-        <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-          <h3 className="text-sm font-semibold text-forest-900 mb-2">{t('sales.monthlyTrend')}</h3>
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={monthlyData} margin={{ top: 10, right: 10, bottom: 0, left: -12 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E5EDE6" vertical={false} />
-              <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: '#4B5563', fontSize: 12 }} />
-              <YAxis tickLine={false} axisLine={false} tick={{ fill: '#4B5563', fontSize: 12 }} />
-              <Tooltip
-                formatter={(v) => bdt(v)}
-                contentStyle={{ borderRadius: 12, border: '1px solid #E5EDE6', fontSize: 12 }}
-              />
-              <Bar dataKey="revenue" name={t('sales.revenue')} fill="#65A765" radius={[6, 6, 0, 0]} />
-              <Bar dataKey="collected" name={t('sales.collected')} fill="#245C3A" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
+      {rows.length > 0 && !error && <SalesChart rows={rows} bdt={bdt} />}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
