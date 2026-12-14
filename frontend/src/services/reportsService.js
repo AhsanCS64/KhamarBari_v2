@@ -6,6 +6,7 @@ import { listProduction } from './productionService'
 import { listSales } from './salesService'
 import { listUtilities } from './utilitiesService'
 import { listAttendance, listPayments, listWorkers } from './workersService'
+import { reportFinance } from '@/lib/reportFinance'
 
 const isInDateRange = (record, from, to) => Boolean(record.date)
   && (!from || record.date >= from)
@@ -13,9 +14,9 @@ const isInDateRange = (record, from, to) => Boolean(record.date)
 
 const inFlightReportLoads = new Map()
 
-async function loadReports({ branchId, dateFrom, dateTo } = {}) {
+async function loadReports({ farmId, branchId, dateFrom, dateTo } = {}) {
   const filters = { ...(branchId && branchId !== 'all' ? { branchId } : {}) }
-  const cacheKey = JSON.stringify({ ...filters, dateFrom: dateFrom || '', dateTo: dateTo || '' })
+  const cacheKey = JSON.stringify({ farmId, ...filters, dateFrom: dateFrom || '', dateTo: dateTo || '' })
   let load = inFlightReportLoads.get(cacheKey)
 
   if (!load) {
@@ -40,8 +41,7 @@ async function loadReports({ branchId, dateFrom, dateTo } = {}) {
         sales: sales.filter((row) => isInDateRange(row, dateFrom, dateTo)),
         expenses: expenses.filter((row) => isInDateRange(row, dateFrom, dateTo)),
         production: production.filter((row) => isInDateRange(row, dateFrom, dateTo)),
-        utilities: utilities.filter((row) => (!dateFrom || row.billingPeriod >= dateFrom.slice(0, 7))
-          && (!dateTo || row.billingPeriod <= dateTo.slice(0, 7))),
+        finance: reportFinance({ sales, expenses, utilities, payments }, { dateFrom, dateTo }),
         inventory, workers, animals, enclosures,
         attendance: attendance.filter((row) => isInDateRange(row, dateFrom, dateTo)),
         payments: payments.filter((row) => isInDateRange(row, dateFrom, dateTo)),
@@ -68,18 +68,14 @@ async function report(callback) {
 export async function getOverview(filters = {}) {
   return report(async () => {
     const data = await loadReports(filters)
-    const revenue = data.sales.reduce((sum, row) => sum + Number(row.total || 0), 0)
-    const collected = data.sales.reduce((sum, row) => sum + Number(row.paidAmount || 0), 0)
+    const { revenue, collected, expenses, utilities, workerPayments, totalExpenditure, profit } = data.finance.totals
     const receivables = revenue - collected
-    const expenses = data.expenses.reduce((sum, row) => sum + Number(row.amount || 0), 0)
-    const utilities = data.utilities.reduce((sum, row) => sum + Number(row.amount || 0), 0)
-    const totalExpenditure = expenses + utilities
     const inventoryValue = data.inventory.reduce((sum, row) => sum + Number(row.quantity || 0) * Number(row.unitPrice || 0), 0)
     const activeWorkers = data.workers.filter((worker) => worker.status === 'active')
     return {
-      revenue, collected, receivables, expenses, utilities, totalExpenditure,
-      netProfit: revenue - totalExpenditure,
-      profitMargin: revenue ? ((revenue - totalExpenditure) / revenue) * 100 : 0,
+      revenue, collected, receivables, expenses, utilities, workerPayments, totalExpenditure,
+      netProfit: profit,
+      profitMargin: revenue ? (profit / revenue) * 100 : 0,
       salesCount: data.sales.length, expenseCount: data.expenses.length, productionCount: data.production.length,
       inventoryValue,
       lowStockCount: data.inventory.filter((item) => Number(item.quantity) <= Number(item.minimumThreshold) && Number(item.quantity) > 0).length,
@@ -103,30 +99,7 @@ export async function getOverview(filters = {}) {
 export async function getProfitLoss(filters = {}) {
   return report(async () => {
     const data = await loadReports(filters)
-    const months = new Map()
-    const monthRow = (month) => {
-      if (!months.has(month)) months.set(month, { month, revenue: 0, collected: 0, expenses: 0, utilities: 0, profit: 0 })
-      return months.get(month)
-    }
-    data.sales.forEach((row) => {
-      const month = row.date?.slice(0, 7)
-      if (!month) return
-      const item = monthRow(month)
-      item.revenue += Number(row.total || 0)
-      item.collected += Number(row.paidAmount || 0)
-    })
-    data.expenses.forEach((row) => {
-      const month = row.date?.slice(0, 7)
-      if (month) monthRow(month).expenses += Number(row.amount || 0)
-    })
-    data.utilities.forEach((row) => {
-      const month = row.billingPeriod?.slice(0, 7)
-      if (month) monthRow(month).utilities += Number(row.amount || 0)
-    })
-    return [...months.values()].map((row) => ({
-      ...row,
-      profit: row.revenue - row.expenses - row.utilities,
-    })).sort((a, b) => a.month.localeCompare(b.month))
+    return data.finance.months
   })
 }
 
@@ -234,7 +207,7 @@ export async function getWorkersReport(filters = {}) {
       attendanceByStatus,
       paymentCount: data.payments.length,
       paidByType,
-      totalPaid: data.payments.reduce((sum, row) => sum + Number(row.amount || 0), 0),
+      totalPaid: data.finance.totals.workerPayments,
     }
   })
 }

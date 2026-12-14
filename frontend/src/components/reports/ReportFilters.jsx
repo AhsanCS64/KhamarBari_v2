@@ -2,9 +2,15 @@ import { useTranslation } from 'react-i18next'
 import { Calendar, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { reportPeriod } from '@/lib/reportFinance'
 
 export default function ReportFilters({ dateFrom, dateTo, onDateFromChange, onDateToChange, onExport, canExport }) {
   const { t } = useTranslation()
+  function applyPeriod(preset) {
+    const { from, to } = reportPeriod(preset)
+    onDateFromChange(from)
+    onDateToChange(to)
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-forest-50 bg-white p-3 shadow-card">
@@ -20,24 +26,14 @@ export default function ReportFilters({ dateFrom, dateTo, onDateFromChange, onDa
       <Button
         variant="outline"
         size="sm"
-        onClick={() => {
-          const today = new Date()
-          const first = new Date(today.getFullYear(), today.getMonth(), 1)
-          onDateFromChange(first.toISOString().slice(0, 10))
-          onDateToChange(today.toISOString().slice(0, 10))
-        }}
+        onClick={() => applyPeriod('thisMonth')}
       >
         {t('reports.thisMonth')}
       </Button>
       <Button
         variant="outline"
         size="sm"
-        onClick={() => {
-          const today = new Date()
-          const start = new Date(today); start.setDate(today.getDate() - 30)
-          onDateFromChange(start.toISOString().slice(0, 10))
-          onDateToChange(today.toISOString().slice(0, 10))
-        }}
+        onClick={() => applyPeriod('last30')}
       >
         {t('reports.last30')}
       </Button>

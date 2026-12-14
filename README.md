@@ -14,7 +14,7 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
 
-[**🚀 Live Demo**](https://khamar-bari-v2-rho.vercel.app/) · [**⚙️ API Server**](https://khamar-bari-backend.vercel.app/) · [**💻 Source Code**](https://github.com/AhsanCS64/KhamarBari_v2)
+[**🚀 Live Demo**](https://khamar-bari-v2-rho.vercel.app/) · [**⚙️ API Health**](https://khamarbari-backend.vercel.app/api/health) · [**💻 Source Code**](https://github.com/AhsanCS64/KhamarBari_v2)
 
 </div>
 
@@ -152,7 +152,7 @@ PORT=5000
 **Frontend** (`.env`)
 
 ```env
-VITE_API_URL=http://localhost:5000
+VITE_API_URL=http://localhost:5000/api
 ```
 
 > ⚠️ Never commit `.env` files. Use a long, random value for `JWT_SECRET`.
@@ -187,14 +187,13 @@ All backend routes are served under the `/api` prefix.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/auth/login` | Authenticate a user and receive a token |
+| `GET` | `/api/health` | Check the API's JSON response without signing in |
+| `POST` | `/api/auth/login` | Authenticate with a contact number and password |
 
 Example against the deployed API:
 
 ```bash
-curl -X POST https://khamar-bari-backend.vercel.app/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email": "you@example.com", "password": "your_password"}'
+curl https://khamarbari-backend.vercel.app/api/health
 ```
 
 <!-- Add the remaining module endpoints (livestock, poultry, fisheries, production, workers, orders, branches) here as the API stabilizes. -->
@@ -206,10 +205,18 @@ curl -X POST https://khamar-bari-backend.vercel.app/api/auth/login \
 | Service | Platform | Link |
 |---|---|---|
 | Frontend | Vercel | [khamar-bari-v2-rho.vercel.app](https://khamar-bari-v2-rho.vercel.app/) |
-| Backend | Vercel | [khamar-bari-backend.vercel.app](https://khamar-bari-backend.vercel.app/) |
+| Backend | Vercel | [khamarbari-backend.vercel.app/api/health](https://khamarbari-backend.vercel.app/api/health) |
 | Database | MongoDB Atlas | Managed cloud database |
 
-When deploying, set the same environment variables from the setup step in each Vercel project's settings, and point `VITE_API_URL` at the deployed backend URL.
+For the split deployment, the frontend proxies `/api/*` to the backend before its SPA fallback. You can also set `VITE_API_URL=https://khamarbari-backend.vercel.app/api` to call the backend directly. Set database and JWT secrets only on the backend. If the API host changes, update the rewrite in `frontend/vercel.json` and the frontend environment variable.
+
+Run `npm run check:deployment` after a release to verify the homepage, a direct SPA link, both JSON health endpoints and the authentication boundary through the frontend proxy. For a different deployment, set `SITE_URL` and `VITE_API_URL` when running the check.
+
+### Financial reporting
+
+The dashboard, Chashi and Reports calculate operational net income from invoiced sales less expense entries, utilities and worker payments (salary, advance, bonus). Deductions stay separate. Collected and outstanding amounts track payments against those sales. Avoid entering a worker payment or utility a second time as a general expense.
+
+Dates follow Asia/Dhaka. Utility bills use their paid date, otherwise their creation day, with the first day of the billing month as a fallback for legacy records. The last 30 days include today.
 
 ---
 

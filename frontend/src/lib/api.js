@@ -43,11 +43,16 @@ export async function apiFetch(endpoint, options = {}) {
   }
 
   const text = await response.text()
+  // A static site's SPA fallback can return index.html with HTTP 200.
+  if (response.ok && text && !response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('Expected a JSON response. Check that VITE_API_URL points to the backend and ends with /api.')
+  }
   let data = null
   if (text) {
     try {
       data = JSON.parse(text)
     } catch {
+      if (response.ok) throw new Error('The API returned invalid JSON.')
       data = { error: text }
     }
   }

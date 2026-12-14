@@ -23,6 +23,7 @@ import { SALE_ITEM_TYPES } from '@/lib/saleOptions'
 import { PRODUCTION_TYPES } from '@/lib/productionTypes'
 import { INVENTORY_CATEGORIES } from '@/lib/inventoryOptions'
 import { cn } from '@/lib/utils'
+import { reportPeriod } from '@/lib/reportFinance'
 
 const TABS = [
   { id: 'overview',   label: 'reports.overview',   icon: BarChart3 },
@@ -39,11 +40,8 @@ export default function ReportsPage() {
   const farm = useAuthStore((s) => s.farm)
   const selectedBranchId = useAppStore((s) => s.selectedBranchId)
 
-  const today = new Date()
-  const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
-
-  const [dateFrom, setDateFrom] = useState(firstOfMonth.toISOString().slice(0, 10))
-  const [dateTo, setDateTo] = useState(today.toISOString().slice(0, 10))
+  const [dateFrom, setDateFrom] = useState(() => reportPeriod('thisMonth').from)
+  const [dateTo, setDateTo] = useState(() => reportPeriod('thisMonth').to)
   const [tab, setTab] = useState('overview')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -100,8 +98,10 @@ export default function ReportsPage() {
     let rows = []
 
     if (tab === 'profitLoss') {
-      header = ['Month', 'Revenue', 'Collected', 'Expenses', 'Utilities', 'Profit']
-      rows = data.profitLoss.map((r) => [r.month, r.revenue, r.collected, r.expenses, r.utilities, r.profit])
+      header = ['Month', 'Revenue', 'Collected', 'Expense entries', 'Utilities', 'Worker payments', 'Total expenditure', 'Net income']
+      rows = data.profitLoss.map((r) => [
+        r.month, r.revenue, r.collected, r.expenses, r.utilities, r.workerPayments, r.totalExpenditure, r.profit,
+      ])
     } else if (tab === 'expenses') {
       header = ['Category', 'Amount', 'Count']
       rows = data.expenses.categories.map((r) => [r.category, r.amount, r.count])
@@ -114,6 +114,9 @@ export default function ReportsPage() {
     } else if (tab === 'inventory') {
       header = ['Category', 'Items', 'Value']
       rows = data.inventory.categories.map((r) => [r.category, r.items, r.value])
+    } else if (tab === 'workers') {
+      header = ['Payment type', 'Amount']
+      rows = [...Object.entries(data.workers.paidByType), ['Total paid (excluding deductions)', data.workers.totalPaid]]
     } else {
       header = ['Metric', 'Value']
       rows = Object.entries(data.overview).filter(([, v]) => typeof v !== 'object')
@@ -191,6 +194,9 @@ export default function ReportsPage() {
         })}
       </div>
 
+      {(tab === 'overview' || tab === 'profitLoss') && (
+        <p className="text-sm leading-6 text-forest-700">{t('reports.incomeBasis')}</p>
+      )}
       {tab === 'overview' && <OverviewTab data={data.overview} bdt={bdt} t={t} />}
       {tab === 'profitLoss' && <ProfitLossTab data={data.profitLoss} bdt={bdt} t={t} />}
       {tab === 'expenses' && <ExpensesTab data={data.expenses} bdt={bdt} t={t} />}
@@ -209,7 +215,7 @@ function OverviewTab({ data, bdt, t }) {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <BigKpi icon={TrendingUp} label={t('reports.revenue')} value={bdt(data.revenue)} color="fresh" />
-        <BigKpi icon={TrendingDown} label={t('reports.expenses')} value={bdt(data.totalExpenditure)} color="earth" />
+        <BigKpi icon={TrendingDown} label={t('reports.totalExpenditure')} value={bdt(data.totalExpenditure)} color="earth" />
         <BigKpi icon={DollarSign} label={t('reports.netProfit')} value={bdt(data.netProfit)} color={data.netProfit >= 0 ? 'fresh' : 'danger'} />
         <BigKpi icon={Beef} label={t('reports.animals')} value={data.animals} color="default" />
       </div>
@@ -244,20 +250,22 @@ function ProfitLossTab({ data, bdt, t }) {
             <Tooltip formatter={(v) => bdt(v)} contentStyle={{ borderRadius: 12, border: '1px solid #E5EDE6', fontSize: 12 }} />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <Bar dataKey="revenue" name={t('reports.revenue')} fill="#65A765" radius={[6, 6, 0, 0]} />
-            <Bar dataKey="expenses" name={t('reports.expenses')} fill="#8B6A43" radius={[6, 6, 0, 0]} />
+            <Bar dataKey="totalExpenditure" name={t('reports.totalExpenditure')} fill="#8B6A43" radius={[6, 6, 0, 0]} />
             <Bar dataKey="profit" name={t('reports.netProfit')} fill="#245C3A" radius={[6, 6, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-hidden">
-        <table className="w-full text-left text-sm">
+      <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-x-auto">
+        <table className="w-full min-w-[750px] text-left text-sm">
           <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70">
             <tr>
               <th className="px-4 py-3 font-semibold">{t('reports.month')}</th>
               <th className="px-4 py-3 text-right font-semibold">{t('reports.revenue')}</th>
               <th className="px-4 py-3 text-right font-semibold">{t('reports.collected')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.expenses')}</th>
+              <th className="px-4 py-3 text-right font-semibold">{t('reports.expenseEntries')}</th>
               <th className="px-4 py-3 text-right font-semibold">{t('reports.utilities')}</th>
+              <th className="px-4 py-3 text-right font-semibold">{t('reports.workerPayments')}</th>
+              <th className="px-4 py-3 text-right font-semibold">{t('reports.totalExpenditure')}</th>
               <th className="px-4 py-3 text-right font-semibold">{t('reports.netProfit')}</th>
             </tr>
           </thead>
@@ -269,6 +277,8 @@ function ProfitLossTab({ data, bdt, t }) {
                 <td className="px-4 py-3 text-right tabular-nums">{bdt(r.collected)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{bdt(r.expenses)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{bdt(r.utilities)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{bdt(r.workerPayments)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{bdt(r.totalExpenditure)}</td>
                 <td className={cn('px-4 py-3 text-right font-semibold tabular-nums', r.profit < 0 ? 'text-red-600' : 'text-forest-900')}>
                   {bdt(r.profit)}
                 </td>
