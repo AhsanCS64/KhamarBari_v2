@@ -1,4 +1,23 @@
-# Landing page assistant
+# Chashi on the landing page and dashboard
+
+## Dashboard questions
+
+Open **Ask Chashi** on the dashboard. Choose **More questions** for examples available to your role. The lightbulb brings the suggestions back during a conversation.
+
+| Try asking | Result |
+| --- | --- |
+| What needs attention? | Current alerts, upcoming harvests and deliveries, and pending reviews. Only nonzero counts appear. |
+| Farm summary | Expand a section to see its figures and links to pages you can access. |
+| Milk sales last 7 days | Quantity sold, sales, payments and balances for one product category. Follow up with “What about eggs?” or “Compare with previous period”. |
+| এই মাস ও গত মাসের খরচ তুলনা করুন | Expenses and net income for this month to date and the previous calendar month. |
+| Production 2026-01-01 to 2026-01-31 | Output for the inclusive date range, with separate field harvest and seafood totals. |
+| Order forecast | Active orders grouped by readiness estimate from the order tracker. |
+| Complaint status | Counts by status for complaints visible to the signed-in user. |
+| Record a sale | A link to the dashboard form. Only the user can submit the form. |
+
+Dates use Asia/Dhaka. Weeks start on Sunday. “Last week” means the previous full week. “Last 7 days” includes today. Explicit dates use YYYY-MM-DD with English or Bangla digits. A range can cover up to 366 days through today. “Compare with previous period” uses the immediately preceding range of the same length. Sales, expenses, production and attendance support comparisons. Other sections and the current workforce count are snapshots.
+
+Recognized farm requests use the authenticated `POST /api/dashboard/chashi` route. The browser sends only section names, the selected branch, a period and optional comparison or product filters. The server rechecks role, farm, branch and record visibility before returning numeric aggregates. Chashi never sends these results to Gemini. General questions, including how-to questions, can still go to the public assistant. Changing account, role or branch clears the in-memory chat.
 
 ## Local setup
 
@@ -10,6 +29,7 @@ For an existing installation, run these from the project root.
     npm install --prefix frontend
     npm run check:chatbot --prefix backend
     npm run test:chatbot --prefix backend
+    npm run test:chatbot --prefix frontend
     npm run build --prefix frontend
     npm run dev --prefix backend
 
@@ -23,7 +43,7 @@ Keep the existing two projects and routing files. Use a supported Node 22 or 24 
 2. In the frontend project set VITE_API_URL to the existing API including /api, for example https://khamar-bari-backend.vercel.app/api. Set VITE_CHATBOT_ENABLED=true. Keep the Gemini key exclusively on the backend. Restart after local env changes and redeploy backend then frontend when ready.
 3. Verify a normal question returns mode assistant, then verify a platform count. A saved answer can indicate a missing key, quota, timeout, unavailable database or suppressed number. Check provider usage and Vercel function status without logging visitor messages. Set provider quota and billing controls. Disable the API with CHATBOT_ENABLED=false and hide the launcher with VITE_CHATBOT_ENABLED=false.
 
-## Privacy and counting policy
+## Public assistant privacy and counting policy
 
 The chat accepts only message (500 characters), previous (up to six allowed topic IDs) and language. Never pass cookies, JWTs, account context, URL referrers or chat transcripts. Only the current question, topic labels and language are sent to Gemini. Pattern checks reject common credential formats, personal identifiers and injection attempts but cannot identify every possible secret typed in free text. The notice reminds visitors not to submit sensitive data. Review provider data terms before launch. Chat turns stay in component memory, up to twelve per tab across in-app navigation. Clear the chat or reload the page to reset.
 
