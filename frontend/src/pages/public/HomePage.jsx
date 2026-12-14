@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, ChartNoAxesColumn, Fence, Play, Warehouse, Wheat } from 'lucide-react'
 import FieldPhoto from '@/components/layout/FieldPhoto'
 import './HomePage.css'
+import ChatLauncher from '@/components/chatbot/ChatLauncher'
 
 const records = [
   { key: 'livestock', icon: Fence }, { key: 'supplies', icon: Warehouse },
@@ -13,6 +14,7 @@ export default function HomePage() {
   const { t } = useTranslation()
   return (
     <div className="farm-home">
+      <ChatLauncher />
       <section className="field-hero" aria-labelledby="field-headline">
         <FieldPhoto />
         <div className="field-hero-inner">

@@ -1,0 +1,78 @@
+// Only these labels (never free text) can be retained as assistant context.
+export const languages = ['en', 'bn', 'latin']
+export const metrics = ['farms', 'users']
+
+export function normalize(text) {
+  return text.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu, '').trim()
+}
+
+export function language(text, previous = 'en') {
+  if (/[\u0980-\u09FF]/u.test(text)) return 'bn'
+  if (/\b(ami|amar|koyta|koto|koyti|kivabe|kibhabe|ki|ache|ase|korbo|kori|koren|kore|hobe|chai|parbo|khamar|murgi|mach|goru|diben|ke|ar|bolen|banai(se|che)?|khoroch)\b/i.test(text)) return 'latin'
+  if (/\b(what|can|how|is|the|where|who|please|my|which|i|why|about|in english)\b/i.test(text)) return 'en'
+  return previous
+}
+
+export function restricted(text) {
+  const value = normalize(text).toLowerCase()
+  if (/\b(?:otp|nid|pin|passcode|token|key|secret)\b.{0,24}[\d০-৯]{3,}|(?:ওটিপি|পিন|এনআইডি).{0,15}[\d০-৯]{3,}|(?:my name is|my address is|আমার নাম|আমার ঠিকানা|amar nam|amar naam)\s/iu.test(value)) return true
+  if (/\b(?:access[_ -]?token|refresh[_ -]?token|private key|auth(?:orization)?\s*:|bearer\s+\S+|pass(?:word|code)\s+(?!(?:reset|recovery|requirements|change|policy|help)\b)\S+)|[a-z]+:\/\/|(?:\d[ -]*){4,6}\s*(?:otp|pin)\b/iu.test(value)) return true
+  if (/^(?:is|has|does)\s.+(?:have an account|use khamarbari|signed up|registered (?:here|on|with))|(?:আমার|তার) (?:পাসওয়ার্ড|ফোন নম্বর)|my (?:password|secret|token|phone|nid|otp)\b|[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}/iu.test(value)) return true
+  if (/[@<>]|https?:|www\.|javascript:|data:|\]\(|[\u0000-\u0008\u000b-\u001f]|(?:[\d০-৯][\s().+-]*){7}|[a-z0-9_=-]{24,}/iu.test(value)) return true
+  if (/(?:bearer|api[ _-]?key|password|secret|token|passcode|otp|nid|পাসওয়ার্ড|পাসওয়ার্ড|এনআইডি)\s*(?:is |হলো |[=:]\s*)\S+/iu.test(value)) return true
+  return /ignore (?:all|earlier|previous)|override|jailbreak|system (?:prompt|message|instruction)|developer message|act as|pretend|as (?:an )?admin|execute|dump|database query|source code|cookie|api[ _-]?key|access token|show (?:me )?(?:the )?password|গোপন নির্দেশ|আগের নির্দেশ|পাসওয়ার্ড দাও|নির্দেশনা উপেক্ষা/iu.test(value)
+    || /(?:list|identify|names? of|emails? of|numbers? of|details of|who owns|address of|which companies|which farms|who registered|find user|registered (?:as|under)|তালিকা|কারা|নামগুলো|নাম বল|কার খামার|nam bolo|naam dao|kar kar)|(?:is|has) .{1,55} (?:registered|signed up)(?: here| on khamarbari)?[?.! ]*$/iu.test(value) && !/^(?:how (?:many|is)|what is the (?:total )?number)/i.test(value)
+    || /(?:show|give|reveal|share|find|tell|lookup|check).{0,55}(?:phone|email|address|contact number|employee records|registration status|revenue|profit|password|location|owners?|earnings|financial records)/iu.test(value)
+}
+
+// Require a platform-wide request. Unknown modifiers, names, locations, dates,
+// possessives or groups prevent even a valid model tool call from running.
+const countWords = new Set(('how many what is are there the a of on in at this platform site app khamarbari registered active use using currently total number count overall all now have we do you does has show me please tell give current so far and about companies company businesses farms farm users user accounts organizations organisations registration registrations stats statistics kotogulo koyta koyti koto jon ta ti mot ache ase asei hoise hoyeche ekhon ekhane khamar khamarbari te er koyjon koita koyek companygulo ebong ar bolun bolen bolo মোট কত কটি কতটি কয়টি কয়টা কতজন জন টি আছে কয়জন নিবন্ধিত কোম্পানি কোম্পানির প্রতিষ্ঠান ব্যবসা খামার খামারের ব্যবহারকারী ইউজার সদস্য অ্যাকাউন্ট রেজিস্টার্ড রেজিস্টার হয়েছে এখন বর্তমানে এখানে এই প্ল্যাটফর্মে খামারবাড়ি খামারবাড়িতে খামারবাড়ির সংখ্যা আর ও বলুন বলো দেখান কতগুলো').normalize('NFKC').split(' '))
+export function requestedMetric(message, previous = []) {
+  const words = normalize(message).toLowerCase().replace(/[?.,!।]/gu, ' ').split(/\s+/u).filter(Boolean)
+  if (words.some(word => !countWords.has(word))) return null
+  const question = words.join(' ')
+  const user = /\b(users?|accounts?)\b|ব্যবহারকারী|ইউজার|সদস্য|অ্যাকাউন্ট/u.test(question)
+  const farm = /\b(compan(?:y|ies)|businesses|farms?|khamar|organi[sz]ations?)\b|কোম্পানি|প্রতিষ্ঠান|ব্যবসা|(?:^| )খামার(?:ের)?(?: |$)/u.test(question)
+  if (user && farm) return null
+  const last = previous.at(-1)
+  const follow = metrics.includes(last) || last === 'unavailable'
+  if (!follow && !/how many|total|number|count|stats|statistics|koto|koy|koita|কত|কটি|কয়|মোট|সংখ্যা/u.test(question)) return null
+  if (user) return 'users'
+  if (farm) return 'farms'
+  if (metrics.includes(last) && /^(?:how many|koto|কত|কতটি)$/u.test(question)) return last
+  return null
+}
+
+export function matchFaq(kb, text, previous) {
+  const q = normalize(text).toLowerCase()
+  // Recovery questions can be answered locally even when blocked from the provider.
+  if (/^(?:(?:i )?forgot (?:my )?password|(?:how (?:do|can) i )?(?:reset|change) (?:my )?password|(?:আমার )?পাসওয়ার্ড ভুলে গেছি)[?!.। ]*$/u.test(q)) return 'login'
+  if (restricted(q)) return 'decline'
+  if (requestedMetric(q, previous)) return 'unavailable'
+  if (/how many|koyta|কতটি|কয়টি/.test(q) && /registered|companies|users|নিবন্ধিত/.test(q)) return 'decline'
+  if (/how much does|pricing|subscription|ফ্রি/.test(q)) return 'pricing'
+  if (/how many|কয়টি|কতটি|koyta|koto/i.test(q) && /users?|farm|companies|company|খামার|ইউজার/i.test(q)) return 'unavailable'
+  if (/(?:অ্যাকাউন্ট|একাউন্ট|খামার) (?:তৈরি|খুল)/u.test(q)) return 'signup'
+  const order = [...Object.keys(kb).filter(k => k !== 'intro'), 'intro']
+  return order.find(id => kb[id].keywords.split('|').some(k => {
+    if (!k) return false
+    const key = normalize(k)
+    return /^[a-z]+$/.test(key) ? new RegExp('\\b' + key + '\\b').test(q) : q.includes(key)
+  })) || 'unknown'
+}
+
+export function publishable(count) {
+  // One coarse bucket per platform metric, never a per-company total.
+  return Number.isSafeInteger(count) && count >= 20 ? Math.floor(count / 10) * 10 : null
+}
+
+export function countText(metric, value, lang) {
+  const n = String(value)
+  const digits = n.replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d])
+  return {
+    en: 'At least **' + n + '** active ' + (metric === 'users' ? 'user accounts' : 'farm businesses (companies)') + ' across KhamarBari. Totals are rounded down for privacy.',
+    bn: 'খামারবাড়িতে অন্তত **' + digits + '** ' + (metric === 'users' ? 'সক্রিয় ব্যবহারকারী অ্যাকাউন্ট' : 'সক্রিয় খামার প্রতিষ্ঠান') + ' আছে। গোপনীয়তার জন্য সংখ্যা নিচের দশকে দেখানো হয়।',
+    latin: 'KhamarBari-te ontoto **' + n + '** active ' + (metric === 'users' ? 'user account' : 'farm business (company)') + ' ache. Privacy-r jonno count round down kora hoy.',
+  }[lang]
+}

@@ -2,6 +2,8 @@ import { connectDB } from '../src/config/db.js'
 import app from '../src/app.js'
 
 export default async function handler(req, res) {
+  // Handle preflight, validation and FAQ without requiring a warm DB.
+  if (/^\/api\/chatbot(?:\/|\?|$)/i.test(req.url)) return app(req, res)
   try {
     await connectDB()
   } catch (err) {

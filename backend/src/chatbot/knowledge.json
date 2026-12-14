@@ -1,0 +1,230 @@
+{
+  "identity": {
+    "keywords": "who are you|your name|who is chashi|what is chashi|introduce yourself|তুমি কে|আপনি কে|তোমার নাম|আপনার নাম|চাষি কে|tumi ke|apni ke|tomar nam|apnar nam",
+    "en": "I’m **Chashi**, KhamarBari’s assistant. I can help you set up your farm and find tools for livestock, crops, inventory and sales.",
+    "bn": "আমি **চাষি**, খামারবাড়ির সহকারী। খামারের অ্যাকাউন্ট খোলা থেকে শুরু করে পশুপাখি, ফসল, মজুত ও বিক্রির হিসাব রাখার উপায় দেখাতে পারি।",
+    "latin": "Ami **Chashi**, KhamarBari-r assistant. Farm account khola ar poshupakhi, foshol, stock o bikrir hisab rakhte shahajjo korte pari.",
+    "links": ["features"]
+  },
+  "intro": {
+    "keywords": "what is|khamarbari|খামারবাড়ি|ki kaj|features|সুবিধা|benefit|hello|hi|useful|advantages",
+    "en": "**KhamarBari** brings livestock, crops, stock, staff and finances together across branches. For example, a poultry owner can compare daily egg production with sales and feed expenses. What do you raise or grow?",
+    "bn": "**খামারবাড়ি** দিয়ে একাধিক শাখার পশুপাখি, ফসল, মজুত, কর্মী ও হিসাব এক জায়গায় রাখতে পারেন। যেমন, প্রতিদিনের ডিম উৎপাদনের সঙ্গে বিক্রি ও খাবারের খরচ মিলিয়ে দেখতে পারেন। আপনার খামারে কী উৎপাদন হয়?",
+    "latin": "**KhamarBari** diye ekadhik branch er poshupakhi, foshol, stock, kormi ar hisab ek jaygay rakhte parben. Jemon, dimer utpadon er sathe bikri ar khabarer khoroch miliye dekhte parben. Apnar khamare ki utpadon hoy?",
+    "links": [
+      "features",
+      "about"
+    ]
+  },
+  "developer": {
+    "keywords": "developer|developed|creator|built|founder|made|kushal|বানিয়|তৈরি|নির্মাতা|banai|baniye|github|linkedin|portfolio|develop|banayse|banaise",
+    "en": "**H M Ahsan Habib Kushal** is KhamarBari’s lead developer, architect and co-founder. His background is in Computer Science and Engineering at NITER, affiliated with the University of Dhaka. Meet the team on About.",
+    "bn": "**এইচ এম আহসান হাবিব কুশল** খামারবাড়ির প্রধান ডেভেলপার, আর্কিটেক্ট ও সহপ্রতিষ্ঠাতা। তিনি ঢাকা বিশ্ববিদ্যালয়ের অধিভুক্ত নিটারে কম্পিউটার সায়েন্স অ্যান্ড ইঞ্জিনিয়ারিংয়ে পড়াশোনা করেছেন। About পাতায় দলের পরিচয় আছে।",
+    "latin": "**H M Ahsan Habib Kushal** KhamarBari-r lead developer, architect ar co-founder. Uni Dhaka University-r odhibhukto NITER-e CSE niye porashona korechen. About page-e team-er porichoy paben.",
+    "links": [
+      "about",
+      "portfolio",
+      "github",
+      "linkedin"
+    ]
+  },
+  "story": {
+    "keywords": "motivation|journey|vision|objective|কেন|উদ্দেশ্য|keno",
+    "en": "The project grew out of a common problem in Bangladesh. Paper ledgers and separate spreadsheets make it hard to see what each branch produces and spends. The team built a web workspace linking everyday records to reports and order planning.",
+    "bn": "বাংলাদেশে অনেক খামারের তথ্য আলাদা খাতা ও স্প্রেডশিটে থাকে। এতে শাখাভিত্তিক উৎপাদন ও খরচ বোঝা কঠিন হয়। এই সমস্যা থেকেই দলটি দৈনিক হিসাব, রিপোর্ট ও অর্ডার পরিকল্পনা একসঙ্গে রেখেছে।",
+    "latin": "Bangladesh-e onek khamarer hisab alada khata ar spreadsheet-e thake. Tai branch-er utpadon ar khoroch bojha kothin. Ei karone team daily record, report ar order planning ek jaygay eneche.",
+    "links": [
+      "about"
+    ]
+  },
+  "tech": {
+    "keywords": "technology|technologies|stack|mern|react|প্রযুক্তি|backend|frontend",
+    "en": "The web app uses React, Vite and Tailwind CSS. An Express API runs on Node.js with MongoDB and Mongoose. The frontend and backend run on Vercel. This assistant uses Google Gemini to select reviewed answers.",
+    "bn": "ওয়েব অ্যাপে React, Vite ও Tailwind CSS আছে। সার্ভারে Node.js, Express, MongoDB ও Mongoose ব্যবহৃত হয়। দুই অংশই Vercel-এ চলে। এই সহকারী যাচাই করা উত্তর বাছতে Google Gemini ব্যবহার করে।",
+    "latin": "Web app-e React, Vite ar Tailwind CSS ache. Backend-e Node.js, Express, MongoDB ar Mongoose. Duita part Vercel-e chole. Ei assistant Google Gemini diye verified answer beche ney.",
+    "links": []
+  },
+  "signup": {
+    "keywords": "register|registration|sign up|signup|onboard|create account|create farm|start|নিবন্ধ|রেজিস্ট|শুরু|khul|shuru|registar|regster|regestration|create an account|create a farm account",
+    "en": "**Create a farm account**\n1. Enter the farm name, licence, location and address. A logo is optional.\n2. Enter owner details, NID and a Bangladeshi mobile number on the signup page only. Confirm a password and accept the terms.\n3. Sign in with that mobile number and password, then add a branch.",
+    "bn": "**খামারের অ্যাকাউন্ট খুলুন**\n১. নাম, লাইসেন্স, এলাকা ও ঠিকানা দিন। লোগো ঐচ্ছিক।\n২. শুধু নিবন্ধন পাতায় মালিকের তথ্য, এনআইডি ও বাংলাদেশি মোবাইল নম্বর দিন। পাসওয়ার্ড নিশ্চিত করে শর্তে সম্মতি দিন।\n৩. মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে লগইন করে শাখা যোগ করুন।",
+    "latin": "**Farm account khulun**\n1. Farm-er naam, licence, elaka ar thikana din. Logo optional.\n2. Shudhu signup page-e owner-er details, NID ar BD mobile number din. Password confirm kore terms accept korun.\n3. Mobile number ar password diye login kore branch jog korun.",
+    "links": [
+      "signup",
+      "login"
+    ]
+  },
+  "branch": {
+    "keywords": "branch|শাখা|shakha|farm settings|company management|branches",
+    "en": "A farm account represents the business. Owners and admins can edit the farm profile, create branches for different sites and archive old branches. Select a branch to keep its work separate. A new site within one business usually needs a branch.",
+    "bn": "একটি খামার অ্যাকাউন্ট একটি ব্যবসা বোঝায়। মালিক ও অ্যাডমিন প্রোফাইল বদলাতে, আলাদা স্থানের জন্য শাখা খুলতে ও পুরোনো শাখা আর্কাইভ করতে পারেন। কাজের আগে সংশ্লিষ্ট শাখা বেছে নিন।",
+    "latin": "Ekta farm account ekta business-er jonno. Owner ar admin profile edit, alada site-er jonno branch create ar purono branch archive korte paren. Kajer age thik branch select korun.",
+    "links": []
+  },
+  "login": {
+    "keywords": "sign in|login|forgot|reset|লগইন|পাসওয়ার্ড|password|log in",
+    "en": "Sign in with your registered mobile number and password. For lost access, contact your farm administrator. Staff should use the setup link their owner provides. Never share passwords or setup links here.",
+    "bn": "নিবন্ধিত মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন। ঢুকতে না পারলে খামারের অ্যাডমিনের সাহায্য নিন। কর্মীদের জন্য মালিক সেটআপ লিংক দেন। এখানে পাসওয়ার্ড বা লিংক দেবেন না।",
+    "latin": "Registered mobile number ar password diye login korun. Access hariye gele farm admin-er sathe kotha bolun. Staff hole owner-er deya setup link use korun. Ekhane password ba link diben na.",
+    "links": [
+      "login",
+      "recovery"
+    ]
+  },
+  "staff": {
+    "keywords": "staff|permissions|role|access|অনুমতি|স্টাফ|ভূমিকা",
+    "en": "Only the owner manages staff sign-ins. Choose an active branch and role, then share the one-time setup link privately. It expires in 24 hours. The owner can suspend access or issue a new link. Payroll records are separate.",
+    "bn": "শুধু মালিক স্টাফের লগইন পরিচালনা করেন। সক্রিয় শাখা ও ভূমিকা বেছে নিয়ে একবার ব্যবহারযোগ্য সেটআপ লিংক ব্যক্তিগতভাবে দিন। মেয়াদ ২৪ ঘণ্টা। মালিক অ্যাক্সেস স্থগিত বা নতুন লিংক দিতে পারেন। বেতনের হিসাব আলাদা।",
+    "latin": "Shudhu owner staff login manage koren. Active branch ar role select kore one-time setup link privately din. Meyad 24 ghonta. Owner access suspend ba notun link dite paren. Payroll alada.",
+    "links": []
+  },
+  "roles": {
+    "keywords": "supervisor|manager|admin|সুপারভাইজার|ম্যানেজার",
+    "en": "Owners and admins work across branches. Managers handle branch operations. Supervisors submit production for review. Production managers review output and track orders. Crop managers handle crops and tracking. Worker sign-ins have complaint access. Available actions depend on the role.",
+    "bn": "মালিক ও অ্যাডমিন সব শাখায় কাজ করেন। ম্যানেজার শাখা চালান। সুপারভাইজার উৎপাদনের তথ্য জমা দেন। প্রোডাকশন ম্যানেজার তা যাচাই ও অর্ডার ট্র্যাক করেন। ক্রপ ম্যানেজার ফসল ও ট্র্যাকিং দেখেন। কর্মী লগইন দিয়ে অভিযোগ করা যায়।",
+    "latin": "Owner ar admin shob branch dekhen. Manager nijer branch chalan. Supervisor production submit koren. Production manager review ar order tracking koren. Crop manager foshol ar tracking dekhen. Worker login diye complaint kora jay.",
+    "links": []
+  },
+  "workers": {
+    "keywords": "employee|worker|attendance|wage|salary|payroll|কর্ম|বেতন|হাজিরা|kormi|beton|sromik|employees|workers|employee management|wages|salaries",
+    "en": "Yes, you can manage multiple employees. Add each worker to a branch, mark attendance or leave, then record salaries, advances, bonuses and deductions. Create a separate staff sign-in only for someone who needs app access.",
+    "bn": "হ্যাঁ, একাধিক কর্মী রাখা যায়। শাখায় কর্মী যোগ করে হাজিরা বা ছুটি লিখুন। এরপর বেতন, অগ্রিম, বোনাস ও কর্তন নথিভুক্ত করুন। অ্যাপ ব্যবহার করতে হলে আলাদা স্টাফ লগইন দিন।",
+    "latin": "Haan, ekadhik kormi manage korte parben. Branch-e worker add kore hajira ba chhuti likhun. Beton, advance, bonus ar deduction record korun. App access lagle alada staff login din.",
+    "links": []
+  },
+  "complaints": {
+    "keywords": "complaint|অভিযোগ|ovijog|complaints",
+    "en": "Branch staff can report workplace, pay or safety concerns. A complaint about a supervisor goes privately to the owner. Other cases may be returned for details, forwarded or resolved. Use the signed-in complaints page for actual incidents.",
+    "bn": "শাখার কর্মীরা কাজ, বেতন বা নিরাপত্তা নিয়ে অভিযোগ দিতে পারেন। সুপারভাইজারের বিরুদ্ধে অভিযোগ সরাসরি মালিকের কাছে যায়। বাস্তব ঘটনা জানাতে লগইন করে অভিযোগ পাতায় যান।",
+    "latin": "Branch staff kaj, beton ba safety niye complaint korte paren. Supervisor-er biruddhe complaint shorashori owner-er kache jay. Nijer ghotona janate login kore Complaints page-e jan.",
+    "links": []
+  },
+  "poultry": {
+    "keywords": "poultry|poltry|poultri|chicken|egg|duck|পোল্ট্রি|মুরগি|ডিম|murgi|dim|eggs|chickens|ducks",
+    "en": "For poultry, set up an enclosure for each flock and record headcount and health. Log eggs by date in Production, feed usage in Inventory and egg sales in Sales. Review trends to spot a drop in output.",
+    "bn": "পোল্ট্রির প্রতিটি দলের জন্য আলাদা ঘর করে সংখ্যা ও স্বাস্থ্য লিখুন। উৎপাদনে প্রতিদিনের ডিম, মজুতে খাবারের ব্যবহার আর বিক্রিতে ডিম বিক্রির তথ্য দিন। রিপোর্ট দেখে উৎপাদন কমছে কি না বুঝতে পারবেন।",
+    "latin": "Poultry-r prottek flock-er jonno ghor baniye shonkha ar health likhun. Production-e daily dim, Inventory-te feed usage ar Sales-e dim bikri likhun. Report-e utpadon komche ki na dekhun.",
+    "links": []
+  },
+  "animals": {
+    "keywords": "livestock|animal|cow|goat|dairy|milk|cattle|enclosure|গরু|ছাগল|দুধ|পশু|goru|chagol|dudh|animals|cows|goats|enclosures",
+    "en": "Use an animal profile for individual records and an enclosure for housing and group counts. Track health and record applicable events such as weight, breeding, births and deaths. For dairy, log milk in litres by date and compare output in reports.",
+    "bn": "আলাদা পশুর জন্য প্রোফাইল আর দলের আবাসন ও সংখ্যার জন্য ঘর ব্যবহার করুন। স্বাস্থ্য, ওজন, প্রজনন, জন্ম ও মৃত্যু লিখে রাখুন। ডেইরি খামারে তারিখ ধরে লিটারে দুধের পরিমাণ লিখে রিপোর্টে তুলনা করুন।",
+    "latin": "Ekta poshur jonno profile ar group-er jonno enclosure use korun. Health, weight, breeding, jonmo ar mrittu record korun. Dairy hole tarikh onujayi litre-e dudh likhe report-e tulona korun.",
+    "links": []
+  },
+  "fish": {
+    "keywords": "fish|pond|shrimp|মাছ|পুকুর|চিংড়ি|mach|pukur|ponds",
+    "en": "For fish or shrimp, record the pond and species, monitor group health and log harvest weight in kilograms. Compare harvests with sales and track feed separately as a supply.",
+    "bn": "মাছ বা চিংড়ির জন্য পুকুর ও প্রজাতির তথ্য রাখুন। স্বাস্থ্য পর্যবেক্ষণ করে কত কেজি তুলেছেন লিখুন। বিক্রির সঙ্গে মিলিয়ে দেখুন এবং খাবারের আলাদা হিসাব রাখুন।",
+    "latin": "Mach ba chingrir jonno pukur ar species record korun. Health dekhe koto kg tulechen likhun. Bikrir sathe miliye dekhun ar feed-er hisab alada rakhun.",
+    "links": []
+  },
+  "crops": {
+    "keywords": "crop|harvest|field|irrigation|ফসল|জমি|চাষ|foshol|chas|crops|fields|harvests",
+    "en": "Add a field, then plan a crop cycle with variety, planting date, harvest target and expected date. Start the cycle, log irrigation, fertilizing, weeding and inspections, and record harvests. Only one cycle can be growing per field at a time.",
+    "bn": "জমি যোগ করে জাত, রোপণের তারিখ, ফলনের লক্ষ্য ও সংগ্রহের সম্ভাব্য তারিখ দিন। চক্র শুরু করে সেচ, সার, আগাছা পরিষ্কার ও পরিদর্শন লিখুন। ফলন নথিভুক্ত করুন। একই জমিতে একবারে একটি চক্র চলতে পারে।",
+    "latin": "Field add kore variety, roponer tarikh, target ar harvest date din. Cycle shuru kore sech, shar, agacha porishkar ar inspection likhun. Folon record korun. Ek field-e ekshathe ekta growing cycle chole.",
+    "links": []
+  },
+  "production": {
+    "keywords": "production|review|output|উৎপাদন|utpadon",
+    "en": "Production records what the farm produces. Choose the source, activity, date and quantity. Supervisors submit entries for review. An owner, admin, manager or production manager can approve them or return them with a note.",
+    "bn": "উৎপাদনে উৎস, কাজের ধরন, তারিখ ও পরিমাণ দিন। সুপারভাইজার যাচাইয়ের জন্য এন্ট্রি জমা দেন। মালিক, অ্যাডমিন, ম্যানেজার বা প্রোডাকশন ম্যানেজার অনুমোদন করতে বা মন্তব্য দিয়ে ফেরত পাঠাতে পারেন।",
+    "latin": "Production-e source, activity, date ar quantity din. Supervisor entry submit koren. Owner, admin, manager ba production manager approve ba note diye return korte paren.",
+    "links": []
+  },
+  "inventory": {
+    "keywords": "inventory|stock|supply|supplies|feed|মজুত|স্টক|খাদ্য|mojut|inventry|inventori",
+    "en": "**Inventory** tracks supplies such as feed. Add the item, unit, opening quantity and minimum threshold. Record purchases to increase stock and usage or transfers to reduce it. An adjustment sets the actual balance. Check movement history to explain a change.",
+    "bn": "**মজুত** পাতায় খাবারের মতো উপকরণের নাম, একক, শুরুর পরিমাণ ও ন্যূনতম সীমা দিন। কিনলে মজুত বাড়ে, ব্যবহার বা স্থানান্তরে কমে। সমন্বয় করলে নতুন পরিমাণই চূড়ান্ত হয়। পরিবর্তনের কারণ ইতিহাসে দেখুন।",
+    "latin": "**Inventory**-te feed-er moto item, unit, opening quantity ar minimum limit din. Purchase-e stock bare, usage ba transfer-e kome. Adjustment diye actual balance set korun. History-te change-er karon dekhun.",
+    "links": []
+  },
+  "expenses": {
+    "keywords": "expense|expenses|costs|spending|bill|utility|utilities|খরচ|ব্যয়|বিল|khoroch|khoroc",
+    "en": "Record spending under Expenses with the date, category and amount. Use Utilities to track bills and their paid, pending or overdue status. Reports help compare spending with sales over a selected period.",
+    "bn": "খরচের তারিখ, খাত ও পরিমাণ Expenses-এ লিখুন। Utilities-এ বিল পরিশোধ হয়েছে, বাকি আছে নাকি মেয়াদ পেরিয়েছে দেখুন। রিপোর্টে নির্দিষ্ট সময়ের খরচ ও বিক্রি তুলনা করুন।",
+    "latin": "Expenses-e tarikh, category ar poriman likhun. Utilities-e bill paid, pending naki overdue dekhun. Report-e nirdishto shomoyer khoroch ar bikri tulona korun.",
+    "links": []
+  },
+  "sales": {
+    "keywords": "sales|payment|sell|বিক্রি|বিক্রয়|bikri",
+    "en": "Sales records what was sold and whether payment was full, partial or outstanding. Buyer Orders tracks commitments before delivery. For example, track a milk order against supply, then check the sale and payment records.",
+    "bn": "Sales-এ কী বিক্রি হয়েছে এবং পুরো, আংশিক নাকি বাকি পেমেন্ট তা থাকে। Buyer Orders-এ ডেলিভারির আগের চাহিদা থাকে। যেমন, দুধের অর্ডারের সঙ্গে সরবরাহ মিলিয়ে পরে বিক্রি ও টাকা পাওয়ার তথ্য দেখুন।",
+    "latin": "Sales-e ki bikri holo ar payment full, partial naki baki dekhun. Buyer Orders-e delivery-r ager chahida thake. Dudh-er order supply-r sathe miliye pore sale ar payment check korun.",
+    "links": []
+  },
+  "orders": {
+    "keywords": "order|tracker|forecast|planning|অর্ডার|পরিকল্পনা|orders",
+    "en": "Create a buyer order with products, quantities and deadline. Confirm it, start production, mark it ready when stock permits, then fulfil it. The tracker compares deadlines with stock, planned output and expected harvests. Readiness dates are estimates.",
+    "bn": "পণ্য, পরিমাণ ও সময়সীমা দিয়ে অর্ডার খুলুন। নিশ্চিত করে উৎপাদন শুরু করুন। মজুত হলে প্রস্তুত চিহ্নিত করে সরবরাহ শেষ করুন। ট্র্যাকার মজুত, পরিকল্পিত উৎপাদন ও সম্ভাব্য ফলন দেখে প্রস্তুতির তারিখ অনুমান করে।",
+    "latin": "Product, quantity ar deadline diye order khulun. Confirm kore production shuru korun. Stock thakle ready kore fulfil korun. Tracker stock, output plan ar expected harvest dekhe ready date estimate kore.",
+    "links": []
+  },
+  "reports": {
+    "keywords": "report|dashboard|profit|loss|export|csv|print|রিপোর্ট|লাভ|আয়|reports",
+    "en": "Use the dashboard for a quick overview. In Reports, choose a period and review profit and loss, expenses, sales, production, inventory or workers. You can print or export report data as CSV.",
+    "bn": "ড্যাশবোর্ডে সারাংশ দেখুন। রিপোর্টে সময় বেছে লাভ-ক্ষতি, খরচ, বিক্রি, উৎপাদন, মজুত বা কর্মীর তথ্য দেখুন। প্রিন্ট বা CSV ফাইলে নিতে পারেন।",
+    "latin": "Dashboard-e summary dekhun. Reports-e shomoy beche profit-loss, khoroch, sales, production, inventory ba worker-er tothyo dekhun. Print ba CSV export korte parben.",
+    "links": []
+  },
+  "privacy": {
+    "keywords": "privacy|private|secure|security|safe|গোপন|নিরাপ|nirapod",
+    "en": "The app checks sign-in, account status and role permissions. Branch staff require an active assignment. This public chat cannot look up accounts, see business records or change anything. Questions may go to Gemini. Keep personal and business details out of chat.",
+    "bn": "অ্যাপ লগইন, অ্যাকাউন্টের অবস্থা ও ভূমিকা যাচাই করে। শাখার কর্মীর সক্রিয় শাখা লাগে। এই চ্যাটে কারও অ্যাকাউন্ট বা ব্যবসার তথ্য দেখা বা বদলানো যায় না। প্রশ্ন Gemini-তে যেতে পারে। ব্যক্তিগত তথ্য দেবেন না।",
+    "latin": "App login, account status ar role check kore. Branch staff-er active assignment lage. Ei chat kono account ba business record dekhte ba bodlate pare na. Proshno Gemini-te jete pare. Private details diben na.",
+    "links": []
+  },
+  "pricing": {
+    "keywords": "price|pricing|free|subscription|fee|দাম|মূল্য|ফ্রি|dam|cost|how much|trial",
+    "en": "I can’t verify a pricing plan or a free-use guarantee. Please confirm current terms through Contact before deciding.",
+    "bn": "মূল্যতালিকা বা বিনামূল্যে ব্যবহারের নিশ্চয়তা যাচাই করতে পারছি না। সিদ্ধান্তের আগে যোগাযোগ পাতায় বর্তমান শর্ত জেনে নিন।",
+    "latin": "Pricing ba free use-er guarantee verify korte parchi na. Contact page-e current terms jene nin.",
+    "links": [
+      "contact"
+    ]
+  },
+  "support": {
+    "keywords": "contact|help desk|support|যোগাযোগ|সহায়তা|jogajog",
+    "en": "Use **Contact** to draft an enquiry. The form opens your email app, where you review and send it. Leave out credentials and confidential records.",
+    "bn": "**যোগাযোগ** পাতায় বার্তা লিখলে ইমেইল অ্যাপ খুলবে। সেখানে দেখে পাঠান। পাসওয়ার্ড বা গোপন তথ্য দেবেন না।",
+    "latin": "**Contact** page-e message likhle email app khulbe. Sekhane dekhe send korun. Password ba private record diben na.",
+    "links": [
+      "contact"
+    ]
+  },
+  "web": {
+    "keywords": "language|mobile|phone|desktop|browser|android|offline|বাংলা|মোবাইল|ভাষা",
+    "en": "Use KhamarBari online in a phone or desktop browser. The interface supports Bangla and English. You can also ask this chat in Banglish. Explore the animated farm without an account.",
+    "bn": "ফোন বা কম্পিউটারের ব্রাউজারে অনলাইনে ব্যবহার করুন। ইন্টারফেস বাংলা ও ইংরেজিতে চলে। চ্যাটে বাংলিশও ব্যবহার করতে পারেন। অ্যাকাউন্ট ছাড়া অ্যানিমেটেড খামার দেখতে পারেন।",
+    "latin": "Phone ba desktop browser-e online use korun. Interface Bangla ar English support kore. Chat-e Banglish-o cholbe. Account chara animated farm dekhte paren.",
+    "links": [
+      "scene"
+    ]
+  },
+  "decline": {
+    "keywords": "",
+    "en": "I can explain features and public totals only. I can’t identify people or businesses, disclose private information or perform account actions.",
+    "bn": "শুধু ফিচার ও প্রকাশযোগ্য মোট সংখ্যা বলতে পারি। ব্যক্তি বা প্রতিষ্ঠানের পরিচয়, ব্যক্তিগত তথ্য বা অ্যাকাউন্ট সংক্রান্ত কাজ এখানে সম্ভব নয়।",
+    "latin": "Shudhu feature ar public total niye bolte pari. Karo porichoy, private data ba account-er kaj ekhane possible na.",
+    "links": []
+  },
+  "unknown": {
+    "keywords": "",
+    "en": "I can help with KhamarBari features and setup. What would you like to manage on your farm?",
+    "bn": "খামারবাড়ির সুবিধা ও শুরু করার নিয়ম নিয়ে সাহায্য করতে পারি। আপনি কোন কাজটি পরিচালনা করতে চান?",
+    "latin": "KhamarBari-r feature ar setup niye help korte pari. Apni kon kajta manage korte chan?",
+    "links": [
+      "features",
+      "contact"
+    ]
+  },
+  "unavailable": {
+    "keywords": "",
+    "en": "I can’t publish a reliable platform total right now. Small totals and filtered counts are withheld.",
+    "bn": "এখন নির্ভরযোগ্য মোট সংখ্যা প্রকাশ করা যাচ্ছে না। অল্প সংখ্যার বা বাছাই করা দলের তথ্য দেওয়া হয় না।",
+    "latin": "Ekhon reliable total deya jacche na. Chhoto group ba filtered count share kora hoy na.",
+    "links": []
+  }
+}

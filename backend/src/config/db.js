@@ -42,7 +42,7 @@ export async function connectDB() {
       })
       .catch((err) => {
         cached.promise = null
-        console.error('✗ MongoDB connection failed:', err.message)
+        console.error('✗ MongoDB connection failed')
         throw err
       })
   }

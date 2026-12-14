@@ -12,7 +12,18 @@ if (missing.length > 0) {
   }
 }
 
+const dailyLimit = Number(process.env.CHATBOT_DAILY_LIMIT)
+const chatOrigins = process.env.CHATBOT_ORIGINS || process.env.CORS_ORIGIN ||
+  (process.env.VERCEL || process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173')
+
 export const env = {
+  chatbot: {
+    enabled: process.env.CHATBOT_ENABLED !== 'false',
+    key: process.env.GEMINI_API_KEY?.trim() || '',
+    model: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+    origins: chatOrigins.split(',').map(s => s.trim()).filter(s => /^https?:\/\/[^/\s*]+$/.test(s)),
+    dailyLimit: Number.isSafeInteger(dailyLimit) && dailyLimit > 0 ? dailyLimit : 500,
+  },
   port: Number(process.env.PORT) || 5000,
   nodeEnv: process.env.NODE_ENV || 'development',
   mongodbUri: process.env.MONGODB_URI || '',
