@@ -1,5 +1,11 @@
 # Chashi on the landing page and dashboard
 
+## Daily brief
+
+The signed-in dashboard shows up to three actionable alerts for the current branch selection. The brief checks overdue orders and forecast shortfalls through the next six dates after today, out-of-stock and low-stock items, and pending production submissions the user can review. Each alert opens its record. The brief updates while the dashboard is open and can be refreshed on demand.
+
+The authenticated endpoint is `GET /api/dashboard/chashi/brief`. It uses Asia/Dhaka calendar dates, checks role and branch access on the server, and reuses the order tracker's stock allocation. Ranking starts with overdue orders, orders due today with a gap, and out-of-stock items. Later order gaps, reviews pending for at least two days, low stock, and newer reviews follow. The brief runs without a Gemini key.
+
 ## Dashboard questions
 
 Open **Ask Chashi** on the dashboard. Choose **More questions** for examples available to your role. The lightbulb brings the suggestions back during a conversation.

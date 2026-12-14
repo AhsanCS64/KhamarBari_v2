@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import FinancePanel from '@/components/dashboard/FinancePanel'
+import DailyBrief from '@/components/dashboard/DailyBrief'
 import { AskChashi } from '@/components/chatbot/ChatLauncher'
 import { getDashboardSummary } from '@/services/dashboardService'
 import { FARM_TIME_ZONE, farmDate } from '@/lib/farmDates'
@@ -177,6 +178,8 @@ export default function DashboardPage() {
           </div>
         </div>
       </header>
+
+      <DailyBrief />
 
       <div className="farm-section-head">
         <h2>{t('overview.snapshot')}</h2>

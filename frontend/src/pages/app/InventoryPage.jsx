@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Plus, Search, Pencil, Trash2, Package, AlertTriangle, Download,
@@ -22,6 +23,8 @@ const PAGE_SIZE = 10
 
 export default function InventoryPage() {
   const { t, i18n } = useTranslation()
+  const [params] = useSearchParams()
+  const itemId = params.get('item')
   const farm = useAuthStore((s) => s.farm)
   const selectedBranchId = useAppStore((s) => s.selectedBranchId)
 
@@ -39,26 +42,31 @@ export default function InventoryPage() {
   const [movementDialog, setMovementDialog] = useState({ open: false, item: null })
   const [historyDialog, setHistoryDialog] = useState({ open: false, item: null })
   const [confirm, setConfirm] = useState({ open: false, row: null, loading: false })
+  const latestLoad = useRef(0)
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
+    const load = ++latestLoad.current
     setLoading(true)
     setError('')
+    const scope = { farmId: farm.id, branchId: selectedBranchId }
     const { data, error } = await listItems({
-      farmId: farm.id, branchId: selectedBranchId, search, category, stockStatus: stockFilter,
+      ...scope, ...(itemId ? { itemId } : { search, category, stockStatus: stockFilter }),
     })
+    if (load !== latestLoad.current) return
     if (error) { setError(error); setLoading(false); return }
     setRows(data)
-    const tot = await getInventoryTotals({ farmId: farm.id, branchId: selectedBranchId })
+    const tot = await getInventoryTotals(scope)
+    if (load !== latestLoad.current) return
     setTotals(tot.data)
     setLoading(false)
-  }
+  }, [farm.id, selectedBranchId, search, category, stockFilter, itemId])
 
   useEffect(() => {
     refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [farm.id, selectedBranchId, search, category, stockFilter])
+    return () => { latestLoad.current += 1 }
+  }, [refresh])
 
-  useEffect(() => { setPage(1) }, [search, category, stockFilter, selectedBranchId])
+  useEffect(() => { setPage(1) }, [search, category, stockFilter, selectedBranchId, itemId])
 
   const pageRows = useMemo(() => rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [rows, page])
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
@@ -119,7 +127,7 @@ export default function InventoryPage() {
         <KpiCard label={t('inventory.expiring')} value={totals.expiring + totals.expired} tone="warning" icon={Clock} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {itemId ? <Button variant="outline" asChild><Link to="/dashboard/inventory">{t('dailyBrief.allInventory')}</Link></Button> : <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-forest-700/50" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('inventory.searchPlaceholder')} className="pl-9" />
@@ -131,7 +139,7 @@ export default function InventoryPage() {
         <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)} className="h-10 rounded-xl border border-forest-100 bg-white px-3 text-sm">
           {STOCK_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
         </select>
-      </div>
+      </div>}
 
       <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-hidden">
         {loading ? (
@@ -141,9 +149,9 @@ export default function InventoryPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={Package}
-            title={t('inventory.emptyTitle')}
-            description={t('inventory.emptyDesc')}
-            action={
+            title={t(itemId ? 'dailyBrief.itemUnavailable' : 'inventory.emptyTitle')}
+            description={itemId ? undefined : t('inventory.emptyDesc')}
+            action={!itemId &&
               <Button onClick={() => setItemDialog({ open: true, editing: null })}>
                 <Plus className="h-4 w-4" /> {t('inventory.addItem')}
               </Button>

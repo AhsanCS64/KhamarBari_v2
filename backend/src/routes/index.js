@@ -17,6 +17,7 @@ import buyerOrderRoutes from './buyerOrderRoutes.js'
 import { requireAuth, requireService } from '../middleware/auth.js'
 import { getDashboard } from '../controllers/dashboardController.js'
 import { farmSummary } from '../chatbot/farmSummary.js'
+import { dailyBrief } from '../chatbot/dailyBrief.js'
 
 const router = Router()
 
@@ -26,6 +27,7 @@ router.get('/health', (req, res) => {
 
 router.use('/auth', authRoutes)
 router.get('/dashboard/summary', requireAuth, requireService('overview'), getDashboard)
+router.get('/dashboard/chashi/brief', requireAuth, dailyBrief)
 router.post('/dashboard/chashi', requireAuth, farmSummary)
 router.use('/staff', staffRoutes)
 router.use('/complaints', complaintRoutes)

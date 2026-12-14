@@ -162,7 +162,7 @@ export default function ProductionPage() {
         </div>
       </div>
 
-      <ProductionReview />
+      <ProductionReview key={params.get('submission')} submissionId={params.get('submission')} />
       <section className="prod-panel prod-filters">
         <div className="prod-row">
           <div className="relative min-w-0 flex-auto">
