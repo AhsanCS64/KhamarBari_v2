@@ -238,22 +238,25 @@
       "founder": "Founder {{number}}",
       "cofounder": "Co-Founder",
       "kushal": {
-        "role": "Co-Founder & Lead Architect",
-        "focus": "AI/ML Engineering and System Architect",
+        "name": "H. M. Ahsan Habib Kushal",
+        "role": "AI and System Engineer",
+        "focus": "Artificial intelligence and system architecture. Sole creator of Chashi, KhamarBari’s chatbot.",
         "quote": "Empowering grassroots farms with modern technology, precision analytics, and effortless clarity.",
-        "badge": "Lead Developer & Co-Founder"
+        "badge": "AI and Systems"
       },
       "heme": {
-        "role": "Co-Founder & Full-Stack Developer",
-        "focus": "Product Innovation & UX Engineering",
+        "name": "Homayra Binte Harun Heme",
+        "role": "UI/UX and Frontend Developer",
+        "focus": "Interface design, user experience and frontend development",
         "quote": "Designing intuitive, resilient tools that turn complex agricultural operations into calm daily joy.",
-        "badge": "Co-Founder & Developer"
+        "badge": "UI/UX and Frontend"
       },
       "adnan": {
-        "role": "Co-Founder & Software Engineer",
-        "focus": "Database Architecture & Core Engineering",
+        "name": "Adnan Hassan",
+        "role": "Backend and Database Engineer",
+        "focus": "Backend services and database architecture",
         "quote": "Bridging modern web engineering with traditional agro practices to build a sustainable farming future.",
-        "badge": "Co-Founder & Developer"
+        "badge": "Backend and Database"
       },
       "expertise": "Area of Expertise",
       "team": "KhamarBari Team",

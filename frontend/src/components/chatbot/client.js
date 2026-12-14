@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { teamProfiles } from '@/lib/teamProfiles'
+import en from '@/i18n/en.json'
+import bn from '@/i18n/bn.json'
 
 export const links = {
   signup: ['/signup', 'Create farm account', 'অ্যাকাউন্ট খুলুন'],
@@ -8,14 +11,20 @@ export const links = {
   features: ['/#features', 'Features', 'সুবিধা'],
   about: ['/about', 'Meet the team', 'আমাদের দল'],
   scene: ['/farm-scene', 'Explore farm', 'খামার দেখুন'],
-  portfolio: ['https://ahsanhabibkushal.vercel.app/', 'Portfolio'],
-  github: ['https://github.com/AhsanCS64', 'GitHub'],
-  linkedin: ['https://www.linkedin.com/in/h-m-ahsan-habib-kushal-0263731a1/', 'LinkedIn'],
+  portfolio: ['https://ahsanhabibkushal.vercel.app/', 'Kushal’s portfolio', 'কুশলের পোর্টফোলিও'],
+  github: [teamProfiles.kushal.github, 'Kushal’s GitHub', 'কুশলের GitHub'],
+  linkedin: [teamProfiles.kushal.linkedin, 'Kushal’s LinkedIn', 'কুশলের LinkedIn'],
+  adnanGithub: [teamProfiles.adnan.github, 'Adnan’s GitHub', 'আদনানের GitHub'],
+  adnanLinkedin: [teamProfiles.adnan.linkedin, 'Adnan’s LinkedIn', 'আদনানের LinkedIn'],
+  hemeGithub: [teamProfiles.heme.github, 'Homayra’s GitHub', 'হিমির GitHub'],
+  hemeLinkedin: [teamProfiles.heme.linkedin, 'Homayra’s LinkedIn', 'হিমির LinkedIn'],
 }
+const linkIds = Object.keys(links)
+const teamLinks = ['about', 'portfolio', 'github', 'linkedin', 'adnanGithub', 'adnanLinkedin', 'hemeGithub', 'hemeLinkedin']
 const response = z.object({
   text: z.string().min(1).max(1800),
   topics: z.array(z.string().regex(/^[a-z]{2,24}$/)).min(1).max(2),
-  links: z.array(z.enum(Object.keys(links))).max(8),
+  links: z.array(z.enum(linkIds)).max(linkIds.length),
   language: z.enum(['en', 'bn', 'latin']),
   mode: z.enum(['faq', 'refusal', 'stats', 'assistant']),
 }).strict()
@@ -33,17 +42,42 @@ export async function ask(message, turns, language, signal) {
   return response.parse(await result.json())
 }
 
+function teamCredits({ kushal, adnan, heme }) {
+  return [kushal, adnan, heme].map(({ name, role }) => `**${name}**\n${role}`).join('\n\n')
+}
+
+const team = teamCredits(en.home.founders)
+const teamBn = teamCredits(bn.home.founders)
+
+function asksAboutCreator(text) {
+  text = text.replace(/^(?:chashi|চাষি|চাষী)[,!，]\s*/iu, '')
+  const subject = /\b(?:chashi|chasi|chatbot|assistant|bot)\b|চাষি|চাষী|চ্যাটবট/iu.test(text)
+  const creation = /\b(?:made|built|created|creators?|makers?|develop(?:ed|ers?)?|designed|programmed|banai\w*|baniye\w*|toiri|tori)\b|তৈরি|তৈরী|বানিয়|বানান|বানাই|নির্মাতা|স্রষ্টা|ডেভেলপ/iu.test(text)
+  if (subject && creation) return true
+  if (/khamar\s*bari|খামারবাড়ি/iu.test(text)) return false
+  return /\b(?:made|built|created|developed|designed|programmed) you\b|\byour (?:creator|developer|maker)\b/i.test(text)
+    || (creation && /\b(?:tomake|tomar|apnake|apnar)\b|তোমাকে|তোমার|আপনাকে|আপনার/iu.test(text))
+}
+
 // Browser-only help even when the API cannot be reached.
 export function offline(message, bn) {
   const bangla = /[\u0980-\u09ff]/u.test(message) || (bn && !/[a-z]/i.test(message))
   const latin = /\b(ki|kivabe|koto|koyta|kori|amar|khamar|shuru|korbo|ke|ache|banai|murgi)\b/i.test(message)
   const lang = bangla ? 'bn' : latin ? 'latin' : 'en'
+  if (asksAboutCreator(message.normalize('NFC'))) {
+    const credits = {
+      en: '**H. M. Ahsan Habib Kushal** created Chashi entirely on his own.',
+      bn: '**এইচ এম আহসান হাবীব কুশল** একাই চাষি তৈরি করেছেন।',
+      latin: '**H. M. Ahsan Habib Kushal** ekai Chashi toiri korechen.',
+    }
+    return { text: credits[lang], links: ['portfolio', 'github', 'linkedin'], mode: 'offline', language: lang, topics: [] }
+  }
   const row = /how many|কত|কয়|koto|koyta|\bcount\b/i.test(message)
     ? ['Live totals are unavailable.', 'এখন মোট সংখ্যা পাওয়া যাচ্ছে না।', 'Ekhon total pawa jacche na.', []]
     : /register|signup|sign up|create (?:an? )?(?:farm )?account|start|খুল|শুরু|নিবন্ধন|অ্যাকাউন্ট তৈরি|khul|shuru/i.test(message)
       ? ['Enter farm details, then owner details on signup. Sign in to add a branch.', 'নিবন্ধন পাতায় খামার ও মালিকের তথ্য দিন। লগইন করে শাখা যোগ করুন।', 'Signup-e farm ar owner-er details din. Login kore branch add korun.', ['signup']]
-      : /creator|develop|built|made|বানিয়|তৈরি|banai/i.test(message)
-        ? ['H M Ahsan Habib Kushal is the lead developer and co-founder.', 'প্রধান ডেভেলপার ও সহপ্রতিষ্ঠাতা এইচ এম আহসান হাবিব কুশল।', 'Lead developer ar co-founder holen H M Ahsan Habib Kushal.', ['about','portfolio']]
+      : /creator|develop|built|made|created|founder|github|linkedin|portfolio|kushal|adnan|homayra|\bheme\b|কুশল|আদনান|হুমায়রা|হিমি|হোমায়রা|হেমে|বানিয়|তৈরি|ডেভেলপার|নির্মাতা|banai/i.test(message.normalize('NFC'))
+        ? [team, teamBn, team, teamLinks]
         : ['Track livestock, crops, stock, workers, sales and expenses by branch.', 'শাখা অনুযায়ী পশুপাখি, ফসল, মজুত, কর্মী, বিক্রি ও খরচের হিসাব রাখুন।', 'Branch onujayi poshupakhi, foshol, stock, kormi, bikri ar khoroch track korun.', ['features','contact']]
   return { text: row[bangla ? 1 : latin ? 2 : 0], links: row[3], mode: 'offline', language: lang, topics: [] }
 }

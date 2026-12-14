@@ -32,7 +32,7 @@
 - [Deployment](#-deployment)
 - [Roadmap](#-roadmap)
 - [Contributing](#-contributing)
-- [Author](#-author)
+- [Development Team](#-development-team)
 
 ---
 
@@ -243,9 +243,18 @@ Contributions, issues, and feature requests are welcome.
 
 ---
 
-## 👤 Author
+## 👥 Development Team
 
-**H. M. Ahsan Habib Kushal**
+| Developer | Role | Profiles |
+| --- | --- | --- |
+| H. M. Ahsan Habib Kushal | AI and System Engineer | [LinkedIn](https://www.linkedin.com/in/h-m-ahsan-habib-kushal-0263731a1/) · [GitHub](https://github.com/AhsanCS64) |
+| Adnan Hassan | Backend and Database Engineer | [LinkedIn](https://www.linkedin.com/in/adnan-hasanncs/) · [GitHub](https://github.com/AdnanCS58) |
+| Homayra Binte Harun Heme | UI/UX and Frontend Developer | [LinkedIn](https://www.linkedin.com/in/homayra-heme/) · [GitHub](https://github.com/HomayraHeme) |
+
+### H. M. Ahsan Habib Kushal
+
+Kushal is the sole creator of Chashi, KhamarBari’s chatbot.
+
 Computer Science and Engineering, National Institute of Textile Engineering and Research (NITER), University of Dhaka
 
 [![GitHub](https://img.shields.io/badge/GitHub-AhsanCS64-181717?style=flat-square&logo=github)](https://github.com/AhsanCS64)

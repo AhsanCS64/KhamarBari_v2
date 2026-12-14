@@ -1,4 +1,11 @@
 {
+  "creator": {
+    "keywords": "who made you|who created chashi|who built this chatbot|your creator|তোমাকে কে বানিয়েছে|চাষির নির্মাতা|tomake ke banaise",
+    "en": "**H. M. Ahsan Habib Kushal** created Chashi entirely on his own.",
+    "bn": "**এইচ এম আহসান হাবীব কুশল** একাই চাষি তৈরি করেছেন।",
+    "latin": "**H. M. Ahsan Habib Kushal** ekai Chashi toiri korechen.",
+    "links": ["portfolio", "github", "linkedin"]
+  },
   "identity": {
     "keywords": "who are you|your name|who is chashi|what is chashi|introduce yourself|তুমি কে|আপনি কে|তোমার নাম|আপনার নাম|চাষি কে|tumi ke|apni ke|tomar nam|apnar nam",
     "en": "I’m **Chashi**, KhamarBari’s assistant. I can help you set up your farm and find tools for livestock, crops, inventory and sales.",
@@ -17,15 +24,19 @@
     ]
   },
   "developer": {
-    "keywords": "developer|developed|creator|built|founder|made|kushal|বানিয়|তৈরি|নির্মাতা|banai|baniye|github|linkedin|portfolio|develop|banayse|banaise",
-    "en": "**H M Ahsan Habib Kushal** is KhamarBari’s lead developer, architect and co-founder. His background is in Computer Science and Engineering at NITER, affiliated with the University of Dhaka. Meet the team on About.",
-    "bn": "**এইচ এম আহসান হাবিব কুশল** খামারবাড়ির প্রধান ডেভেলপার, আর্কিটেক্ট ও সহপ্রতিষ্ঠাতা। তিনি ঢাকা বিশ্ববিদ্যালয়ের অধিভুক্ত নিটারে কম্পিউটার সায়েন্স অ্যান্ড ইঞ্জিনিয়ারিংয়ে পড়াশোনা করেছেন। About পাতায় দলের পরিচয় আছে।",
-    "latin": "**H M Ahsan Habib Kushal** KhamarBari-r lead developer, architect ar co-founder. Uni Dhaka University-r odhibhukto NITER-e CSE niye porashona korechen. About page-e team-er porichoy paben.",
+    "keywords": "developer|developed|development team|developers|creator|creators|built|founder|founders|made|created|kushal|adnan|homayra|heme|কুশল|আদনান|হুমায়রা|হিমি|হোমায়রা|হেমে|বানিয়|তৈরি|নির্মাতা|ডেভেলপার|banai|baniye|github|linkedin|portfolio|develop|banayse|banaise",
+    "en": "Three people developed KhamarBari.\n\n**H. M. Ahsan Habib Kushal**\nAI and System Engineer\n\n**Adnan Hassan**\nBackend and Database Engineer\n\n**Homayra Binte Harun Heme**\nUI/UX and Frontend Developer",
+    "bn": "খামারবাড়ি তৈরি করেছেন তিনজন।\n\n**এইচ এম আহসান হাবীব কুশল**\nএআই ও সিস্টেম ইঞ্জিনিয়ার\n\n**আদনান হাসান**\nব্যাকএন্ড ও ডেটাবেস ইঞ্জিনিয়ার\n\n**হুমায়রা বিন্তে হারুন হিমি**\nইউআই/ইউএক্স ও ফ্রন্টএন্ড ডেভেলপার",
+    "latin": "KhamarBari toiri korechen tinjon.\n\n**H. M. Ahsan Habib Kushal**\nAI and System Engineer\n\n**Adnan Hassan**\nBackend and Database Engineer\n\n**Homayra Binte Harun Heme**\nUI/UX and Frontend Developer",
     "links": [
       "about",
       "portfolio",
       "github",
-      "linkedin"
+      "linkedin",
+      "adnanGithub",
+      "adnanLinkedin",
+      "hemeGithub",
+      "hemeLinkedin"
     ]
   },
   "story": {

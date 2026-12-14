@@ -16,7 +16,7 @@
 .kb-chat :focus-visible { outline: 3px solid #448361; outline-offset: 2px; }
 .kb-chat header :focus-visible { outline-color: #eee2ab; }
 .kb-chat input:focus-visible { outline-offset: -2px; }
-.kb-log { overflow-y: auto; overscroll-behavior: contain; padding: 1rem; scrollbar-width: thin; }
+.kb-log { position: relative; overflow-y: auto; overscroll-behavior: contain; padding: 1rem; scrollbar-width: thin; }
 .kb-log > * + * { margin-top: .7rem; }
 .kb-log p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .kb-question, .kb-answer { width: fit-content; max-width: 94%; padding: .7rem .9rem; }

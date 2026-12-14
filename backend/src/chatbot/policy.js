@@ -44,11 +44,24 @@ export function requestedMetric(message, previous = []) {
   return null
 }
 
+export function asksAboutCreator(text) {
+  text = text.replace(/^(?:chashi|চাষি|চাষী)[,!，]\s*/iu, '')
+  const subject = /\b(?:chashi|chasi|chatbot|assistant|bot)\b|চাষি|চাষী|চ্যাটবট/iu.test(text)
+  const creation = /\b(?:made|built|created|creators?|makers?|develop(?:ed|ers?)?|designed|programmed|banai\w*|baniye\w*|toiri|tori)\b|তৈরি|তৈরী|বানিয়|বানান|বানাই|নির্মাতা|স্রষ্টা|ডেভেলপ/iu.test(text)
+  if (subject && creation) return true
+  if (/khamar\s*bari|খামারবাড়ি/iu.test(text)) return false
+  return /\b(?:made|built|created|developed|designed|programmed) you\b|\byour (?:creator|developer|maker)\b/i.test(text)
+    || (creation && /\b(?:tomake|tomar|apnake|apnar)\b|তোমাকে|তোমার|আপনাকে|আপনার/iu.test(text))
+}
+
 export function matchFaq(kb, text, previous) {
   const q = normalize(text).toLowerCase()
+  // Only these public team questions may match before the private directory filter.
+  if (/^(?:খামারবাড়ি(?:র|কে)? (?:কারা (?:তৈরি|ডেভেলপ) করেছেন|(?:নির্মাতা|ডেভেলপার) কারা)|(?:list|names of) (?:the )?khamarbari developers)[?!.। ]*$/u.test(q)) return 'developer'
   // Recovery questions can be answered locally even when blocked from the provider.
   if (/^(?:(?:i )?forgot (?:my )?password|(?:how (?:do|can) i )?(?:reset|change) (?:my )?password|(?:আমার )?পাসওয়ার্ড ভুলে গেছি)[?!.। ]*$/u.test(q)) return 'login'
   if (restricted(q)) return 'decline'
+  if (asksAboutCreator(q)) return 'creator'
   if (requestedMetric(q, previous)) return 'unavailable'
   if (/how many|koyta|কতটি|কয়টি/.test(q) && /registered|companies|users|নিবন্ধিত/.test(q)) return 'decline'
   if (/how much does|pricing|subscription|ফ্রি/.test(q)) return 'pricing'

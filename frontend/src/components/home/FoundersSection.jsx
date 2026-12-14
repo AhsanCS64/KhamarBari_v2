@@ -1,7 +1,8 @@
 
-import { Sparkles, Code2, Award, Terminal, Cpu, Compass } from 'lucide-react'
+import { Sparkles, Github, Linkedin, Award, Terminal, Cpu, Compass } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
+import { teamProfiles } from '@/lib/teamProfiles'
 
 import kushalImg from '@/Photos/kushal.jpg'
 import hemeImg from '@/Photos/heme.jpg'
@@ -9,7 +10,6 @@ import adnanImg from '@/Photos/adnan.jpg'
 
 const FOUNDERS = [
   {
-    name: 'Adnan Hassan',
     copyKey: 'adnan',
     image: adnanImg || '/photos/adnan.jpg',
     fallback: '/photos/adnan.jpg',
@@ -17,7 +17,6 @@ const FOUNDERS = [
     color: 'from-[#fde047] to-[#a3e635]',
   },
   {
-    name: 'Homayra Binte Harun Heme',
     copyKey: 'heme',
     image: hemeImg || '/photos/heme.jpg',
     fallback: '/photos/heme.jpg',
@@ -25,7 +24,6 @@ const FOUNDERS = [
     color: 'from-[#6ee7b7] to-[#34d399]',
   },
   {
-    name: 'H. M. Ahsan Habib Kushal',
     copyKey: 'kushal',
     image: kushalImg || '/photos/kushal.jpg',
     fallback: '/photos/kushal.jpg',
@@ -103,10 +101,12 @@ export default function FoundersSection() {
         <div className="mx-auto mt-14 grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-3 lg:mt-16 lg:gap-7">
           {FOUNDERS.map((founder, index) => {
             const Icon = founder.icon
+            const name = t(`home.founders.${founder.copyKey}.name`)
+            const profiles = teamProfiles[founder.copyKey]
 
             return (
               <motion.article
-                key={founder.name}
+                key={founder.copyKey}
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
@@ -127,7 +127,7 @@ export default function FoundersSection() {
                 <div className="relative aspect-[4/4.5] w-full overflow-hidden rounded-[1.3rem] bg-[#102d20]">
                   <img
                     src={founder.image}
-                    alt={founder.name}
+                    alt={name}
                     loading="lazy"
                     decoding="async"
                     onError={(e) => {
@@ -160,7 +160,7 @@ export default function FoundersSection() {
                         })}
                       </span>
                       <h3 className="mt-1 text-lg font-extrabold leading-tight tracking-tight text-white sm:text-xl">
-                        {founder.name}
+                        {name}
                       </h3>
                     </div>
 
@@ -196,6 +196,19 @@ export default function FoundersSection() {
                     <p className="text-xs italic leading-[1.8] text-emerald-50/65">
                       &ldquo;{t(`home.founders.${founder.copyKey}.quote`)}&rdquo;
                     </p>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-x-4 text-xs font-semibold text-emerald-100">
+                    <a href={profiles.linkedin} target="_blank" rel="noopener noreferrer"
+                      aria-label={`${name} LinkedIn`}
+                      className="inline-flex min-h-10 items-center gap-1.5 hover:text-lime-300 hover:underline">
+                      <Linkedin size={16} aria-hidden="true" /> LinkedIn
+                    </a>
+                    <a href={profiles.github} target="_blank" rel="noopener noreferrer"
+                      aria-label={`${name} GitHub`}
+                      className="inline-flex min-h-10 items-center gap-1.5 hover:text-lime-300 hover:underline">
+                      <Github size={16} aria-hidden="true" /> GitHub
+                    </a>
                   </div>
 
                   {/* Footer */}

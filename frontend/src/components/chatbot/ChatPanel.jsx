@@ -59,7 +59,11 @@ export default function ChatPanel({ open, onClose, bn }) {
   useEffect(() => () => { active.current?.abort(); active.current = null }, [])
   useEffect(() => { if (open) input.current?.focus({ preventScroll: true }) }, [open])
   useEffect(() => {
-    if (open && log.current) log.current.scrollTop = log.current.scrollHeight
+    if (!open || !log.current) return
+    const questions = log.current.getElementsByClassName('kb-question')
+    const latest = questions[questions.length - 1]
+    // Keep the beginning of a long reply visible. Short replies scroll to the end.
+    log.current.scrollTop = latest ? latest.offsetTop - 12 : 0
   }, [open, turns, busy, status])
 
   function clear() {

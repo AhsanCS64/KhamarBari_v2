@@ -2,7 +2,7 @@ import kb from './knowledge.json' with { type: 'json' }
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import { systemInstruction } from './prompt.js'
-import { normalize, restricted, languages, language, requestedMetric, metrics, matchFaq, countText } from './policy.js'
+import { normalize, restricted, languages, language, requestedMetric, metrics, matchFaq, countText, asksAboutCreator } from './policy.js'
 import { readPublicTotal } from './statistics.js'
 
 const topics = Object.keys(kb)
@@ -15,9 +15,13 @@ export const request = z.object({
   language: lang.default('en'),
 }).strict()
 
+const linkIds = [
+  'features', 'about', 'signup', 'login', 'recovery', 'contact', 'scene',
+  'portfolio', 'github', 'linkedin', 'adnanGithub', 'adnanLinkedin', 'hemeGithub', 'hemeLinkedin',
+]
 const reply = z.object({
   text: z.string().min(1).max(1800),
-  links: z.array(z.enum(['features', 'about', 'signup', 'login', 'recovery', 'contact', 'scene', 'portfolio', 'github', 'linkedin'])).max(8),
+  links: z.array(z.enum(linkIds)).max(linkIds.length),
   topics: z.array(label).min(1).max(2),
   language: lang,
   mode: z.enum(['faq', 'assistant', 'stats', 'refusal']),
@@ -75,7 +79,7 @@ export function fallback(input) {
 }
 
 export async function answer(input, invoke = generate, read = readPublicTotal) {
-  if (restricted(input.message)) return fallback(input)
+  if (restricted(input.message) || asksAboutCreator(input.message)) return fallback(input)
   const { metric, declarations } = plan(input)
   const locale = language(input.message, input.language)
   try {
