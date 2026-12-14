@@ -3,10 +3,33 @@ import test from 'node:test'
 import { canAccess, STAFF_ROLES } from '../src/utils/access.js'
 import { scoped } from '../src/controllers/herdRecords.js'
 import { complaintActions, complaintScope } from '../src/controllers/complaintController.js'
-import { allocateOrders, projectedSupply } from '../src/controllers/orderForecast.js'
+import { allocateOrders, dailyOutput, projectedSupply } from '../src/controllers/orderForecast.js'
 
 const user = role => ({ _id: role, role, farmId: 'farm-a', branchId: 'branch-a' })
 const today = '2026-11-15'
+
+test('fish processing uses meat yield and pond harvest uses kg, excluding unrelated output', () => {
+  const fish = { product: 'fish', unit: 'kg', quantity: 150 }
+  const records = [
+    { type: 'slaughter', meatType: 'fish', date: today, quantity: 200, meatYieldKg: 36 },
+    { type: 'slaughter', meatType: 'fish', date: today, quantity: 170, meatYieldKg: 40 },
+    { type: 'harvest', date: today, quantity: 500 },
+    { type: 'slaughter', meatType: 'beef', date: today, meatYieldKg: 80 },
+  ]
+  const estimate = () => allocateOrders([{ ...order('fish', 'in_production', '2026-11-30', 150), items: [fish] }], [
+    { ...fish, actual: true, quantity: 76, date: today },
+    ...projectedSupply(dailyOutput(records), [], today),
+  ], today)[0]
+  for (const sameDay of [true, false]) {
+    const row = estimate()
+    assert.equal(row.estimatedOn, '2026-11-17')
+    assert.equal(row.items[0].actual, 76)
+    assert.equal(row.items[0].projected, 74)
+    assert.equal(row.items[0].rate, 38)
+    assert.equal(row.items[0].batchEstimate, sameDay)
+    records[1] = { type: 'harvest', meatType: 'fish', date: '2026-11-14', quantity: 40 }
+  }
+})
 
 test('every staff role must have exactly one branch, and staff provisioning is owner-only', () => {
   for (const role of STAFF_ROLES) {

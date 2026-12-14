@@ -92,6 +92,7 @@ function OrderQuantities({ row }) {
         </span>
         {item.planned > 0 && <span>{t('ops.plannedAmount', { amount: amount(item.planned) })}</span>}
         {item.projected > 0 && <span>{t('ops.projectedAmount', { amount: amount(item.projected), rate: amount(item.rate) })}</span>}
+        {item.batchEstimate && <span>{t('ops.fishBatchEstimate')}</span>}
         {item.estimatedOn && row.status !== 'ready' && <span>{t('ops.estimatedReady')} · {item.estimatedOn}</span>}
         {item.deadlineGap > 0 && item.estimatedOn && <b>{t('ops.deadlineGap', { amount: amount(item.deadlineGap) })}</b>}
         {item.missing > 0 && <b>{t('ops.uncovered', { amount: amount(item.missing) })}</b>}
