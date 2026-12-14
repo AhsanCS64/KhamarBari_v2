@@ -10,6 +10,11 @@
 }
 .field-hero[data-light=sunset]::before { opacity: .83; }
 .home-sun { transition: transform .9s; }
+.field-hero[data-light=sunrise] {
+  background: linear-gradient(110deg, #fff9e6 20%, transparent 70%), linear-gradient(#b8c4e6, #ffdab4 44%, #ffedc3);
+}
+[data-light=sunrise] .home-sun { transform: translate(-126px, 95px); }
+[data-light=sunrise] .home-sun circle:last-child { fill: #fff5c1; }
 [data-light=sunset] .home-sun { transform: translate(68px,87px); }
 .home-night { display: none; }
 .field-hero[data-light=night] {

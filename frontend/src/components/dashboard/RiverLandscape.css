@@ -8,6 +8,13 @@
   --sky: linear-gradient(#a5dedf, #fff0c6 52%, #69aca0);
   overflow: hidden;
 }
+.river-scene[data-light="sunrise"] {
+  --sun: #fff5c1;
+  --river-top: #ffdcaf;
+  --river-bottom: #639bb3;
+  --sky: linear-gradient(#a8bce6, #ffdab4 48%, #ffedc3);
+}
+.river-scene[data-light="sunrise"] .river-sun { transform: translate(-20px, 28px); }
 .river-scene[data-light="sunset"] {
   --sun: #fff2ac;
   --river-top: #ffd291;

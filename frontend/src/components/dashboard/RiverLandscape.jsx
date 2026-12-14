@@ -1,13 +1,8 @@
 import { useState } from 'react'
+import { useLandscapeLight } from '@/components/useLandscapeLight'
 import { useTranslation } from 'react-i18next'
-import { Moon, Pause, Play, Sun, Sunset } from 'lucide-react'
+import { Pause, Play } from 'lucide-react'
 import './RiverLandscape.css'
-
-const lighting = {
-  daylight: { next: 'sunset', icon: Sunset },
-  sunset: { next: 'night', icon: Moon },
-  night: { next: 'daylight', icon: Sun },
-}
 
 function RiverScene({ light }) {
   const night = light === 'night'
@@ -102,9 +97,8 @@ function RiverScene({ light }) {
 
 export default function RiverLandscape() {
   const { t } = useTranslation()
-  const [light, setLight] = useState('daylight')
+  const { light, Light, next, previewNext } = useLandscapeLight()
   const [paused, setPaused] = useState(false)
-  const { next, icon: Light } = lighting[light]
   const Motion = paused ? Play : Pause
   const lightLabel = t('publicSite.' + next)
   const motionLabel = t(paused ? 'publicSite.resume' : 'publicSite.pause')
@@ -112,7 +106,7 @@ export default function RiverLandscape() {
     <div className="river-scene" data-light={light} data-paused={paused}>
       <RiverScene light={light} />
       <div className="river-controls">
-        <button type="button" onClick={() => setLight(next)} aria-label={lightLabel} title={lightLabel}><Light size={17} /></button>
+        <button type="button" onClick={previewNext} aria-label={lightLabel} title={lightLabel}><Light size={17} /></button>
         <button type="button" onClick={() => setPaused(!paused)} aria-label={motionLabel} title={motionLabel}><Motion size={13} fill="currentColor" /></button>
       </div>
     </div>

@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { useLandscapeLight } from '@/components/useLandscapeLight'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, ChartNoAxesColumn, Fence, Moon, Pause, Play, Sunrise, Sun, Warehouse, Wheat } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, ChartNoAxesColumn, Fence, Pause, Play, Warehouse, Wheat } from 'lucide-react'
 import HomeLandscape from '@/components/home/HomeLandscape'
 import './HomePage.css'
 
@@ -53,17 +54,10 @@ function WorkspacePreview() {
   </section>
 }
 
-const lighting = {
-  daylight: { next: 'sunset', icon: Sunrise },
-  sunset: { next: 'night', icon: Moon },
-  night: { next: 'daylight', icon: Sun },
-}
-
 export default function HomePage() {
   const { t } = useTranslation()
-  const [light, setLight] = useState('daylight')
+  const { light, Light, next, previewNext } = useLandscapeLight()
   const [paused, setPaused] = useState(false)
-  const { next, icon: Light } = lighting[light]
   const lightLabel = t('publicSite.' + next)
   const Motion = paused ? Play : Pause
   return <div className="farm-home">
@@ -79,7 +73,7 @@ export default function HomePage() {
         </div>
       </div>
       <div className="pasture-controls">
-        <button onClick={() => setLight(next)} aria-label={lightLabel} title={lightLabel}><Light size={19}/></button>
+        <button onClick={previewNext} aria-label={lightLabel} title={lightLabel}><Light size={19}/></button>
         <button className="pasture-motion" onClick={() => setPaused(!paused)} aria-label={t(paused ? 'publicSite.resume' : 'publicSite.pause')} title={t(paused ? 'publicSite.resume' : 'publicSite.pause')}><Motion size={15} fill="currentColor"/></button>
         <Link to="/farm-scene">{t('publicSite.scene')} <ArrowUpRight size={16}/></Link>
       </div>
