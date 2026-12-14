@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import FinancePanel from '@/components/dashboard/FinancePanel'
+import { AskChashi } from '@/components/chatbot/ChatLauncher'
 import { getDashboardSummary } from '@/services/dashboardService'
 import { FARM_TIME_ZONE, farmDate } from '@/lib/farmDates'
 import { useAuthStore } from '@/store/authStore'
@@ -168,6 +169,7 @@ export default function DashboardPage() {
           <div className="farm-hero-actions">
             {['owner', 'admin', 'manager'].includes(user?.role) && <RecordMenu openForm={openForm} t={t} />}
             <Link to="/dashboard/reports" className="farm-reports-action"><ChartNoAxesCombined size={16} />{t('overview.reports')}<ArrowUpRight size={14} /></Link>
+            <AskChashi />
           </div>
         </div>
       </header>

@@ -1,5 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useMatch } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { useAuthStore } from '@/store/authStore'
+import { canAccess } from '@/lib/access'
 import { RotateCcw, Send, X } from 'lucide-react'
 import chashi from './chashi.webp'
 import { ask, links, offline } from './client'
@@ -24,6 +27,16 @@ const copy = {
   },
 }
 
+const dashboardHelp = [
+  ['production', 'How do I record production?', 'উৎপাদন কীভাবে লিখব?'],
+  ['inventory', 'How do I track inventory?', 'মজুত কীভাবে দেখব?'],
+  ['expenses', 'How do I add expenses?', 'খরচ কীভাবে লিখব?'],
+  ['reports', 'How do I export reports?', 'রিপোর্ট কীভাবে ডাউনলোড করব?'],
+  ['crops', 'How do I manage a crop cycle?', 'ফসলের চক্র কীভাবে পরিচালনা করব?'],
+  ['orders', 'How do I track orders?', 'অর্ডার কীভাবে দেখব?'],
+  ['complaints', 'How do I file a complaint?', 'অভিযোগ কীভাবে করব?'],
+]
+
 // A deliberately small Markdown subset. All fragments are React text nodes.
 // Links are separate tokens resolved solely from our local destination table.
 function Markdown({ text }) {
@@ -31,13 +44,23 @@ function Markdown({ text }) {
     i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part)}</p>
 }
 
-const Turn = memo(function Turn({ turn, ui }) {
+const Turn = memo(function Turn({ turn, ui, inDashboard }) {
+  const { t } = useTranslation()
+  const user = useAuthStore(state => state.user)
   const a = turn.answer
+  const destinations = inDashboard && a
+    ? dashboardHelp.filter(([service]) => a.topics.includes(service) && canAccess(user, service))
+    : []
   return <>
     <p className="kb-question" dir="auto">{turn.message}</p>
     {a && <div className="kb-answer" lang={a.language === 'bn' ? 'bn' : a.language === 'latin' ? 'bn-Latn' : 'en'}>
       {['offline', 'faq'].includes(a.mode) && <small>{ui[a.mode]}</small>}
       <Markdown text={a.text} />
+      {destinations.length > 0 && <div className="kb-options">
+        {destinations.map(([service]) => (
+          <Link key={service} to={`/dashboard/${service}`}>{t('sidebar.' + service)}</Link>
+        ))}
+      </div>}
       {a.links.length > 0 && <div className="kb-options">{a.links.map(key => {
         const [url, en, bn] = links[key]
         const label = a.language === 'bn' && bn ? bn : en
@@ -51,6 +74,8 @@ const Turn = memo(function Turn({ turn, ui }) {
 
 export default function ChatPanel({ open, onClose, bn }) {
   const ui = copy[bn ? 'bn' : 'en']
+  const dashboard = useMatch('/dashboard/*')
+  const user = useAuthStore(state => state.user)
   const [turns, setTurns] = useState([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -110,6 +135,12 @@ export default function ChatPanel({ open, onClose, bn }) {
   }
 
   if (!open) return null
+  const welcome = dashboard
+    ? (bn ? 'আমি চাষি। খামারের কোন কাজটি করতে সাহায্য লাগবে?' : 'I’m Chashi. What would you like help with on your dashboard?')
+    : ui.welcome
+  const suggestions = dashboard
+    ? dashboardHelp.filter(([service]) => canAccess(user, service)).slice(0, 4).map(row => row[bn ? 2 : 1])
+    : ui.suggestions
   return <section className="kb-chat" role="dialog" aria-labelledby="kb-title"
     onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
     <header>
@@ -119,10 +150,10 @@ export default function ChatPanel({ open, onClose, bn }) {
       <button type="button" onClick={onClose} aria-label={ui.close} title={ui.close}><X size={21} /></button>
     </header>
     <div className="kb-log" role="log" aria-live="polite" aria-relevant="additions text" ref={log} tabIndex={0}>
-      <p className="kb-answer">{ui.welcome}</p>
-      {!turns.length && <div className="kb-options">{ui.suggestions.map(question =>
+      <p className="kb-answer">{welcome}</p>
+      {!turns.length && <div className="kb-options">{suggestions.map(question =>
         <button type="button" key={question} onClick={() => send(question)}>{question}</button>)}</div>}
-      {turns.map(turn => <Turn key={turn.id} turn={turn} ui={ui} />)}
+      {turns.map(turn => <Turn key={turn.id} turn={turn} ui={ui} inDashboard={Boolean(dashboard)} />)}
       {busy && <p role="status">{ui.loading}</p>}
       {status === 'retry' ? <button type="button" className="kb-retry" onClick={() => send(turns.at(-1).message, true)}>{ui.retry}</button>
         : status && <p role="status">{ui[status]}</p>}

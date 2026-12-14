@@ -107,7 +107,7 @@ const routes = [
 
 function SiteLayout() {
   return (
-    <>
+    <ChatLauncher>
       <Suspense fallback={
         <div className="flex min-h-screen flex-col items-center justify-center bg-[#fbfdfa]" role="status">
           <SproutLoader label="Loading KhamarBari…" size="xl" />
@@ -115,8 +115,7 @@ function SiteLayout() {
       }>
         <Outlet />
       </Suspense>
-      <ChatLauncher />
-    </>
+    </ChatLauncher>
   )
 }
 
