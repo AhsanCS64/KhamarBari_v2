@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import mongoose from 'mongoose'
 import { listAnimals } from '../src/controllers/animalController.js'
+import { listEnclosures } from '../src/controllers/enclosureController.js'
 import { createProduction, deleteProduction } from '../src/controllers/productionController.js'
 import { createSale, updateSale } from '../src/controllers/saleController.js'
 import { Animal } from '../src/models/Animal.js'
@@ -25,6 +26,34 @@ async function request(handler, options) {
   await handler({ user, params: {}, ...options }, response, error => { throw error })
   return result
 }
+
+test('the animal register combines literal breed search with health and assigned branch', async t => {
+  t.mock.method(Animal, 'countDocuments', async filter => {
+    assert.equal(filter.branchId, branchId)
+    assert.equal(filter.health, 'watch')
+    assert.equal(filter.$or[3].breed.$regex, 'A\\.B')
+    return 0
+  })
+  t.mock.method(Animal, 'find', () => ({
+    sort() { return this }, skip() { return this }, limit() { return this }, lean: async () => [],
+  }))
+  await request(listAnimals, { query: { search: 'A.B', health: 'watch', page: '1', branchId: String(new mongoose.Types.ObjectId()) } })
+  await assert.rejects(request(listAnimals, { query: { health: 'invalid' } }), { name: 'ZodError' })
+})
+
+test('enclosures include active tag and health counts within assigned branch', async t => {
+  const id = new mongoose.Types.ObjectId()
+  t.mock.method(Enclosure, 'find', () => ({
+    sort() { return this }, lean: async () => [{ _id: id, speciesId: 'cow' }],
+  }))
+  t.mock.method(Animal, 'aggregate', async ([{ $match }]) => {
+    assert.deepEqual($match, { farmId, branchId, status: 'active', enclosureId: { $in: [id] } })
+    return [{ _id: id, count: 3, flagged: 1 }]
+  })
+  const result = await request(listEnclosures, { query: { includeCounts: 'true' } })
+  assert.equal(result.body.enclosures[0].taggedCount, 3)
+  assert.equal(result.body.enclosures[0].flaggedCount, 1)
+})
 
 test('activity lookup scopes tags by branch, enclosure, species and eligibility', async t => {
   const enclosureId = new mongoose.Types.ObjectId()

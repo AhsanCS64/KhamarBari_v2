@@ -31,11 +31,12 @@ const updateSchema = createSchema.partial().extend({
 // GET /api/animals
 export async function listAnimals(req, res, next) {
   try {
-    const { branchId, enclosureId, search, status, activity, page, limit } = z.object({
+    const { branchId, enclosureId, search, status, health, activity, page, limit } = z.object({
       branchId: objectId.or(z.literal('all')).optional(),
       enclosureId: objectId.optional(),
       search: searchQuery.optional(),
       status: z.enum(['active', 'sold', 'dead']).optional(),
+      health: createSchema.shape.health,
       activity: z.enum(Object.keys(PRODUCTION_UNITS)).optional(),
       page: pageQuery.optional(),
       limit: limitQuery.default(20),
@@ -44,6 +45,7 @@ export async function listAnimals(req, res, next) {
     if (!filter.branchId && branchId && branchId !== 'all') filter.branchId = branchId
 
     if (status) filter.status = status
+    if (health) filter.health = health
     if (enclosureId) filter.enclosureId = enclosureId
     if (activity) {
       filter.status = 'active'
@@ -61,6 +63,7 @@ export async function listAnimals(req, res, next) {
         { tag: literalSearch(search) },
         { name: literalSearch(search) },
         { species: literalSearch(search) },
+        { breed: literalSearch(search) },
       ]
     }
 

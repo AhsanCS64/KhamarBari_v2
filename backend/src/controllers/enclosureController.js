@@ -39,12 +39,16 @@ export async function listEnclosures(req, res, next) {
     const enclosures = await Enclosure.find(filter).sort({ createdAt: -1 }).lean()
     if (req.query.includeCounts === 'true' && enclosures.length) {
       const counts = await Animal.aggregate([
-        { $match: { farmId: req.user.farmId, status: 'active', enclosureId: { $in: enclosures.map(row => row._id) } } },
-        { $group: { _id: '$enclosureId', count: { $sum: 1 } } },
+        { $match: { ...scoped(req.user), status: 'active', enclosureId: { $in: enclosures.map(row => row._id) } } },
+        { $group: { _id: '$enclosureId', count: { $sum: 1 },
+          flagged: { $sum: { $cond: [{ $in: ['$health', ['watch', 'treatment', 'quarantine']] }, 1, 0] } },
+        } },
       ])
-      const byId = new Map(counts.map(row => [String(row._id), row.count]))
+      const byId = new Map(counts.map(row => [String(row._id), row]))
       for (const row of enclosures) {
-        row.taggedCount = byId.get(String(row._id)) || 0
+        const tags = byId.get(String(row._id))
+        row.taggedCount = tags?.count || 0
+        row.flaggedCount = tags?.flagged || 0
         row.productionTypes = Object.keys(PRODUCTION_UNITS).filter(type =>
           !ACTIVITY_SPECIES[type] || ACTIVITY_SPECIES[type].includes(row.speciesId))
         row.meatType = meatCategory(row.speciesId)

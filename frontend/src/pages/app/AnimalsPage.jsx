@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import AnimalRegister, { animalLabel } from '@/components/animals/AnimalRegister'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { checkDate, filterHabitats, needsAttention } from '@/lib/habitats'
+import { farmDate } from '@/lib/farmDates'
+import './AnimalsPage.css'
 import { useTranslation } from 'react-i18next'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  Beef, Warehouse, Waves, Rows3, Plus, Search, LayoutGrid, List,
+  Beef, Warehouse, Waves, Rows3, Plus, Tag, RefreshCw, LayoutGrid, List,
   ChevronRight, MoreVertical, X, Bird, Fish, Rabbit, HeartPulse,
   CalendarDays, Users, MapPin, Trash2, AlertTriangle, TrendingUp, GitBranch,
   Ruler, Boxes, Check, Minus,
@@ -99,7 +104,7 @@ const Chip = ({ children, color, soft, icon: Icon, className = '' }) => (
     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${className}`}
     style={{
       color: soft ? color : '#fff',
-      background: soft ? `${color}1A` : color,
+      background: soft ? `color-mix(in srgb, ${color} 10%, white)` : color,
     }}
   >
     {Icon && <Icon size={11} />}
@@ -107,23 +112,13 @@ const Chip = ({ children, color, soft, icon: Icon, className = '' }) => (
   </span>
 )
 
-const Stat = ({ icon: Icon, label, value, sub, color }) => (
-  <div className="flex items-center gap-2.5 rounded-lg border border-cream-200 bg-white px-3 py-2">
-    <div
-      className="flex h-8 w-8 items-center justify-center rounded-md"
-      style={{ background: `${color ?? 'var(--color-forest-500)'}15` }}
-    >
-      <Icon size={15} style={{ color: color ?? 'var(--color-forest-500)' }} />
-    </div>
-    <div className="min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-soft">{label}</p>
-      <p className="text-[13px] font-bold tabular-nums text-slate-ink leading-tight">
-        {value}
-        {sub && <span className="ml-1 text-[10px] font-medium text-slate-soft">{sub}</span>}
-      </p>
-    </div>
-  </div>
-)
+function Stat({ icon: Icon, label, value, detail, onClick, alert }) {
+  return <button className="animal-stat" data-alert={alert || undefined} onClick={onClick}>
+    <span><Icon size={18} />{label}</span>
+    <strong>{value}</strong>
+    <small>{detail} <ChevronRight size={14} /></small>
+  </button>
+}
 
 const OccupancyBar = ({ occupied, capacity }) => {
   const pct = Math.min(100, Math.round((occupied / Math.max(capacity, 1)) * 100))
@@ -153,7 +148,6 @@ const EnclosureCard = ({ enc, branchName, onOpen }) => {
   const { t } = useTranslation()
   const type = enclosureType(enc.type)
   const species = SPECIES.find((s) => s.id === enc.speciesId)
-  const health = HEALTH_STATES.find((h) => h.id === enc.health) || HEALTH_STATES[0]
   const TypeIcon = type.icon
   const SpeciesIcon = species?.icon ?? Beef
 
@@ -173,13 +167,13 @@ const EnclosureCard = ({ enc, branchName, onOpen }) => {
         <div className="flex items-center gap-2.5">
           <div
             className="flex h-10 w-10 items-center justify-center rounded-xl"
-            style={{ background: `${type.accent}15` }}
+            style={{ background: `color-mix(in srgb, ${type.accent} 10%, white)` }}
           >
             <TypeIcon size={18} style={{ color: type.accent }} />
           </div>
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: type.accent }}>
-              {type.label}
+              {animalLabel(t, 'type', type.id)}
             </p>
             <h3 className="text-[15px] font-bold leading-tight text-slate-ink">{enc.name}</h3>
           </div>
@@ -190,14 +184,14 @@ const EnclosureCard = ({ enc, branchName, onOpen }) => {
       {/* Species row */}
       <div className="mt-3 flex items-center gap-2">
         <SpeciesIcon size={14} className="text-slate-soft" />
-        <span className="text-[12px] font-medium text-slate-ink">{species?.label}</span>
+        <span className="text-[12px] font-medium text-slate-ink">{animalLabel(t, 'species', enc.speciesId)}</span>
         <span className="text-[11px] text-slate-soft">· {enc.speciesNote}</span>
       </div>
 
       {/* Occupancy */}
       <div className="mt-3 space-y-1.5">
         <div className="flex items-baseline justify-between">
-          <span className="text-[11px] font-medium text-slate-soft">Occupancy</span>
+          <span className="text-[11px] font-medium text-slate-soft">{t('animalsPage.occupancy')}</span>
           <span className="text-[12px] font-semibold tabular-nums text-slate-ink">
             {enc.occupied.toLocaleString()}
             <span className="text-slate-soft"> / {enc.capacity.toLocaleString()}</span>
@@ -208,7 +202,9 @@ const EnclosureCard = ({ enc, branchName, onOpen }) => {
 
       {/* Meta chips */}
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <Chip color={health.color} soft icon={HeartPulse}>{health.label}</Chip>
+        <HealthChip row={enc} />
+        <Chip color="var(--color-forest-600)" soft icon={Tag}>{enc.taggedCount || 0} {t('animalsPage.tagged')}</Chip>
+        {enc.flaggedCount > 0 && <Chip color="#9f4016" soft>{enc.flaggedCount} {t('animalsPage.flagged')}</Chip>}
         {Number(enc.sickCount) > 0 && <Chip color="var(--color-alert-500)" soft icon={AlertTriangle}>{t(enc.type === 'pond' ? 'animalsPage.affectedBadge' : 'animalsPage.sickBadge', { count: Number(enc.sickCount).toLocaleString() })}</Chip>}
         <Chip color="var(--color-slate-soft)" soft icon={Ruler}>
           {enc.size} {type.sizeUnit}
@@ -224,9 +220,9 @@ const EnclosureCard = ({ enc, branchName, onOpen }) => {
 
       {/* Footer */}
       <div className="mt-3 flex items-center justify-between border-t border-cream-200 pt-3">
-        <span className="text-[10px] text-slate-soft">Checked {enc.lastCheck}</span>
+        <span className="text-xs text-slate-soft">{checkDate(enc) ? t('animalsPage.checkedPrefix') + ' · ' + checkDate(enc) : t('animalsPage.unchecked')}</span>
         <span className="flex items-center gap-1 text-[11px] font-semibold" style={{ color: type.accent }}>
-          Manage <ChevronRight size={12} />
+          {t('animalsPage.manage')} <ChevronRight size={12} />
         </span>
       </div>
     </button>
@@ -274,7 +270,7 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
       occupied: 0,
       sickCount: 0,
       health: 'healthy',
-      lastCheck: 'just now',
+      lastCheck: '',
       notes,
       ageDays: 0,
     })
@@ -322,7 +318,7 @@ function CreateEnclosureModal({ open, onClose, onCreate, branches, selectedBranc
                     className="flex flex-col items-center gap-1.5 rounded-xl border p-3 transition-all"
                     style={{
                       borderColor: active ? t.accent : 'var(--color-cream-200)',
-                      background: active ? `${t.accent}10` : '#fff',
+                      background: active ? `color-mix(in srgb, ${t.accent} 8%, white)` : '#fff',
                     }}
                   >
                     <Icon size={18} style={{ color: active ? t.accent : 'var(--color-slate-soft)' }} />
@@ -482,7 +478,7 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
   const capacity = Number(form.capacity)
   const sickCount = Number(form.sickCount || 0)
   const valid = form.name?.trim() && Number(form.size) > 0 && capacity > 0
-    && Number.isInteger(occupied) && occupied >= 0 && occupied <= capacity
+    && Number.isInteger(occupied) && occupied >= (enclosure.taggedCount || 0) && occupied <= capacity
     && Number.isInteger(sickCount) && sickCount >= 0 && sickCount <= occupied
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
@@ -498,7 +494,7 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
       capacity,
       occupied,
       sickCount,
-      lastCheck: 'just now',
+      lastCheck: checkDate(form),
     })
     setSaving(false)
   }
@@ -617,6 +613,7 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
               </button>
               <span className="ml-1 shrink-0 text-xs text-slate-soft">head</span>
             </div>
+            {enclosure.taggedCount > 0 && <p className="mt-2 text-xs text-forest-700">{t('animalsPage.minimum', { n: enclosure.taggedCount })}</p>}
             <details className="mt-3 text-sm" onToggle={event => setRosterOpen(event.currentTarget.open)}>
               <summary>{t('animalPicker.roster')}</summary>
               {rosterOpen && <div className="mt-2"><AnimalSearch enclosureId={enclosure.id} /></div>}
@@ -637,7 +634,10 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
           </section>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Health status">
+            <Field label={t('animalsPage.checkedPrefix')}>
+              <input type="date" value={checkDate(form)} max={farmDate()} onChange={event => update('lastCheck', event.target.value)} className={fieldClass} />
+            </Field>
+            <Field label={t('animalsPage.tableHealth')}>
               <select value={form.health} onChange={(event) => update('health', event.target.value)} className={fieldClass}>
                 {HEALTH_STATES.map((state) => <option key={state.id} value={state.id}>{state.label}</option>)}
               </select>
@@ -670,6 +670,15 @@ function ManageEnclosureModal({ enclosure, branches, onClose, onSave, onDelete, 
   )
 }
 
+function HealthChip({ row }) {
+  const { t } = useTranslation()
+  const health = HEALTH_STATES.find(state => state.id === row.health) || HEALTH_STATES[0]
+  if (health.id === 'healthy' && needsAttention(row)) {
+    return <Chip color="#974312" soft icon={HeartPulse}>{t('animalsPage.attention')}</Chip>
+  }
+  return <Chip color={health.color} soft icon={HeartPulse}>{animalLabel(t, 'health', health.id)}</Chip>
+}
+
 const fieldClass = 'w-full rounded-lg border border-cream-200 bg-white px-3 py-2 text-[13px] text-slate-ink outline-none transition focus:border-forest-500 focus:ring-2 focus:ring-forest-500/15'
 
 function Field({ label, children }) {
@@ -685,78 +694,62 @@ function Field({ label, children }) {
    Main page
 ──────────────────────────────────────────────────────────── */
 export default function AnimalsPage() {
-  const { t } = useTranslation()
-  const farm = useAuthStore((state) => state.farm)
+  const branchId = useAppStore(state => state.selectedBranchId)
+  const user = useAuthStore(state => state.user)
+  return <AnimalWorkspace key={[user.id, user.farmId, branchId].join(':')} selectedBranchId={branchId} />
+}
+
+function AnimalWorkspace({ selectedBranchId }) {
+  const { t, i18n } = useTranslation()
+  const a = key => t('animalsPage.' + key)
+  const fmt = n => n.toLocaleString(i18n.language)
+  const farm = useAuthStore(state => state.farm)
   const role = useAuthStore(state => state.user?.role)
   const canEdit = ['owner', 'admin', 'manager'].includes(role)
   const queryClient = useQueryClient()
-  const selectedBranchId = useAppStore((state) => state.selectedBranchId)
-  const branchRevision = useAppStore((state) => state.branchRevision)
-  const [enclosures, setEnclosures] = useState([])
-  const [branches, setBranches] = useState([])
-  const [loading, setLoading] = useState(true)
+  const branchRevision = useAppStore(state => state.branchRevision)
   const [error, setError] = useState('')
-  const [filter, setFilter] = useState('all')
   const [view, setView] = useState('grid')
-  const [query, setQuery] = useState('')
+  const [register, setRegister] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const [filters, setFilters] = useState({ type: 'all', status: 'all', sort: 'recent', search: '' })
   const [openCreate, setOpenCreate] = useState(false)
   const [selectedEnclosure, setSelectedEnclosure] = useState(null)
   const [animalEnclosure, setAnimalEnclosure] = useState(null)
   const [productionEnclosure, setProductionEnclosure] = useState(null)
-
+  const source = useQuery({
+    queryKey: ['livestock-habitats', farm?.id, 'workspace', role, branchRevision, selectedBranchId],
+    enabled: Boolean(farm?.id),
+    queryFn: async () => {
+      const [locations, habitats] = await Promise.all([
+        listBranches(farm.id), listEnclosures({ includeCounts: true, branchId: selectedBranchId }),
+      ])
+      if (locations.error || habitats.error) throw new Error(locations.error || habitats.error)
+      return { branches: locations.data, habitats: habitats.data }
+    },
+  })
+  const { refetch } = source
   useEffect(() => {
-    let cancelled = false
-    if (!farm?.id) return undefined
-    setLoading(true)
-    setError('')
-    Promise.all([listBranches(farm.id), listEnclosures({ includeCounts: true })])
-      .then(([branchResult, enclosureResult]) => {
-        if (cancelled) return
-        if (branchResult.error || enclosureResult.error) setError(branchResult.error || enclosureResult.error)
-        setBranches(branchResult.data || [])
-        setEnclosures(enclosureResult.data || [])
-        setLoading(false)
-      })
-      .catch((cause) => {
-        if (cancelled) return
-        setError(cause?.message || 'Unable to load enclosures')
-        setLoading(false)
-      })
-    return () => { cancelled = true }
-  }, [farm?.id, branchRevision])
-
-  // Re-fetch enclosures when production changes headcounts (death, birth, breeding, slaughter)
-  useEffect(() => {
-    const refreshEnclosures = () => {
-      if (!farm?.id) return
-      listEnclosures({ includeCounts: true }).then(({ data, error }) => {
-        if (error) setError(error)
-        else setEnclosures(data)
-      })
-    }
-    window.addEventListener('khamar:enclosures-changed', refreshEnclosures)
-    return () => window.removeEventListener('khamar:enclosures-changed', refreshEnclosures)
-  }, [farm?.id])
-
-  const branchEnclosures = useMemo(
-    () => enclosures.filter((enclosure) => selectedBranchId === 'all' || enclosure.branchId === selectedBranchId),
-    [enclosures, selectedBranchId]
-  )
-
-  const filtered = useMemo(() => {
-    return branchEnclosures.filter((e) => {
-      if (filter !== 'all' && e.type !== filter) return false
-      if (query && !`${e.name} ${e.speciesId} ${e.speciesNote} ${e.barnId}`.toLowerCase().includes(query.trim().toLowerCase())) return false
-      return true
-    })
-  }, [branchEnclosures, filter, query])
-
-  const totals = useMemo(() => {
-    const head = branchEnclosures.reduce((sum, enclosure) => sum + enclosure.occupied, 0)
-    const cap = branchEnclosures.reduce((sum, enclosure) => sum + enclosure.capacity, 0)
-    const atRisk = branchEnclosures.filter((enclosure) => enclosure.health !== 'healthy').length
-    return { head, cap, atRisk }
-  }, [branchEnclosures])
+    const refresh = () => refetch()
+    window.addEventListener('khamar:enclosures-changed', refresh)
+    return () => window.removeEventListener('khamar:enclosures-changed', refresh)
+  }, [refetch])
+  const branches = source.data?.branches || []
+  const habitats = source.data?.habitats || []
+  const branchNames = new Map(branches.map(b => [b.id, b.name]))
+  const speciesNames = new Map(SPECIES.map(s => [s.id, animalLabel(t, 'species', s.id)]))
+  const filtered = filterHabitats(habitats, filters, branchNames, speciesNames)
+  const sum = key => habitats.reduce((total, row) => total + (row[key] || 0), 0)
+  const head = sum('occupied')
+  const capacity = sum('capacity')
+  const attention = habitats.filter(needsAttention).length
+  function showHabitats(status = 'all') {
+    setRegister(false)
+    setFilters({ type: 'all', status, sort: 'recent', search: '' })
+  }
+  function change(key, value) {
+    setFilters(old => ({ ...old, [key]: value }))
+  }
 
   const saveEnclosure = async (updated) => {
     const result = await updateEnclosure(updated.id, updated, farm.id)
@@ -765,7 +758,6 @@ export default function AnimalsPage() {
       window.dispatchEvent(new Event('khamar:enclosures-changed'))
       return
     }
-    setEnclosures((current) => current.map((item) => item.id === updated.id ? { ...item, ...result.data } : item))
     setSelectedEnclosure(null)
     setError('')
     refreshLivestock()
@@ -777,7 +769,6 @@ export default function AnimalsPage() {
       setError(result.error)
       return
     }
-    setEnclosures((current) => current.filter((item) => item.id !== id))
     setSelectedEnclosure(null)
     setError('')
     refreshLivestock()
@@ -787,7 +778,6 @@ export default function AnimalsPage() {
     queryClient.invalidateQueries({ queryKey: ['dashboard', farm.id] })
     queryClient.invalidateQueries({ queryKey: ['livestock-habitats', farm.id] })
     queryClient.invalidateQueries({ queryKey: ['animal-search', farm.id] })
-    window.dispatchEvent(new Event('khamar:enclosures-changed'))
   }
 
   function openEnclosure(enclosure) {
@@ -796,102 +786,85 @@ export default function AnimalsPage() {
   }
 
   return (
-    <motion.div className="space-y-5 p-4 sm:p-6" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: 'easeOut' }}>
-      {/* ── Header ─────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="animal-workspace">
+      <header className="animal-hero">
         <div>
-          <h1 className="text-2xl font-bold text-forest-900">Animals & Habitats</h1>
-          <p className="mt-1 text-[13px] text-slate-soft">
-            Enclosures, occupancy, and per-species management across the farm.
-          </p>
+          <p><GitBranch size={15} />{branchNames.get(selectedBranchId) || t('branch.all')}</p>
+          <h1>{a('title')}</h1>
+          <div className="animal-actions">
+            {canEdit && <button onClick={() => { setError(''); setOpenCreate(true) }}><Plus size={17} />{a('newEnclosure')}</button>}
+            {canEdit && habitats.length > 0 && <button onClick={() => setChoosing(true)}><Tag size={16} />{a('addAnimal')}</button>}
+            <button aria-label={t('overview.refresh')} title={t('overview.refresh')} disabled={source.isFetching}
+              onClick={() => { setError(''); refetch(); queryClient.invalidateQueries({ queryKey: ['animal-search', farm.id] }) }}>
+              <RefreshCw size={16} className={source.isFetching ? 'animate-spin' : ''} />
+            </button>
+          </div>
         </div>
-        {canEdit && <button
-          onClick={() => { setError(''); setOpenCreate(true) }}
-          className="inline-flex items-center gap-2 rounded-xl bg-forest-600 px-4 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-all hover:bg-forest-700 hover:shadow-md"
-        >
-          <Plus size={16} /> New enclosure
-        </button>}
-      </div>
-
-      {/* ── Aggregate stats ─────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat icon={Boxes} label="Enclosures" value={branchEnclosures.length} sub="active" color="var(--color-forest-500)" />
-        <Stat icon={Users} label="Head count" value={totals.head.toLocaleString()} sub={`/ ${totals.cap.toLocaleString()}`} color="var(--color-info-500)" />
-        <Stat icon={TrendingUp} label="Utilization" value={`${Math.round((totals.head / Math.max(totals.cap,1)) * 100)}%`} color="var(--color-forest-500)" />
-        <Stat icon={AlertTriangle} label="Needs attention" value={totals.atRisk} sub={totals.atRisk ? 'enclosures' : 'all clear'} color={totals.atRisk ? 'var(--color-alert-500)' : 'var(--color-forest-500)'} />
-      </div>
-
-      {/* ── Toolbar ────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-xl border border-cream-200 bg-white p-1">
-          {[{ id: 'all', label: 'All', icon: LayoutGrid },
-            ...ENCLOSURE_TYPES.map((t) => ({ id: t.id, label: `${t.label}s`, icon: t.icon }))].map((f) => {
-            const Icon = f.icon
-            const active = filter === f.id
-            return (
-              <button
-                key={f.id}
-                onClick={() => setFilter(f.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-all"
-                style={{
-                  background: active ? 'var(--color-forest-600)' : 'transparent',
-                  color: active ? '#fff' : 'var(--color-slate-mid)',
-                }}
-              >
-                <Icon size={13} /> {f.label}
-              </button>
-            )
-          })}
+      </header>
+      {error && !selectedEnclosure && !openCreate && <p className="text-red-700" role="alert">{error}</p>}
+      {source.error && <p role="alert" className="text-red-700">{source.error.message}</p>}
+      {source.isPending && <SproutLoader label={t('common.loading')} />}
+      {source.data && <>
+        <div className="animal-stats">
+          <Stat icon={Boxes} label={a('statEnclosures')} value={fmt(habitats.length)} detail={a('allHabitats')} onClick={() => showHabitats()} />
+          <Stat icon={Users} label={a('housed')} value={fmt(head)} detail={fmt(sum('taggedCount')) + ' ' + a('tagged')} onClick={() => setRegister(true)} />
+          <Stat icon={TrendingUp} label={a('statUtilization')} value={capacity ? fmt(Math.round(head * 100 / capacity)) + '%' : '—'}
+            detail={fmt(Math.max(0, capacity - head)) + ' ' + a('space')} onClick={() => showHabitats('space')} />
+          <Stat icon={HeartPulse} label={a('statAttention')} value={fmt(attention)} alert={attention > 0}
+            detail={attention ? a('review') : a('statAttentionSubClear')} onClick={() => showHabitats('attention')} />
         </div>
+        <nav className="animal-tabs">
+          <button aria-pressed={!register} onClick={() => setRegister(false)}><Warehouse size={17} />{a('statEnclosures')}</button>
+          <button aria-pressed={register} onClick={() => setRegister(true)}><Tag size={17} />{a('register')}</button>
+        </nav>
+        {register ? <AnimalRegister branchId={selectedBranchId} habitats={habitats} branches={branches}
+          onOpen={openEnclosure} canEdit={canEdit} refresh={refreshLivestock} /> : <>
+          <div className="animal-panel">
+            <div className="animal-tools">
+              <input type="search" aria-label={a('searchPlaceholder')} placeholder={a('searchPlaceholder')}
+                value={filters.search} onChange={e => change('search', e.target.value)} />
+              <select aria-label={a('tableType')} value={filters.type} onChange={e => change('type', e.target.value)}>
+                {['all','room','line','pond'].map((id, i) => <option key={id} value={id}>{a(['filterAll','filterRooms','filterLines','filterPonds'][i])}</option>)}
+              </select>
+              <select aria-label={a('condition')} value={filters.status} onChange={e => change('status', e.target.value)}>
+                {['all','attention','space','empty','full','untagged'].map(key => <option key={key} value={key}>{a(key === 'all' ? 'condition' : key)}</option>)}
+              </select>
+              <select aria-label={a('sort')} value={filters.sort} onChange={e => change('sort', e.target.value)}>
+                {['recent','name','capacity','check'].map(key => <option key={key} value={key}>{a(key)}</option>)}
+              </select>
+              <div className="animal-switch">
+                {[['grid', LayoutGrid], ['list', List]].map(([key, Icon]) => <button key={key} aria-label={a(key)}
+                  aria-pressed={view === key} onClick={() => setView(key)}><Icon size={17} /></button>)}
+              </div>
+            </div>
+            <div className="animal-caption" role="status">
+              {fmt(filtered.length)} / {fmt(habitats.length)} {a('statEnclosures')}
+              {(filters.type !== 'all' || filters.status !== 'all' || filters.search) && <button onClick={() => showHabitats()}>{a('reset')}</button>}
+            </div>
+          </div>
+          {!filtered.length ? <div className="animal-panel py-10 text-center">
+            <Warehouse size={26} className="mx-auto mb-3" />
+            <strong>{habitats.length ? a('noMatches') : a('emptyTitle')}</strong>
+            {!habitats.length && <p>{a('emptyDesc')}</p>}
+          </div> : view === 'grid' ? <div className="habitat-grid">
+            {filtered.map(enc => <EnclosureCard key={enc.id} enc={enc} branchName={branchNames.get(enc.branchId)} onOpen={openEnclosure} />)}
+          </div> : <EnclosureTable rows={filtered} branches={branches} onOpen={openEnclosure} />}
+        </>}
+      </>}
 
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-soft" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search enclosures, species, breeds…"
-            className="w-full rounded-xl border border-cream-200 bg-white py-2 pl-9 pr-3 text-[13px] outline-none focus:border-forest-500 focus:ring-2 focus:ring-forest-500/20"
-          />
-        </div>
-
-        <div className="flex rounded-xl border border-cream-200 bg-white p-1">
-          <button
-            onClick={() => setView('grid')}
-            className={`rounded-lg p-1.5 ${view === 'grid' ? 'bg-forest-50 text-forest-700' : 'text-slate-soft'}`}
-          >
-            <LayoutGrid size={15} />
-          </button>
-          <button
-            onClick={() => setView('list')}
-            className={`rounded-lg p-1.5 ${view === 'list' ? 'bg-forest-50 text-forest-700' : 'text-slate-soft'}`}
-          >
-            <List size={15} />
-          </button>
-        </div>
-      </div>
-
-      {/* ── Grid ───────────────────────────────────────────── */}
-      {error && !selectedEnclosure && !openCreate && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
-      {loading ? (
-        <div className="rounded-2xl border border-cream-200 bg-white"><SproutLoader label={t('common.loading')} /></div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-cream-200 bg-white p-12 text-center">
-          <Warehouse size={28} className="mx-auto text-slate-soft" />
-          <p className="mt-3 text-[14px] font-semibold text-slate-ink">No enclosures match</p>
-          <p className="mt-1 text-[12px] text-slate-soft">Adjust filters or create a new enclosure.</p>
-        </div>
-      ) : view === 'grid' ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((enc, index) => (
-            <motion.div key={enc.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: Math.min(index * 0.045, 0.2) }}>
-              <EnclosureCard enc={enc} branchName={branches.find((branch) => branch.id === enc.branchId)?.name} onOpen={openEnclosure} />
-            </motion.div>
-          ))}
-        </div>
-      ) : (
-        <EnclosureTable rows={filtered} branches={branches} onOpen={openEnclosure} />
-      )}
-
+      {choosing && <Dialog open onOpenChange={setChoosing}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{a('chooseHome')}</DialogTitle></DialogHeader>
+          <div className="grid max-h-[60dvh] gap-2 overflow-y-auto">
+            {habitats.map(row => <button key={row.id} disabled={row.taggedCount >= row.capacity}
+              className="rounded-xl border border-forest-100 p-3 text-left hover:bg-forest-50 disabled:opacity-50"
+              onClick={() => { setChoosing(false); setAnimalEnclosure(row) }}>
+              <strong>{row.name}</strong> · {speciesNames.get(row.speciesId)}
+              <span className="block text-sm">{branchNames.get(row.branchId)} · {row.occupied} / {row.capacity} · {row.taggedCount} {a('tagged')}</span>
+            </button>)}
+          </div>
+        </DialogContent>
+      </Dialog>}
       {openCreate && <CreateEnclosureModal
         open
         error={error}
@@ -904,7 +877,7 @@ export default function AnimalsPage() {
             setError(result.error)
             return
           }
-          setEnclosures((current) => [result.data, ...current])
+          showHabitats()
           setError('')
           refreshLivestock()
           setOpenCreate(false)
@@ -942,7 +915,7 @@ export default function AnimalsPage() {
       {productionEnclosure && <ProductionDialog open defaultEnclosure={productionEnclosure}
         defaultType={['harvest', 'milk', 'egg'].find(type => productionEnclosure.productionTypes?.includes(type)) || 'weight'}
         onOpenChange={open => { if (!open) setProductionEnclosure(null) }} onSaved={refreshLivestock} />}
-    </motion.div>
+    </div>
   )
 }
 
@@ -950,26 +923,21 @@ export default function AnimalsPage() {
    List/table view
 ──────────────────────────────────────────────────────────── */
 function EnclosureTable({ rows, branches, onOpen }) {
+  const { t } = useTranslation()
   return (
     <div className="overflow-x-auto rounded-2xl border border-cream-200 bg-white">
       <table className="w-full min-w-[940px] text-left text-[13px]">
         <thead className="bg-cream-50 text-[10px] uppercase tracking-wider text-slate-soft">
           <tr>
-            <th className="px-4 py-3 font-semibold">Enclosure</th>
-            <th className="px-4 py-3 font-semibold">Branch</th>
-            <th className="px-4 py-3 font-semibold">Type</th>
-            <th className="px-4 py-3 font-semibold">Species</th>
-            <th className="px-4 py-3 font-semibold">Occupancy</th>
-            <th className="px-4 py-3 font-semibold">Health</th>
-            <th className="px-4 py-3 font-semibold">Size</th>
+            {['animalsPage.tableEnclosure', 'ops.branch', 'animalsPage.tableType', 'animalsPage.tableSpecies',
+              'animalsPage.tableOccupancy', 'animalsPage.tableHealth', 'animalsPage.tableSize'].map(key =>
+              <th key={key} className="px-4 py-3 font-semibold">{t(key)}</th>)}
             <th className="px-4 py-3" />
           </tr>
         </thead>
         <tbody>
           {rows.map((e) => {
             const type = enclosureType(e.type)
-            const species = SPECIES.find((s) => s.id === e.speciesId)
-            const health = HEALTH_STATES.find((h) => h.id === e.health) || HEALTH_STATES[0]
             const TypeIcon = type.icon
             return (
               <tr key={e.id} className="border-t border-cream-200 transition-colors hover:bg-cream-50">
@@ -977,17 +945,20 @@ function EnclosureTable({ rows, branches, onOpen }) {
                 <td className="px-4 py-3 text-slate-mid">{branches.find((branch) => branch.id === e.branchId)?.name || '—'}</td>
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center gap-1.5 text-[12px]" style={{ color: type.accent }}>
-                    <TypeIcon size={13} /> {type.label}
+                    <TypeIcon size={13} /> {animalLabel(t, 'type', type.id)}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-slate-mid">
-                  {species?.label || e.speciesId} {e.speciesNote && <span className="text-slate-soft">· {e.speciesNote}</span>}
+                  {animalLabel(t, 'species', e.speciesId)} {e.speciesNote && <span className="text-slate-soft">· {e.speciesNote}</span>}
                 </td>
                 <td className="w-48 px-4 py-3">
+                  {e.occupied} / {e.capacity} · {e.taggedCount} {t('animalsPage.tagged')}
                   <OccupancyBar occupied={e.occupied} capacity={e.capacity} />
                 </td>
                 <td className="px-4 py-3">
-                  <Chip color={health.color} soft>{health.label}</Chip>
+                  <HealthChip row={e} />
+                  {e.sickCount > 0 && <p>{t(e.type === 'pond' ? 'animalsPage.affectedBadge' : 'animalsPage.sickBadge', { count: e.sickCount })}</p>}
+                  {e.flaggedCount > 0 && <p>{e.flaggedCount} {t('animalsPage.flagged')}</p>}
                 </td>
                 <td className="px-4 py-3 tabular-nums text-slate-mid">
                   {e.size} {type.sizeUnit}
