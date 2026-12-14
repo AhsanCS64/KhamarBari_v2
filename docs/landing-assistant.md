@@ -2,11 +2,13 @@
 
 ## Daily brief
 
-The signed-in dashboard shows up to three actionable alerts for the current branch selection. The brief checks overdue orders and forecast shortfalls through the next six dates after today, out-of-stock and low-stock items, and pending production submissions the user can review. Each alert opens its record. The brief updates while the dashboard is open and can be refreshed on demand.
+The signed-in dashboard opens with today's focus and a ranked list of actions. Below it, the brief compares yesterday's recorded production and sales with the previous completed day, shows the last seven completed days, and labels today's figures as in progress. A missing reading stays blank. A percentage comparison requires the same reporting branches and a nonzero prior value.
 
-In the signed-in dashboard, open **Ask Chashi** and select **Daily Brief**. You can also type “Show my daily brief” or “দৈনিক সারাংশ দেখান”. The same ranked alerts and record links appear in the chat panel. Select **Chat** to return to your conversation and draft.
+The schedule shows past-due, today, and upcoming deliveries and expected harvests through the next six dates. The complete counts are shown even if only the first three records fit in a list. When an input fails, the brief identifies the unavailable checks and keeps the sections that loaded.
 
-The authenticated endpoint is `GET /api/dashboard/chashi/brief`. It uses Asia/Dhaka calendar dates, checks role and branch access on the server, and reuses the order tracker's stock allocation. Ranking starts with overdue orders, orders due today with a gap, and out-of-stock items. Later order gaps, reviews pending for at least two days, low stock, and newer reviews follow. The brief runs without a Gemini key.
+Open **Ask Chashi** and choose **Daily Brief**, or type “Show my daily brief” or “দৈনিক সারাংশ দেখান”. The dashboard and chat share the same branch-filtered data and links, and the chat keeps your draft when you switch views.
+
+The authenticated endpoint is `GET /api/dashboard/chashi/brief`. It uses Asia/Dhaka dates, enforces role and branch access on the server, and reuses the order tracker's allocation for shortfalls. The brief refreshes on demand and while the dashboard is open. It runs without a Gemini key.
 
 ## Dashboard questions
 

@@ -3,9 +3,13 @@ import assert from 'node:assert/strict'
 import mongoose from 'mongoose'
 import app from '../src/app.js'
 import { orderAttention, readDailyBrief } from '../src/chatbot/dailyBrief.js'
+import { metricFromRows } from '../src/chatbot/dailyBriefSections.js'
 import { allocateOrders } from '../src/controllers/orderForecast.js'
 import { Branch } from '../src/models/Branch.js'
 import { BuyerOrder } from '../src/models/BuyerOrder.js'
+import { CropCycle } from '../src/models/CropCycle.js'
+import { Production } from '../src/models/Production.js'
+import { Sale } from '../src/models/Sale.js'
 import { Inventory } from '../src/models/Inventory.js'
 import { ProductionSubmission } from '../src/models/ProductionSubmission.js'
 
@@ -79,18 +83,44 @@ test('the company brief ranks three alerts and includes shared stock and active 
   const owner = user('owner', null)
   t.mock.method(Inventory, 'aggregate', ([{ $match }]) => {
     assert.deepEqual($match, { farmId, branchId: { $in: [branchId, null] } })
-    return { option: async () => [
+    return { option: async () => [{ counts: [{ count: 5, empty: 1 }], records: [
       { _id: empty, name: 'Feed', branchId: null, empty: true, quantity: 0, minimumThreshold: 10, unit: 'kg' },
       { _id: low, name: 'Bedding', branchId, empty: false, quantity: 1, minimumThreshold: 2, unit: 'bag' },
-    ] }
+    ] }] }
   })
-  t.mock.method(ProductionSubmission, 'find', filter => {
-    assert.deepEqual(filter, { farmId, branchId: { $in: [branchId] }, status: 'pending', submittedBy: { $ne: owner._id } })
+  t.mock.method(ProductionSubmission, 'aggregate', ([{ $match }]) => {
+    assert.deepEqual($match, { farmId, branchId: { $in: [branchId] }, status: 'pending', submittedBy: { $ne: owner._id } })
     const payload = { type: 'egg', quantity: 20, unit: 'pcs', notes: 'private' }
-    return { sort: () => ({ limit: () => ({ maxTimeMS: () => ({ lean: async () => [
+    return { option: async () => [{ counts: [{ count: 2 }], records: [
       { _id: older, branchId, createdAt: new Date('2024-02-27T18:00:00Z'), payload },
       { _id: recent, branchId, createdAt: now, payload },
-    ] }) }) }) }
+    ] }] }
+  })
+  t.mock.method(Production, 'aggregate', ([{ $match }]) => {
+    assert.deepEqual($match.branchId, { $in: [branchId, null] })
+    assert.deepEqual($match.date, { $gte: '2024-02-23', $lte: today })
+    return { option: async () => [
+      { _id: { branchId, type: 'milk', date: '2024-02-29' }, value: 24 },
+      { _id: { branchId, type: 'milk', date: '2024-02-28' }, value: 20 },
+    ] }
+  })
+  t.mock.method(Sale, 'aggregate', ([{ $match }]) => {
+    assert.deepEqual($match.branchId, { $in: [branchId, null] })
+    return { option: async () => [] }
+  })
+  const delivery = id()
+  t.mock.method(BuyerOrder, 'aggregate', ([{ $match }, { $project }]) => {
+    assert.deepEqual($match, { farmId, branchId: { $in: [branchId] },
+      status: { $in: ['confirmed', 'in_production', 'ready'] }, deliveryDate: { $gt: '', $lte: through } })
+    assert.deepEqual(Object.keys($project), ['branchId', 'status', 'title', 'due'])
+    return { option: async () => [{ overdue: [], upcoming: [],
+      counts: [{ _id: 'today', count: 4, ready: 3 }],
+      today: [{ _id: delivery, branchId, due: today, status: 'ready', title: 'PO-142' }],
+    }] }
+  })
+  t.mock.method(CropCycle, 'aggregate', ([{ $match }]) => {
+    assert.deepEqual($match.expectedHarvestOn, { $gt: '', $lte: through })
+    return { option: async () => [{ counts: [], overdue: [], today: [], upcoming: [] }] }
   })
   const brief = await readDailyBrief(owner, 'all', now)
   assert.equal(brief.today, today)
@@ -98,6 +128,16 @@ test('the company brief ranks three alerts and includes shared stock and active 
   assert.deepEqual(brief.alerts.map(alert => alert.id), [empty, older, low])
   assert.deepEqual(brief.alerts.map(alert => alert.branchName), [null, 'North', 'North'])
   assert.equal(brief.alerts[1].submittedOn, '2024-02-28')
+  assert.deepEqual(brief.attention, { count: 7, orderRisks: 0, outOfStock: 1, lowStock: 4, pendingReviews: 2 })
+  assert.deepEqual(brief.scope, { branchName: null, activeBranches: 1 })
+  assert.deepEqual(brief.coverage, { branchesToday: 0, branchesYesterday: 1, repeatBranches: 0, hasEntriesToday: false })
+  assert.equal(brief.metrics[0].yesterday, 24)
+  assert.equal(brief.metrics[0].change, 4)
+  assert.equal(brief.metrics[0].today, null)
+  assert.equal(brief.agenda.deliveries.today.count, 4)
+  assert.equal(brief.agenda.deliveries.today.ready, 3)
+  assert.equal(brief.agenda.deliveries.today.records[0].branchName, 'North')
+  assert.deepEqual(brief.unavailable, [])
   assert.doesNotMatch(JSON.stringify(brief), /private|sortDate|rank/)
 })
 
@@ -110,16 +150,49 @@ test('branch and role limits apply before reading any operational records', asyn
   await assert.rejects(readDailyBrief(user('owner'), otherBranch, now), { statusCode: 403 })
 })
 
-test('a crop manager reads only tracker inputs for their assigned branch', async t => {
+test('a crop manager gets scoped deliveries and harvests without accessing sales, stock or production', async t => {
   mockBranches(t, { farmId, status: 'active', _id: branchId }, [{ _id: branchId, name: 'North' }])
   t.mock.method(BuyerOrder, 'distinct', (_, filter) => {
     assert.deepEqual(filter.branchId, { $in: [branchId] })
     return { maxTimeMS: async () => [] }
   })
   t.mock.method(Inventory, 'aggregate', () => assert.fail('Read inventory without permission'))
-  t.mock.method(ProductionSubmission, 'find', () => assert.fail('Read reviews without permission'))
+  t.mock.method(ProductionSubmission, 'aggregate', () => assert.fail('Read reviews without permission'))
+  t.mock.method(Production, 'aggregate', () => assert.fail('Read production without permission'))
+  t.mock.method(Sale, 'aggregate', () => assert.fail('Read sales without permission'))
+  t.mock.method(BuyerOrder, 'aggregate', ([{ $match }]) => {
+    assert.deepEqual($match.branchId, { $in: [branchId] })
+    return { option: async () => [{ counts: [], overdue: [], today: [], upcoming: [] }] }
+  })
+  t.mock.method(CropCycle, 'aggregate', ([{ $match }]) => {
+    assert.deepEqual($match.branchId, { $in: [branchId] })
+    return { option: async () => { throw new Error('internal harvest error') } }
+  })
   const result = await readDailyBrief(user('crop_manager'), 'all', now)
   assert.deepEqual(result.alerts, [])
+  assert.deepEqual(result.unavailable, ['harvests'])
+  assert.deepEqual(Object.keys(result.agenda), ['deliveries'])
+  assert.doesNotMatch(JSON.stringify(result), /internal harvest error/)
+})
+
+test('comparisons distinguish missing entries, recorded zeroes, and different reporting branches', () => {
+  const otherBranch = id()
+  const prior = (branch, value) => ({ _id: { date: '2024-02-28', branchId: branch }, value })
+  const yesterday = (branch, value) => ({ _id: { date: '2024-02-29', branchId: branch }, value })
+  const zero = metricFromRows('egg', today, [prior(branchId, 0), yesterday(branchId, 8)])
+  assert.equal(zero.previous, 0)
+  assert.equal(zero.today, null)
+  assert.equal(zero.change, 8)
+  assert.equal(zero.percent, null)
+  assert.equal(zero.history.length, 7)
+  assert.deepEqual(zero.history.at(-1), { date: '2024-02-29', value: 8 })
+  const mismatch = metricFromRows('egg', today, [prior(otherBranch, 4), yesterday(branchId, 8)])
+  assert.equal(mismatch.change, null)
+  assert.equal(mismatch.percent, null)
+  assert.equal(mismatch.previous, 4)
+  const missing = metricFromRows('egg', today, [prior(branchId, 4)])
+  assert.equal(missing.yesterday, null)
+  assert.equal(missing.change, null)
 })
 
 test('the daily brief route requires a signed-in user', async t => {

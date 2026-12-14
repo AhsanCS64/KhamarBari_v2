@@ -10,6 +10,7 @@ import { PRODUCTION_TYPES } from '@/lib/productionTypes'
 import { getDailyBrief } from '@/services/dashboardService'
 import { useAppStore } from '@/store/appStore'
 import { useAuthStore } from '@/store/authStore'
+import { BriefAgenda, BriefChanges, BriefFocus } from './DailyBriefOverview'
 import './DailyBrief.css'
 
 const destinations = {
@@ -35,7 +36,7 @@ function AlertCard({ alert, t, locale, date, amount, onOpenRecord }) {
   return <li className="daily-brief-card" data-type={alert.type}>
     <div className="daily-brief-card-head">
       <span className="daily-brief-icon"><Icon size={17} aria-hidden="true" /></span>
-      <div><h3>{title}</h3><p>{branch}</p></div>
+      <div><h4>{title}</h4><p>{branch}</p></div>
     </div>
     <p className="daily-brief-reason">{detail}</p>
     {alert.type === 'order' && <>
@@ -53,6 +54,7 @@ function AlertCard({ alert, t, locale, date, amount, onOpenRecord }) {
         </li>)}
       </ul>}
     </>}
+    <p className="daily-brief-action">{t('dailyBrief.action_' + alert.type)}</p>
     <Link className="daily-brief-link" to={'/dashboard/' + path + '?' + new URLSearchParams({ [param]: alert.id })}
       onClick={onOpenRecord}>
       {t('dailyBrief.open_' + alert.type)}<ArrowUpRight size={15} aria-hidden="true" />
@@ -87,21 +89,57 @@ export default function DailyBrief({ embedded = false, onOpenRecord }) {
   const date = value => dates.format(new Date(value + 'T00:00:00Z'))
   const amount = (value, unit) => numbers.format(value) + ' ' + t('dailyBrief.units.' + unit, { defaultValue: unit })
   const { data } = brief
+  const number = value => numbers.format(value)
+  const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: 'BDT', maximumFractionDigits: 2 })
+  const percents = new Intl.NumberFormat(locale, { style: 'percent', signDisplay: 'always', maximumFractionDigits: 1 })
+  const money = value => currency.format(value)
+  const signedPercent = value => percents.format(value)
+  const upgraded = Boolean(data?.scope)
+  const partial = Boolean(data?.unavailable?.length)
+  const incompletePriorities = data?.unavailable?.some(key => ['orderRisks', 'inventory', 'reviews'].includes(key))
+  const hasComparisons = upgraded && (data.metrics.length > 0 || data.coverage || data.unavailable?.includes('sales'))
   return <section className={embedded ? 'daily-brief daily-brief--embedded' : 'daily-brief'} aria-labelledby={headingId}>
     <div className="daily-brief-head">
       <div>
         <h2 id={headingId}>{t(embedded ? 'dailyBrief.chatTab' : 'dailyBrief.title')}</h2>
-        {data && <p>{t('dailyBrief.checkedAt', { date: date(data.today), time: time.format(new Date(data.asOf)) })}</p>}
+        {data && <p>
+          {upgraded && <>{data.scope.branchName || t('branch.all')} <span aria-hidden="true">·</span> </>}
+          {t('dailyBrief.checkedAt', { date: date(data.today), time: time.format(new Date(data.asOf)) })}
+        </p>}
       </div>
       <button type="button" aria-label={t('dailyBrief.refresh')} title={t('dailyBrief.refresh')}
         disabled={brief.isFetching} onClick={() => brief.refetch()}><RefreshCw size={17} aria-hidden="true" /></button>
     </div>
     {brief.isError ? <p className="daily-brief-state" role="alert">{t('dailyBrief.error')}</p>
       : !data ? <p className="daily-brief-state" role="status">{t('dailyBrief.loading')}</p>
-        : data.alerts.length === 0
-          ? <p className="daily-brief-state"><CheckCircle2 size={17} aria-hidden="true" />{t('dailyBrief.empty')}</p>
-          : <ul className="daily-brief-grid">
-            {data.alerts.map(alert => <AlertCard key={alert.type + ':' + alert.id} {...{ alert, t, locale, date, amount, onOpenRecord }} />)}
-          </ul>}
+        : <>
+          {partial && <p className="daily-brief-partial" role="status">{t('dailyBrief.partial', {
+            sources: new Intl.ListFormat(locale).format(data.unavailable.map(key => t('dailyBrief.sources.' + key))),
+          })}</p>}
+          {upgraded && <BriefFocus {...{ data, t, number }} />}
+          <section className="daily-brief-priorities">
+            {upgraded && <div className="daily-brief-priority-title">
+              <h3 className="daily-brief-section-title"><TriangleAlert size={18} aria-hidden="true" />{t('dailyBrief.priorities')}</h3>
+              {data.attention.count > 0 && <span className="daily-brief-priority-count">{t('dailyBrief.issueCount', {
+                count: data.attention.count, number: number(data.attention.count),
+              })}</span>}
+            </div>}
+            {data.alerts.length
+              ? <ul className="daily-brief-grid">
+                {data.alerts.map(alert => <AlertCard key={alert.type + ':' + alert.id} {...{ alert, t, locale, date, amount, onOpenRecord }} />)}
+              </ul>
+              : <p className="daily-brief-state">
+                {incompletePriorities ? <TriangleAlert size={17} aria-hidden="true" /> : <CheckCircle2 size={17} aria-hidden="true" />}
+                {t(incompletePriorities ? 'dailyBrief.prioritiesIncomplete' : 'dailyBrief.empty')}
+              </p>}
+            {upgraded && data.attention.count > data.alerts.length && <p className="daily-brief-period">
+              {t('dailyBrief.shownIssues', { visible: number(data.alerts.length), total: number(data.attention.count) })}
+            </p>}
+          </section>
+          {upgraded && <div className="daily-brief-context">
+            {hasComparisons && <BriefChanges {...{ data, t, date, amount, number, money, signedPercent, onOpenRecord }} />}
+            <BriefAgenda {...{ data, t, date, number, onOpenRecord }} />
+          </div>}
+        </>}
   </section>
 }
