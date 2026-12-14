@@ -2,6 +2,13 @@
 export default function HomeLandscape() {
   return <svg className="home-land" viewBox="0 0 1440 680" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>
+      <radialGradient id="moonGlow">
+        <stop stopColor="#fff4bc" stopOpacity=".42"/>
+        <stop offset="1" stopColor="#a1c6ff" stopOpacity="0"/>
+      </radialGradient>
+      <filter id="blueHour" colorInterpolationFilters="sRGB">
+        <feColorMatrix values=".27 0 0 0 .01  0 .4 0 0 .04  0 .17 .39 0 .14  0 0 0 1 0"/>
+      </filter>
       <linearGradient id="hillLight" x2="0" y2="1">
         <stop stopColor="#c5d56c"/><stop offset="1" stopColor="#659342"/>
       </linearGradient>
@@ -33,6 +40,14 @@ export default function HomeLandscape() {
         {Array.from({ length: 6 }, (_,i) => <ellipse key={i} cx={-31+i*4} cy={-92+i*i} rx="3" ry="6"/>)}
       </g>
     </defs>
+    <g className="home-night" fill="#fff6cc">
+      {Array.from({ length: 58 }, (_, i) => <circle key={i} cx={650 + i * 137 % 790}
+        cy={24 + i * i * 7 % 250} r={1 + i % 4 * .45} opacity={.42 + i % 5 * .13}/>)}
+      {[[809,105], [962,57], [1255,175], [1368,70], [730,236]].map(([x,y]) =>
+        <path key={x} transform={'translate(' + x + ' ' + y + ')'} d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10"/>)}
+      <circle cx="1090" cy="133" r="150" fill="url(#moonGlow)"/>
+      <path d="M1106 68A67 67 0 1 0 1156 150A58 58 0 0 1 1106 68Z"/>
+    </g>
     <g className="home-sun">
       <circle cx="1090" cy="209" r="139" fill="#ffce67" opacity=".19"/>
       <circle cx="1090" cy="209" r="109" fill="#ffce67" opacity=".29"/>
@@ -43,6 +58,7 @@ export default function HomeLandscape() {
       <path d="M1173 109q35-9 48-8 42-62 95-13 47-10 69 21Z"/>
       <path d="M962 254q59-18 111-10 52-34 88-7 43-4 71 17Z"/>
     </g>
+    <g className="home-ground">
     <path fill="none" stroke="#435836" strokeWidth="4" strokeLinecap="round" d="M905 110q16-3 23 10 6-17 22-20m-73 38q11 0 16 8 4-11 15-14m48 18q9 0 14 7 3-10 13-12"/>
     <path fill="#a9c7a0" d="M520 540Q655 348 796 345T1113 308Q1330 191 1440 212V680H520Z"/>
     <path fill="#85af83" d="M610 515Q764 269 1045 359T1440 270V603Z"/>
@@ -92,5 +108,15 @@ export default function HomeLandscape() {
     <path fill="#235e3c" d="M0 592Q189 588 411 680H0ZM1440 537Q1216 574 1033 680H1440Z"/>
     {Array.from({length:16},(_,i)=><use key={i} href="#paddy" transform={`translate(${i<7?i*48:1440-(i-7)*43} ${i<7?638+i*10:603+(i-7)*12}) scale(${.7+i%3*.2})`}/>)}
     <path fill="#143f30" d="M0 633Q175 632 317 680H0ZM1440 599Q1277 601 1150 680H1440Z"/>
+    </g>
+    <g className="home-night">
+      <g fill="#ffe295" style={{ filter: 'drop-shadow(0 0 9px #ffc35e)' }}>
+        {[1180,1237].map(x => <rect key={x} x={x+3} y="353" width="27" height="32"/>)}
+        <path d="M1060 289h25v23h-25Z"/>
+      </g>
+      <path stroke="#664838" strokeWidth="3" d="M1196 353v32m57-32v32m-70-17h27m30 0h27m-194-79v23"/>
+      <path stroke="#e6f5fc" opacity=".65" strokeLinecap="round" strokeWidth="4"
+        d="M1058 547h61m-41 9h59m-99 10h67m-61 15h58m-92 14h49m-94 16h64"/>
+    </g>
   </svg>
 }

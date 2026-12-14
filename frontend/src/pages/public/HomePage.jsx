@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, ChartNoAxesColumn, Fence, Pause, Play, Sunrise, Sun, Warehouse, Wheat } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, ChartNoAxesColumn, Fence, Moon, Pause, Play, Sunrise, Sun, Warehouse, Wheat } from 'lucide-react'
 import HomeLandscape from '@/components/home/HomeLandscape'
 import './HomePage.css'
 
@@ -53,14 +53,21 @@ function WorkspacePreview() {
   </section>
 }
 
+const lighting = {
+  daylight: { next: 'sunset', icon: Sunrise },
+  sunset: { next: 'night', icon: Moon },
+  night: { next: 'daylight', icon: Sun },
+}
+
 export default function HomePage() {
   const { t } = useTranslation()
-  const [sunset, setSunset] = useState(false)
+  const [light, setLight] = useState('daylight')
   const [paused, setPaused] = useState(false)
-  const Light = sunset ? Sun : Sunrise
+  const { next, icon: Light } = lighting[light]
+  const lightLabel = t('publicSite.' + next)
   const Motion = paused ? Play : Pause
   return <div className="farm-home">
-    <section className="field-hero" aria-labelledby="field-headline" data-sunset={sunset} data-paused={paused}>
+    <section className="field-hero" aria-labelledby="field-headline" data-light={light} data-paused={paused}>
       <HomeLandscape/>
       <div className="field-copy">
         <p className="field-kicker"><Wheat size={18} aria-hidden="true" />{t('brand.tagline')}</p>
@@ -72,7 +79,7 @@ export default function HomePage() {
         </div>
       </div>
       <div className="pasture-controls">
-        <button onClick={() => setSunset(!sunset)} aria-label={t(sunset ? 'publicSite.daylight' : 'publicSite.sunset')} title={t(sunset ? 'publicSite.daylight' : 'publicSite.sunset')}><Light size={19}/></button>
+        <button onClick={() => setLight(next)} aria-label={lightLabel} title={lightLabel}><Light size={19}/></button>
         <button className="pasture-motion" onClick={() => setPaused(!paused)} aria-label={t(paused ? 'publicSite.resume' : 'publicSite.pause')} title={t(paused ? 'publicSite.resume' : 'publicSite.pause')}><Motion size={15} fill="currentColor"/></button>
         <Link to="/farm-scene">{t('publicSite.scene')} <ArrowUpRight size={16}/></Link>
       </div>

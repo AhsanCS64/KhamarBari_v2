@@ -51,6 +51,7 @@
     "week": "Sat Sun Mon Tue Wed Thu Fri",
     "sample": "Sample data",
     "daylight": "Switch to daylight",
+    "night": "Switch to night",
     "sunset": "Switch to sunset",
     "pause": "Pause landscape",
     "resume": "Resume landscape"
