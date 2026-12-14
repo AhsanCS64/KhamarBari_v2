@@ -117,37 +117,51 @@ test('strict schemas limit inputs, outputs and function calls', async () => {
     [{ name: 'public_user_total', args: {} }], [...await count(), ...await count()],
     [{ name: 'select_answer', args: { topics: ['<img>'], language: 'en' } }],
   ]) {
-    const out = await answer(input('how many companies?'), async () => response, () => { calls++ })
+    const out = await answer(input('Tell me about inventory'), async () => response, () => { calls++ })
     assert.equal(out.mode, 'faq')
     assert.doesNotMatch(out.text, /img|query|farmId/)
   }
-  for (const q of ['how many farms in Dhaka?', 'farms last week', 'how many poultry farms?', 'what is this?']) {
+  for (const q of ['how many farms in Dhaka?', 'farms last week', 'how many poultry farms?', 'what is this?',
+    'how many farms in this company?', 'number of farms registered by Acme', 'number of farms and their owners',
+    'how many users at this farm?', 'ঢাকায় কতটি খামার নিবন্ধিত আছে?']) {
     assert.equal(requestedMetric(q), null)
     await answer(input(q), count, () => { calls++ })
   }
   assert.equal(calls, 0)
 })
 
-test('native zero-argument call gates rounded platform totals, cache, failures and follow-ups', async () => {
+test('public farm totals are deterministic, cached and independent of Gemini', async () => {
   assert.equal(requestedMetric('কতটি খামার নিবন্ধিত আছে?'), 'farms')
   assert.equal(requestedMetric('koyta company ache?'), 'farms')
   assert.equal(requestedMetric('How many companies use KhamarBari?'), 'farms')
   assert.equal(requestedMetric('and users?', ['farms']), 'users')
   assert.equal(requestedMetric('and users?'), null)
-  assert.equal(publishable(19), null)
-  assert.equal(publishable(37), 30)
+  assert.equal(publishable(19, 'users'), null)
+  assert.equal(publishable(37, 'users'), 30)
   let queries = 0
-  const read = createReader({ farms: async () => { queries++; return [{ total: 57 }] } })
+  let modelCalls = 0
+  const invoke = async () => { modelCalls++ }
+  const read = createReader({ farms: async () => { queries++; return [{ total: 7 }] } })
   const q = input('How many companies are currently registered?')
-  const results = await Promise.all([answer(q, count, read), answer(q, count, read)])
+  for (const message of ['number of farms registered', 'How many farms have been registered?',
+    'Chashi, how many farms are registered?', 'কতটি খামার নিবন্ধিত আছে?', 'KhamarBari te koyta khamar ache?']) {
+    const result = await answer(input(message), invoke, read)
+    assert.equal(result.mode, 'stats', message)
+    assert.match(result.text, /7|৭/)
+    assert.deepEqual(result.topics, ['farms'])
+  }
   assert.equal(queries, 1)
-  assert.equal(results[0].mode, 'stats')
-  assert.match(results[0].text, /50/)
-  assert.doesNotMatch(results[0].text, /57/)
+  assert.equal(modelCalls, 0)
+  const empty = await answer(q, invoke, createReader({ farms: async () => [] }))
+  assert.match(empty.text, /\*\*0\*\*/)
+  const userQuestion = input('and users?', ['farms'])
+  const users = await answer(userQuestion, invoke, createReader({ users: async () => [{ total: 57 }] }))
+  assert.match(users.text, /50/)
+  assert.doesNotMatch(users.text, /57/)
   for (const rows of [[], [{ total: 5 }], [{ total: 200, name: 'sensitive' }]]) {
-    const result = await answer(q, count, createReader({ farms: async () => rows }))
+    const result = await answer(userQuestion, invoke, createReader({ users: async () => rows }))
     assert.equal(result.mode, 'faq')
-    assert.doesNotMatch(result.text, /\d|sensitive/)
+    assert.doesNotMatch(result.text, /\b5\b|200|sensitive/)
   }
   const fail = async () => { throw new Error('private details') }
   assert.equal((await answer(q, count, fail)).mode, 'faq')
@@ -199,7 +213,7 @@ test('HTTP errors, bad origins, missing key, limiter, DB failure and ignored aut
   const serverApp = express()
   serverApp.use('/api/chatbot', chatbotRouter({ settings,
     allow: async () => { if (state === 'error') throw new Error('database'); return state },
-    respond: async data => { seen = data; return answer(data, route('inventory')) },
+    respond: async data => { seen = data; return answer(data, route('inventory'), async () => 7) },
   }))
   await withServer(serverApp, async base => {
     const send = (message, site = origin) => fetch(base + '/api/chatbot/message', {
@@ -210,6 +224,9 @@ test('HTTP errors, bad origins, missing key, limiter, DB failure and ignored aut
     assert.equal((await send('')).status, 400)
     assert.equal((await send('x'.repeat(5000))).status, 413)
     assert.equal((await (await send('inventory')).json()).mode, 'faq')
+    state = true
+    assert.equal((await (await send('number of farms registered')).json()).mode, 'stats')
+    state = false
     settings.key = 'test-only'
     assert.equal((await send('inventory')).status, 429)
     state = 'error'

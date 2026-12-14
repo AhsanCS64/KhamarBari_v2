@@ -46,8 +46,10 @@ export function createReader(sources = queries) {
     const hit = cache.get(metric)
     if (hit && hit.expires > Date.now()) return hit.promise
     const promise = Promise.resolve().then(() => sources[metric]()).then(rows => {
+      // MongoDB's $count produces no row for an empty result.
+      if (Array.isArray(rows) && rows.length === 0) return publishable(0, metric)
       if (rows.length !== 1 || Object.keys(rows[0]).length !== 1) return null
-      return publishable(rows[0].total)
+      return publishable(rows[0].total, metric)
     }).catch(() => {
       cache.delete(metric)
       return null

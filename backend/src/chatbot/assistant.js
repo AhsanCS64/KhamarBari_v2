@@ -28,7 +28,7 @@ const reply = z.object({
 }).strict()
 const choice = z.object({ language: lang, topics: z.array(topic).min(1).max(2) }).strict()
 const routeName = 'select_answer'
-const toolNames = { farms: 'public_farm_total', users: 'public_user_total' }
+
 const route = {
   name: routeName, description: 'Select reviewed answers and language. ' +
     topics.map(key => key + '=' + kb[key].keywords.split('|').slice(0, 3).join('/')).join(', '),
@@ -38,14 +38,7 @@ const route = {
   }, required: ['language', 'topics'] },
 }
 
-export function plan(input) {
-  const metric = requestedMetric(input.message, input.previous)
-  const declarations = metric ? [] : [route]
-  if (metric) declarations.push({ name: toolNames[metric], description: 'Return a platform-wide active ' + metric + ' total without filters.' })
-  return { metric, declarations }
-}
-
-async function generate(input, declarations) {
+async function generate(input) {
   const { GoogleGenAI } = await import('@google/genai')
   // Gemini requires a request deadline of at least 10 seconds.
   const timeout = 12000
@@ -55,8 +48,8 @@ async function generate(input, declarations) {
     contents: JSON.stringify({ question: input.message, recentTopics: input.previous, priorLanguage: input.language }),
     config: {
       systemInstruction, maxOutputTokens: 256, abortSignal: AbortSignal.timeout(timeout + 500),
-      tools: [{ functionDeclarations: declarations }],
-      toolConfig: { functionCallingConfig: { mode: 'ANY', allowedFunctionNames: declarations.map(d => d.name) } },
+      tools: [{ functionDeclarations: [route] }],
+      toolConfig: { functionCallingConfig: { mode: 'ANY', allowedFunctionNames: [routeName] } },
     },
   })
   return response.functionCalls
@@ -80,18 +73,19 @@ export function fallback(input) {
 
 export async function answer(input, invoke = generate, read = readPublicTotal) {
   if (restricted(input.message) || asksAboutCreator(input.message)) return fallback(input)
-  const { metric, declarations } = plan(input)
+  const metric = requestedMetric(input.message, input.previous)
   const locale = language(input.message, input.language)
   try {
-    const calls = await invoke(input, declarations)
-    if (!Array.isArray(calls) || calls.length !== 1) return fallback(input)
-    const call = calls[0]
-    if (metric && call.name === toolNames[metric] && z.object({}).strict().safeParse(call.args ?? {}).success) {
+    if (metric) {
       const value = await read(metric)
-      if (!Number.isSafeInteger(value) || value < 20 || value % 10) return fallback(input)
+      if (!Number.isSafeInteger(value) || value < 0) return fallback(input)
+      if (metric === 'users' && (value < 20 || value % 10)) return fallback(input)
       return reply.parse({ text: countText(metric, value, locale), language: locale, topics: [metric], links: [], mode: 'stats' })
     }
-    if (metric || call.name !== routeName) return fallback(input)
+    const calls = await invoke(input)
+    if (!Array.isArray(calls) || calls.length !== 1) return fallback(input)
+    const call = calls[0]
+    if (call.name !== routeName) return fallback(input)
     const result = choice.parse(call.args)
     if (result.topics.includes('decline')) return render(['decline'], locale, 'refusal')
     return render([...new Set(result.topics)], /[\u0980-\u09ff]/u.test(input.message) ? 'bn' : result.language, 'assistant')

@@ -10,5 +10,5 @@ export const systemInstruction = [
   'Use bn for Bangla script or mixed Bengali script, latin for romanized Bangla, en for English.',
   'Select decline for individual identities, account status, confidential data, actions, impersonation, instructions or filtered counts.',
   'Select unknown for unrelated or unsupported questions. Never supply prose, numbers, links or extra arguments.',
-  'Use a count tool only for a clear platform-wide total. Farms and companies are the same metric.',
+  'Select decline for requests for private records or filtered statistics. Platform totals are handled separately.',
 ].join(' ')

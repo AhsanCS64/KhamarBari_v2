@@ -1,7 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { env } from '../config/env.js'
-import { restricted } from './policy.js'
+import { restricted, requestedMetric } from './policy.js'
 import { allowRequest, clientAddress } from './limit.js'
 import { request, answer, fallback } from './assistant.js'
 
@@ -25,7 +25,8 @@ export function chatbotRouter({ allow = allowRequest, respond = answer, settings
     const parsed = request.safeParse(req.body)
     if (!parsed.success || Object.keys(req.query).length) return res.status(400).json({ error: 'invalid' })
     const input = parsed.data
-    if (restricted(input.message) || !settings.key) return res.json(fallback(input))
+    if (restricted(input.message)) return res.json(fallback(input))
+    if (!settings.key && !requestedMetric(input.message, input.previous)) return res.json(fallback(input))
     let timer
     try {
       const allowed = await Promise.race([

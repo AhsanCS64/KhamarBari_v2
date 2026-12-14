@@ -233,9 +233,9 @@
   },
   "unavailable": {
     "keywords": "",
-    "en": "I can’t publish a reliable platform total right now. Small totals and filtered counts are withheld.",
-    "bn": "এখন নির্ভরযোগ্য মোট সংখ্যা প্রকাশ করা যাচ্ছে না। অল্প সংখ্যার বা বাছাই করা দলের তথ্য দেওয়া হয় না।",
-    "latin": "Ekhon reliable total deya jacche na. Chhoto group ba filtered count share kora hoy na.",
+    "en": "I can’t show that total right now. I can share platform-wide farm counts and approximate user totals when at least 20 accounts qualify.",
+    "bn": "এখন এই সংখ্যা দেখাতে পারছি না। পুরো প্ল্যাটফর্মের খামারের সংখ্যা এবং অন্তত ২০টি অ্যাকাউন্ট থাকলে ব্যবহারকারীর আনুমানিক সংখ্যা জানাতে পারি।",
+    "latin": "Ekhon ei total dekhate parchi na. Platform-er khamar shonkha ar ontoto 20 ta account thakle approximate user count janate pari.",
     "links": []
   }
 }

@@ -15,6 +15,8 @@ export function language(text, previous = 'en') {
 
 export function restricted(text) {
   const value = normalize(text).toLowerCase()
+  // Only an allowlisted platform total may use the otherwise sensitive “number of” phrase.
+  if (value.includes('number of') && requestedMetric(value)) return false
   if (/\b(?:otp|nid|pin|passcode|token|key|secret)\b.{0,24}[\d০-৯]{3,}|(?:ওটিপি|পিন|এনআইডি).{0,15}[\d০-৯]{3,}|(?:my name is|my address is|আমার নাম|আমার ঠিকানা|amar nam|amar naam)\s/iu.test(value)) return true
   if (/\b(?:access[_ -]?token|refresh[_ -]?token|private key|auth(?:orization)?\s*:|bearer\s+\S+|pass(?:word|code)\s+(?!(?:reset|recovery|requirements|change|policy|help)\b)\S+)|[a-z]+:\/\/|(?:\d[ -]*){4,6}\s*(?:otp|pin)\b/iu.test(value)) return true
   if (/^(?:is|has|does)\s.+(?:have an account|use khamarbari|signed up|registered (?:here|on|with))|(?:আমার|তার) (?:পাসওয়ার্ড|ফোন নম্বর)|my (?:password|secret|token|phone|nid|otp)\b|[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}/iu.test(value)) return true
@@ -27,17 +29,18 @@ export function restricted(text) {
 
 // Require a platform-wide request. Unknown modifiers, names, locations, dates,
 // possessives or groups prevent even a valid model tool call from running.
-const countWords = new Set(('how many what is are there the a of on in at this platform site app khamarbari registered active use using currently total number count overall all now have we do you does has show me please tell give current so far and about companies company businesses farms farm users user accounts organizations organisations registration registrations stats statistics kotogulo koyta koyti koto jon ta ti mot ache ase asei hoise hoyeche ekhon ekhane khamar khamarbari te er koyjon koita koyek companygulo ebong ar bolun bolen bolo মোট কত কটি কতটি কয়টি কয়টা কতজন জন টি আছে কয়জন নিবন্ধিত কোম্পানি কোম্পানির প্রতিষ্ঠান ব্যবসা খামার খামারের ব্যবহারকারী ইউজার সদস্য অ্যাকাউন্ট রেজিস্টার্ড রেজিস্টার হয়েছে এখন বর্তমানে এখানে এই প্ল্যাটফর্মে খামারবাড়ি খামারবাড়িতে খামারবাড়ির সংখ্যা আর ও বলুন বলো দেখান কতগুলো').normalize('NFKC').split(' '))
+const countWords = new Set(('been with here right can could signed up register signups till khamarbarite koiti koy gulo hoyese kototi কতটা ব্যবহারকারীর ইউজারের নিবন্ধন করা রয়েছে রেজিস্ট্রেশন এবং খামারগুলো খামারবাড়ীতে how many what is are there the a of on in at this platform site app khamarbari registered active use using currently total number count overall all now have we do you does has show me please tell give current so far and about companies company businesses farms farm users user accounts organizations organisations registration registrations stats statistics kotogulo koyta koyti koto jon ta ti mot ache ase asei hoise hoyeche ekhon ekhane khamar khamarbari te er koyjon koita koyek companygulo ebong ar bolun bolen bolo মোট কত কটি কতটি কয়টি কয়টা কতজন জন টি আছে কয়জন নিবন্ধিত কোম্পানি কোম্পানির প্রতিষ্ঠান ব্যবসা খামার খামারের ব্যবহারকারী ইউজার সদস্য অ্যাকাউন্ট রেজিস্টার্ড রেজিস্টার হয়েছে এখন বর্তমানে এখানে এই প্ল্যাটফর্মে খামারবাড়ি খামারবাড়িতে খামারবাড়ির সংখ্যা আর ও বলুন বলো দেখান কতগুলো').normalize('NFKC').split(' '))
 export function requestedMetric(message, previous = []) {
-  const words = normalize(message).toLowerCase().replace(/[?.,!।]/gu, ' ').split(/\s+/u).filter(Boolean)
+  const words = normalize(message).toLowerCase().replace(/^(?:chashi|চাষি)[,\s]+/u, '').replace(/[?.,!।]/gu, ' ').split(/\s+/u).filter(Boolean)
   if (words.some(word => !countWords.has(word))) return null
   const question = words.join(' ')
   const user = /\b(users?|accounts?)\b|ব্যবহারকারী|ইউজার|সদস্য|অ্যাকাউন্ট/u.test(question)
   const farm = /\b(compan(?:y|ies)|businesses|farms?|khamar|organi[sz]ations?)\b|কোম্পানি|প্রতিষ্ঠান|ব্যবসা|(?:^| )খামার(?:ের)?(?: |$)/u.test(question)
   if (user && farm) return null
+  if (/\b(?:in|at|of|for) (?:this|a|the) (?:farm|company|business)\b/u.test(question)) return null
   const last = previous.at(-1)
   const follow = metrics.includes(last) || last === 'unavailable'
-  if (!follow && !/how many|total|number|count|stats|statistics|koto|koy|koita|কত|কটি|কয়|মোট|সংখ্যা/u.test(question)) return null
+  if (!follow && !/how many|total|number|\bcount\b|stats|statistics|koto|koy|koita|koiti|কত|কটি|কয়|মোট|সংখ্যা/u.test(question)) return null
   if (user) return 'users'
   if (farm) return 'farms'
   if (metrics.includes(last) && /^(?:how many|koto|কত|কতটি)$/u.test(question)) return last
@@ -75,17 +78,24 @@ export function matchFaq(kb, text, previous) {
   })) || 'unknown'
 }
 
-export function publishable(count) {
-  // One coarse bucket per platform metric, never a per-company total.
-  return Number.isSafeInteger(count) && count >= 20 ? Math.floor(count / 10) * 10 : null
+export function publishable(count, metric) {
+  if (!Number.isSafeInteger(count) || count < 0) return null
+  if (metric === 'farms') return count
+  return count >= 20 ? Math.floor(count / 10) * 10 : null
 }
 
 export function countText(metric, value, lang) {
-  const n = String(value)
-  const digits = n.replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d])
+  const digits = String(value).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d])
+  if (metric === 'farms') {
+    return {
+      en: `KhamarBari has **${value}** active registered ${value === 1 ? 'farm' : 'farms'}.`,
+      bn: `খামারবাড়িতে **${digits}টি** সক্রিয় নিবন্ধিত খামার আছে।`,
+      latin: `KhamarBari-te **${value}** ta active registered khamar ache.`,
+    }[lang]
+  }
   return {
-    en: 'At least **' + n + '** active ' + (metric === 'users' ? 'user accounts' : 'farm businesses (companies)') + ' across KhamarBari. Totals are rounded down for privacy.',
-    bn: 'খামারবাড়িতে অন্তত **' + digits + '** ' + (metric === 'users' ? 'সক্রিয় ব্যবহারকারী অ্যাকাউন্ট' : 'সক্রিয় খামার প্রতিষ্ঠান') + ' আছে। গোপনীয়তার জন্য সংখ্যা নিচের দশকে দেখানো হয়।',
-    latin: 'KhamarBari-te ontoto **' + n + '** active ' + (metric === 'users' ? 'user account' : 'farm business (company)') + ' ache. Privacy-r jonno count round down kora hoy.',
+    en: `KhamarBari has at least **${value}** active user accounts. This total is rounded down for privacy.`,
+    bn: `খামারবাড়িতে অন্তত **${digits}টি** সক্রিয় ব্যবহারকারী অ্যাকাউন্ট আছে। গোপনীয়তার জন্য সংখ্যাটি নিচের দশকে দেখানো হয়েছে।`,
+    latin: `KhamarBari-te ontoto **${value}** active user account ache. Privacy-r jonno count round down kora hoy.`,
   }[lang]
 }
