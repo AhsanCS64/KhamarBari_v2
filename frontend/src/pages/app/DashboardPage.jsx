@@ -14,10 +14,7 @@ import { getDashboardSummary } from '@/services/dashboardService'
 import { FARM_TIME_ZONE, farmDate } from '@/lib/farmDates'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
-import fieldSmall from '@/assets/farm-fields-640.webp'
-import fieldWide from '@/assets/farm-fields-1280.webp'
-import fieldAvifSmall from '@/assets/farm-fields-640.avif'
-import fieldAvifWide from '@/assets/farm-fields-1280.avif'
+import RiverLandscape from '@/components/dashboard/RiverLandscape'
 import './DashboardPage.css'
 
 const forms = {
@@ -160,12 +157,7 @@ export default function DashboardPage() {
   return (
     <article className="farm-dashboard">
       <header className="farm-hero">
-        <picture>
-          <source type="image/avif" media="(max-width: 767px)" srcSet={fieldAvifSmall} />
-          <source type="image/avif" srcSet={fieldAvifWide} />
-          <source media="(max-width: 767px)" srcSet={fieldSmall} />
-          <img src={fieldWide} alt="" width="1280" height="427" fetchpriority="high" />
-        </picture>
+        <RiverLandscape />
         <div className="farm-hero-content">
           <p className="farm-date"><CalendarDays size={14} />{date.toLocaleDateString(locale, { timeZone: FARM_TIME_ZONE, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
           <h1>{t('overview.title')}</h1>

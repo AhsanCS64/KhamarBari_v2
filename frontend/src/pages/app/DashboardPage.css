@@ -12,14 +12,10 @@
   align-items: center;
   min-height: 218px;
   border-radius: 15px;
-  background: #273e26;
+  background: #10372d;
   color: #fffdf1;
 }
-.farm-hero picture, .farm-hero picture img, .farm-hero::after { position: absolute; inset: 0; width: 100%; height: 100%; }
-.farm-hero picture { z-index: -2; }
-.farm-hero picture img { object-fit: cover; object-position: 80% 59%; }
-.farm-hero::after { content: ""; z-index: -1; background: linear-gradient(90deg, #142c20f5 0%, #1c3425dc 25%, #21372696 48%, #23392316 74%); }
-.farm-hero-content { max-width: 78%; padding: 27px clamp(22px, 2.7vw, 42px); }
+.farm-hero-content { position: relative; max-width: 78%; padding: 27px clamp(22px, 2.7vw, 42px); }
 .farm-date { display: flex; gap: 8px; align-items: center; color: #e5eecb; font-size: 10px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
 .farm-date svg { flex: none; }
 .farm-dashboard .farm-hero h1 { margin: 9px 0 5px; font: 400 clamp(39px, 3.6vw, 63px)/1.07 var(--display); letter-spacing: -.045em; color: #fffef5; }
@@ -181,8 +177,6 @@
   .farm-dashboard { padding: 13px 13px 25px; }
   .farm-hero { min-height: 203px; }
   .farm-hero-content { max-width: 95%; padding: 21px; }
-  .farm-hero::after { background: linear-gradient(90deg, #142c20ef, #1b3426cd 38%, #1a301e4d 80%); }
-  .farm-hero picture img { object-position: 68% center; }
   .farm-date { font-size: 9px; letter-spacing: .07em; }
   .farm-section-head { margin-top: 17px; }
   .farm-panel-head { gap: 8px; }

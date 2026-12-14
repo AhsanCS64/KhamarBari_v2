@@ -1,0 +1,61 @@
+.river-scene {
+  --sun: #ffbe45;
+  --river-top: #a4e0cc;
+  --river-bottom: #368f92;
+  --reflection: #fff2b3;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#a5dedf, #fff0c6 52%, #69aca0);
+  overflow: hidden;
+}
+.river-scene[data-light="sunset"] {
+  --sun: #fff2ac;
+  --river-top: #ffd291;
+  --river-bottom: #a45a6a;
+  --reflection: #ffefb2;
+  background: linear-gradient(#e88881, #ffda94 52%, #ac6d63);
+}
+.river-scene[data-light="night"] {
+  --river-top: #447798;
+  --river-bottom: #102d4f;
+  --reflection: #b1daea;
+  background: linear-gradient(#102042, #44688c 52%, #143858);
+}
+.river-scene > svg { position: absolute; height: 100%; width: auto; max-width: none; right: 0; bottom: 0; }
+.river-scene::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, #10372d 0%, #133e32fa 24%, #173e30cf 38%, #19352c00 65%);
+}
+.river-scene[data-light="sunset"] .river-sun { transform: translateY(35px); }
+.river-scene[data-light="sunset"] .river-banks { filter: sepia(.45) saturate(1.4) brightness(.82); }
+.river-scene[data-light="night"] :is(.river-banks, .river-boat) { filter: brightness(.57) hue-rotate(45deg); }
+.river-controls {
+  position: absolute; top: 12px; right: 12px; display: flex; gap: 3px; z-index: 1;
+  border-radius: 24px; padding: 3px; background: #113d37c9; color: #fff9db;
+  box-shadow: 0 2px 6px #112b2426;
+}
+.river-controls button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; }
+.river-controls button:is(:hover, :focus-visible) { background: #ffffff30; }
+.river-controls button:focus-visible { outline: 2px solid white; }
+@media (prefers-reduced-motion: no-preference) {
+  .river-clouds { animation: river-drift 25s ease-in-out infinite alternate; }
+  .river-boat { animation: river-float 6s ease-in-out infinite alternate; transform-origin: 640px 210px; }
+  .river-sun { transition: transform .75s ease; }
+  .river-scene[data-paused="true"] :is(.river-clouds, .river-boat) { animation-play-state: paused; }
+  @keyframes river-drift { to { transform: translateX(38px); } }
+  @keyframes river-float { to { transform: translate(-12px, 2px) rotate(-1deg); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .river-controls button:last-child { display: none; }
+}
+@container farm-content (max-width: 900px) {
+  .river-scene > svg { height: 86%; }
+  .river-scene::after { background: linear-gradient(90deg, #10372d 10%, #133e32f2 36%, transparent 70%); }
+}
+@container farm-content (max-width: 710px) {
+  .farm-dashboard .farm-hero { --scene-height: min(47cqw, 224px); padding-bottom: var(--scene-height); }
+  .river-scene { top: auto; height: var(--scene-height); }
+  .river-scene > svg { height: 100%; }
+  .river-scene::after { background: linear-gradient(#10372d, transparent 22%); }
+  .river-controls { top: auto; bottom: 10px; right: 10px; }
+}
