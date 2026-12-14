@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  BarChart3, Beef, Boxes, ChevronLeft, ChevronRight, GitBranch, LayoutDashboard, Milk,
+  BarChart3, Beef, Boxes, ChevronRight, GitBranch, LayoutDashboard, Milk,
   ClipboardList, MessageSquare, ShieldCheck, Settings, ShoppingBasket, Sprout, Sun, Users, Wallet, X, Zap,
 } from 'lucide-react'
 import { canAccess } from '@/lib/access'
@@ -137,6 +137,39 @@ function Rail({ mobile = false, collapsed = false, onClose }) {
   )
 }
 
+function RailHandle({ collapsed, toggle, label }) {
+  const start = useRef(null)
+  function grab(event) {
+    if (!event.isPrimary || event.button !== 0) return
+    start.current = event.clientX
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  function pull(event) {
+    if (start.current === null || !event.isPrimary) return
+    const offset = Math.max(-14, Math.min(14, (event.clientX - start.current) / 2))
+    event.currentTarget.style.setProperty('--pull', offset + 'px')
+  }
+  function activate(event) {
+    // Pointer capture keeps the click on this button even when released outside it.
+    const distance = event.detail && start.current !== null ? event.clientX - start.current : 0
+    start.current = null
+    if (Math.abs(distance) < 6 || (collapsed ? distance > 18 : distance < -18)) toggle()
+  }
+  return (
+    <button type="button" className="farm-rail-handle" aria-expanded={!collapsed}
+      aria-controls="farm-navigation" aria-label={label} title={label + ' (Ctrl+B)'}
+      onPointerDown={grab} onPointerMove={pull} onPointerCancel={() => { start.current = null }}
+      onLostPointerCapture={event => event.currentTarget.style.removeProperty('--pull')}
+      onClick={activate}>
+      <svg viewBox="0 0 24 36" width="22" height="33" fill="currentColor" aria-hidden="true">
+        <path d="M12 32V13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M12 15Q5 10 12 3Q19 10 12 15" fill="#f6d486" />
+        <path d="M12 21Q4 21 3 12Q11 13 12 21M12 28Q20 28 21 19Q13 20 12 28" />
+      </svg>
+    </button>
+  )
+}
+
 export default function AppSidebar({ mode, collapsed, toggleRail }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
@@ -183,10 +216,7 @@ export default function AppSidebar({ mode, collapsed, toggleRail }) {
   return mode !== 'drawer' ? (
     <aside id="farm-navigation" className="farm-desktop-rail">
       <Rail collapsed={collapsed} />
-      <button className="farm-rail-edge" type="button" onClick={toggleRail} aria-expanded={!collapsed}
-        aria-controls="farm-navigation" aria-label={toggleLabel} title={toggleLabel + ' (Ctrl+B)'}>
-        {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-      </button>
+      <RailHandle collapsed={collapsed} toggle={toggleRail} label={toggleLabel} />
     </aside>
   ) : (
     <dialog ref={drawer} id="farm-drawer" className="farm-drawer" aria-label={t('overview.navigation')}
