@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Field, Notice, panelClass } from '@/components/common/OperationsPage'
@@ -9,7 +10,7 @@ import { PRODUCTION_TYPES } from '@/lib/productionTypes'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 
-export default function ProductionReview() {
+export default function ProductionReview({ submissionId }) {
   const { t, i18n } = useTranslation()
   const user = useAuthStore(state => state.user)
   const branchId = useAppStore(state => state.selectedBranchId)
@@ -17,8 +18,8 @@ export default function ProductionReview() {
   const client = useQueryClient()
   const prefix = ['production-submissions', user.id]
   const source = useQuery({
-    queryKey: [...prefix, branchId],
-    queryFn: () => apiFetch('/production/submissions' + queryString({ branchId })),
+    queryKey: [...prefix, branchId, submissionId],
+    queryFn: () => apiFetch('/production/submissions' + queryString({ branchId, submissionId })),
   })
   const review = useMutation({
     mutationFn: ({ id, action, note }) => apiFetch('/production/submissions/' + id, {
@@ -36,11 +37,18 @@ export default function ProductionReview() {
     const entry = PRODUCTION_TYPES.find(item => item.id === type)
     return (i18n.language === 'bn' ? entry?.labelBn : entry?.label) || type
   }
-  if (!source.data?.submissions.length && !source.error) return null
+  if (!submissionId && !source.data?.submissions.length && !source.error) return null
 
   return <section className={panelClass + ' my-5 space-y-3'}>
-    <h2 className="text-lg font-bold">{t(supervisor ? 'ops.mySubmissions' : 'ops.productionReview')}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-lg font-bold">{t(supervisor ? 'ops.mySubmissions' : 'ops.productionReview')}</h2>
+      {submissionId && <Button size="sm" variant="outline" asChild>
+        <Link to="/dashboard/production">{t('dailyBrief.allReviews')}</Link>
+      </Button>}
+    </div>
     <Notice error={source.error?.message || review.error?.message} />
+    {submissionId && source.isPending && <Notice>{t('common.loading')}</Notice>}
+    {submissionId && source.isSuccess && !source.data.submissions.length && <Notice>{t('dailyBrief.submissionUnavailable')}</Notice>}
     <div className="divide-y divide-forest-100">
       {source.data?.submissions.map(item => <article key={item.id} className="space-y-2 py-3">
         <div className="flex flex-wrap items-start justify-between gap-3">

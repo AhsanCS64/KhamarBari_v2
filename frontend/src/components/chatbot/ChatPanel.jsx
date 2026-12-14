@@ -2,24 +2,30 @@ import { memo, useEffect, useRef, useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/store/authStore'
-import { canAccess } from '@/lib/access'
-import { Bell, ChartNoAxesCombined, ClipboardList, Lightbulb, Milk, RotateCcw, Send, Sprout, X } from 'lucide-react'
+import { canAccess, canReadDailyBrief } from '@/lib/access'
+import {
+  ArrowUp, ArrowUpRight, Bell, ChartNoAxesCombined, ChevronDown, ClipboardList, Info,
+  Lightbulb, Maximize2, MessageCircle, Milk, Minimize2, Minus, RotateCcw, Sprout, UserPlus, Users,
+} from 'lucide-react'
 import chashi from './chashi.webp'
 import { ask, askFarm, links, offline } from './client'
 import { dashboardHelp } from './farmAnswers'
 import { dated, destination, farmQuestion } from './farmQuestions'
 import FarmReport from './FarmReport'
-import './chat.css'
+import DailyBrief from '@/components/dashboard/DailyBrief'
 
 const copy = {
   en: {
     title: 'Chashi', clear: 'Clear chat', close: 'Minimize chat', send: 'Send',
-    welcome: 'Hi, I’m Chashi! What do you raise or grow? I can help you get started with KhamarBari.',
+    welcomeTitle: 'How can I help?',
+    farmTitle: 'What would you like to check?',
+    welcome: 'Explore KhamarBari or get help setting up your farm.',
     notice: 'Questions may go to Google Gemini. Leave out private details, IDs and passwords.',
     suggestions: ['How do I register?', 'I run a poultry farm', 'How many farms are registered?', 'Who developed KhamarBari?'],
     loading: 'Looking that up…', retry: 'Try again', input: 'Ask Chashi…',
     offline: 'Offline help', faq: 'Saved answer', limit: 'Request limit reached. Try later.', clearDone: 'Chat cleared',
-    assistant: 'Farm assistant', ideas: 'More questions', help: 'What can you do?',
+    assistant: 'Farm assistant', ideas: 'Suggested questions', more: 'More questions',
+    expand: 'Expand chat', shrink: 'Restore chat size', views: 'Chashi views', chat: 'Chat',
     dashboard: 'I can check your farm records, compare dates or help you start a new entry.',
     staff: 'I can check your latest updates or help you find a page. Choose a question to get started.',
     otherPeriod: 'Last 7 days', compare: 'Compare with previous period', today: 'Today',
@@ -27,12 +33,15 @@ const copy = {
   },
   bn: {
     title: 'চাষি', clear: 'চ্যাট মুছুন', close: 'চ্যাট ছোট করুন', send: 'পাঠান',
-    welcome: 'আমি চাষি! আপনার খামারে কী চাষ বা পালন করেন? খামারবাড়ি ব্যবহার শুরু করতে আমি সাহায্য করতে পারি।',
+    welcomeTitle: 'কীভাবে সাহায্য করতে পারি?',
+    farmTitle: 'খামারের কী জানতে চান?',
+    welcome: 'খামারবাড়ির সুবিধাগুলো জানুন বা খামার সেটআপে সাহায্য নিন।',
     notice: 'প্রশ্ন Google Gemini-তে যেতে পারে। ব্যক্তিগত তথ্য, এনআইডি বা পাসওয়ার্ড দেবেন না।',
     suggestions: ['কীভাবে নিবন্ধন করব?', 'আমার মুরগির খামার আছে', 'কতটি খামার নিবন্ধিত আছে?', 'কে তৈরি করেছেন?'],
     loading: 'খুঁজছি…', retry: 'আবার চেষ্টা করুন', input: 'চাষিকে জিজ্ঞেস করুন…',
     offline: 'অফলাইন সহায়তা', faq: 'সংরক্ষিত উত্তর', limit: 'অনুরোধের সীমা শেষ। পরে চেষ্টা করুন।', clearDone: 'চ্যাট মুছে ফেলা হয়েছে',
-    assistant: 'খামার সহকারী', ideas: 'আরও প্রশ্ন', help: 'কী করতে পারো?',
+    assistant: 'খামার সহকারী', ideas: 'প্রশ্নের পরামর্শ', more: 'আরও প্রশ্ন',
+    expand: 'চ্যাট বড় করুন', shrink: 'আগের আকারে ফিরুন', views: 'চাষির বিভাগ', chat: 'চ্যাট',
     dashboard: 'খামারের তথ্য দেখুন, বিভিন্ন সময়ের হিসাব তুলনা করুন বা নতুন রেকর্ড যোগ করা শুরু করুন।',
     staff: 'সর্বশেষ তথ্য দেখুন বা প্রয়োজনীয় পাতা খুঁজে নিন। শুরু করতে একটি প্রশ্ন বেছে নিন।',
     otherPeriod: 'গত ৭ দিন', compare: 'আগের সময়ের সঙ্গে তুলনা', today: 'আজ',
@@ -41,20 +50,23 @@ const copy = {
 }
 
 const icons = { overview: Bell, sales: ChartNoAxesCombined, production: Milk, summary: ClipboardList }
+const publicIcons = [UserPlus, Sprout, ChartNoAxesCombined, Users]
 
-function Ideas({ user, bn, ui, send, expanded = false }) {
-  const examples = dashboardHelp(user, bn)
-  return <>
-    <div className="kb-ideas">{examples.slice(0, 4).map(({ key, text }) => {
-      const Icon = icons[key] || Sprout
-      return <button key={text} type="button" onClick={() => send(text)}><Icon size={18} aria-hidden="true" />{text}</button>
+function Ideas({ user, bn, ui, send, dashboard, disabled, expanded }) {
+  const examples = dashboard ? dashboardHelp(user, bn) : ui.suggestions.map(text => ({ text }))
+  return <div className="kb-prompts">
+    <div className="kb-ideas">{examples.slice(0, 4).map(({ key, text }, i) => {
+      const Icon = dashboard ? icons[key] || Sprout : publicIcons[i]
+      return <button key={text} type="button" disabled={disabled} onClick={() => send(text)}>
+        <Icon size={17} aria-hidden="true" /><span>{text}</span><ArrowUpRight size={14} aria-hidden="true" />
+      </button>
     })}</div>
     {examples.length > 4 && <details className="kb-more" open={expanded}>
-      <summary>{ui.ideas}</summary>
+      <summary>{ui.more}<ChevronDown size={15} aria-hidden="true" /></summary>
       <div className="kb-options">{examples.slice(4).map(({ text }) =>
-        <button key={text} type="button" onClick={() => send(text)}>{text}</button>)}</div>
+        <button key={text} type="button" disabled={disabled} onClick={() => send(text)}>{text}</button>)}</div>
     </details>}
-  </>
+  </div>
 }
 
 // A deliberately small Markdown subset. All fragments are React text nodes.
@@ -71,7 +83,7 @@ const Turn = memo(function Turn({ turn, ui, inDashboard, onClose }) {
   const destinations = inDashboard && a
     ? [...new Set((a.routes || a.topics).map(key => destination(user, key)).filter(Boolean))]
     : []
-  return <>
+  return <div className="kb-turn">
     <p className="kb-question" dir="auto">{turn.message}</p>
     {a && <div className={a.report ? 'kb-answer kb-results' : 'kb-answer'} lang={a.language === 'bn' ? 'bn' : a.language === 'latin' ? 'bn-Latn' : 'en'}>
       {['offline', 'faq'].includes(a.mode) && <small>{ui[a.mode]}</small>}
@@ -88,33 +100,72 @@ const Turn = memo(function Turn({ turn, ui, inDashboard, onClose }) {
         const label = a.language === 'bn' && bn ? bn : en
         return url.startsWith('https:')
           ? <a key={key} href={url} target="_blank" rel="noopener noreferrer">{label}</a>
-          : <Link key={key} to={url}>{label}</Link>
+          : <Link key={key} to={url} onClick={onClose}>{label}</Link>
       })}</div>}
     </div>}
-  </>
+  </div>
 })
 
-export default function ChatPanel({ open, onClose, bn, branchId }) {
+const dailyBriefRequest = /^(?:(?:show(?: me)?|open|view)\s+)?(?:(?:my|the)\s+)?(?:daily brief|today['’]s brief)$|^(?:দৈনিক|আজকের) সারাংশ(?: দেখাও| দেখান)?$/iu
+
+export default function ChatPanel({ open, onClose, bn, branchId, view, setView }) {
+  const { t } = useTranslation()
   const ui = copy[bn ? 'bn' : 'en']
   const dashboard = useMatch('/dashboard/*')
   const user = useAuthStore(state => state.user)
+  const farmId = useAuthStore(state => state.farm?.id)
+  const canOpenBrief = Boolean(dashboard && farmId && canReadDailyBrief(user))
+  const showBrief = canOpenBrief && view === 'brief'
   const [turns, setTurns] = useState([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const [suggestions, showSuggestions] = useState(false)
   const active = useRef(null)
+  const panel = useRef(null)
   const input = useRef(null)
   const log = useRef(null)
+  const prompts = useRef(null)
+  const minimize = useRef(null)
+  const briefTab = useRef(null)
   const counter = useRef(0)
   useEffect(() => () => { active.current?.abort(); active.current = null }, [])
-  useEffect(() => { if (open) input.current?.focus({ preventScroll: true }) }, [open])
   useEffect(() => {
-    if (!open || !log.current) return
-    const questions = log.current.getElementsByClassName('kb-question')
+    if (!open) return
+    const target = panel.current?.querySelector('[data-brief-tab][aria-pressed="true"]') ||
+      (window.matchMedia('(pointer: coarse)').matches ? minimize : input).current
+    target?.focus({ preventScroll: true })
+  }, [open])
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const node = panel.current
+    if (!open || !viewport || !node) return
+    function fitViewport() {
+      const inset = viewport.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0
+      node.style.setProperty('--kb-keyboard-inset', inset + 'px')
+    }
+    fitViewport()
+    viewport.addEventListener('resize', fitViewport)
+    viewport.addEventListener('scroll', fitViewport)
+    return () => {
+      viewport.removeEventListener('resize', fitViewport)
+      viewport.removeEventListener('scroll', fitViewport)
+    }
+  }, [open])
+  useEffect(() => {
+    if (!open || showBrief || !log.current) return
+    const questions = log.current.getElementsByClassName('kb-turn')
     const latest = questions[questions.length - 1]
     // Keep the beginning of a long reply visible. Short replies scroll to the end.
     log.current.scrollTop = latest ? latest.offsetTop - 12 : 0
-  }, [open, turns, busy, status])
+  }, [open, turns, busy, status, expanded, showBrief])
+  useEffect(() => {
+    if (open && suggestions && !showBrief) {
+      const first = prompts.current?.querySelector('button')
+      first?.focus()
+    }
+  }, [open, suggestions, showBrief])
 
   function clear() {
     active.current?.abort()
@@ -123,12 +174,21 @@ export default function ChatPanel({ open, onClose, bn, branchId }) {
     setDraft('')
     setBusy(false)
     setStatus('clearDone')
-    input.current?.focus()
+    showSuggestions(false)
+    if (window.matchMedia('(pointer: coarse)').matches) log.current?.focus({ preventScroll: true })
+    else input.current?.focus({ preventScroll: true })
   }
 
   async function send(raw, retry = false) {
     const message = raw.trim()
     if (active.current || !message || message.length > 500) return
+    if (canOpenBrief && dailyBriefRequest.test(message.normalize('NFC').replace(/[?!।.]+$/u, '').trim())) {
+      setDraft('')
+      showSuggestions(false)
+      setView('brief')
+      briefTab.current?.focus({ preventScroll: true })
+      return
+    }
     const history = retry ? turns.slice(0, -1) : turns.slice(-11)
     const question = user && farmQuestion(message, history, user)
     const turn = { message, id: ++counter.current }
@@ -140,7 +200,10 @@ export default function ChatPanel({ open, onClose, bn, branchId }) {
     if (!retry) setDraft('')
     setStatus('')
     setBusy(true)
-    input.current?.focus({ preventScroll: true })
+    showSuggestions(false)
+    if (window.matchMedia('(pointer: coarse)').matches && document.activeElement !== input.current) {
+      log.current?.focus({ preventScroll: true })
+    } else input.current?.focus({ preventScroll: true })
     try {
       const answer = question
         ? await askFarm(question, branchId, message, bn, request.signal)
@@ -165,37 +228,62 @@ export default function ChatPanel({ open, onClose, bn, branchId }) {
   const query = latest?.question
   const followUps = query && query.sections.every(key => dated.has(key))
     ? [query.period === 'seven' ? ui.today : ui.otherPeriod, ...(!query.compareTo ? [ui.compare] : [])] : []
-  return <section className={dashboard ? 'kb-chat kb-dashboard' : 'kb-chat'} role="dialog" aria-labelledby="kb-title"
+  return <section ref={panel} className="kb-chat" data-expanded={expanded} role="dialog" aria-labelledby="kb-title"
     onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
     <header>
-      <img src={chashi} alt="" width="52" height="52" />
-      <h2 id="kb-title">{ui.title}{dashboard && <span>{ui.assistant}</span>}</h2>
-      <button type="button" onClick={clear} aria-label={ui.clear} title={ui.clear}><RotateCcw size={18} /></button>
-      <button type="button" onClick={onClose} aria-label={ui.close} title={ui.close}><X size={21} /></button>
+      <img className="kb-avatar" src={chashi} alt="" width="43" height="43" />
+      <div className="kb-identity"><h2 id="kb-title">{ui.title}</h2><p>{ui.assistant}</p></div>
+      {!showBrief && <button type="button" onClick={clear} disabled={!turns.length && !draft}
+        aria-label={ui.clear} title={ui.clear}><RotateCcw size={17} /></button>}
+      <button type="button" className="kb-expand" aria-label={expanded ? ui.shrink : ui.expand} title={expanded ? ui.shrink : ui.expand}
+        onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>
+      <button type="button" ref={minimize} onClick={onClose} aria-label={ui.close} title={ui.close}><Minus size={21} /></button>
     </header>
-    <div className="kb-log" role="log" aria-live="polite" aria-relevant="additions text" ref={log} tabIndex={0}>
-      <p className="kb-answer">{!dashboard ? ui.welcome : canAccess(user, 'overview') ? ui.dashboard : ui.staff}</p>
-      {!dashboard && !turns.length && <div className="kb-options">{ui.suggestions.map(question =>
-        <button type="button" key={question} onClick={() => send(question)}>{question}</button>)}</div>}
-      {turns.map(turn => <Turn key={turn.id} turn={turn} ui={ui} inDashboard={Boolean(dashboard)} onClose={onClose} />)}
-      {dashboard && (!turns.length || latest?.help) && <Ideas user={user} bn={bn} ui={ui} send={send} expanded={latest?.help} />}
-      {dashboard && followUps.length > 0 && <div className="kb-options">{followUps.map(text =>
-        <button key={text} type="button" onClick={() => send(text)}>{text}</button>)}</div>}
-      {busy && <p role="status">{ui.loading}</p>}
-      {status === 'farmRetry' && <p role="status">{ui.failure}</p>}
-      {['retry', 'farmRetry'].includes(status) ? <button type="button" className="kb-retry" onClick={() => send(turns.at(-1).message, true)}>{ui.retry}</button>
-        : status && <p role="status">{ui[status]}</p>}
+    {canOpenBrief && <div className="kb-views" role="group" aria-label={ui.views}>
+      <button type="button" aria-pressed={!showBrief} onClick={() => setView('chat')}>
+        <MessageCircle size={16} aria-hidden="true" />{ui.chat}
+      </button>
+      <button type="button" data-brief-tab ref={briefTab} aria-pressed={showBrief} onClick={() => setView('brief')}>
+        <ClipboardList size={16} aria-hidden="true" />{t('dailyBrief.chatTab')}
+      </button>
+    </div>}
+    {showBrief && <div className="kb-brief-view" tabIndex={0} aria-label={t('dailyBrief.chatTab')}>
+      <DailyBrief embedded onOpenRecord={onClose} />
+    </div>}
+    <div className="kb-chat-view" hidden={showBrief}>
+      <div className="kb-log" role="log" aria-live="polite" aria-relevant="additions text" ref={log} tabIndex={0}>
+        {!turns.length && <div className="kb-welcome">
+          <img src={chashi} alt="" width="76" height="76" />
+          <h3>{dashboard ? ui.farmTitle : ui.welcomeTitle}</h3>
+          <p>{!dashboard ? ui.welcome : canAccess(user, 'overview') ? ui.dashboard : ui.staff}</p>
+        </div>}
+        {turns.map(turn => <Turn key={turn.id} turn={turn} ui={ui} inDashboard={Boolean(dashboard)} onClose={onClose} />)}
+        {(!turns.length || latest?.help || suggestions) && <div id="kb-prompts" ref={prompts}>
+          <Ideas user={user} bn={bn} ui={ui} send={send} dashboard={dashboard} disabled={busy} expanded={latest?.help} />
+        </div>}
+        {dashboard && followUps.length > 0 && <div className="kb-options">{followUps.map(text =>
+          <button key={text} type="button" disabled={busy} onClick={() => send(text)}>{text}</button>)}</div>}
+        {busy && <p className="kb-status" role="status"><span className="kb-loading" aria-hidden="true"><i /><i /><i /></span>{ui.loading}</p>}
+        {status === 'farmRetry' && <p className="kb-status" role="status">{ui.failure}</p>}
+        {['retry', 'farmRetry'].includes(status) ? <button type="button" className="kb-retry" onClick={() => send(turns.at(-1).message, true)}>{ui.retry}</button>
+          : status && <p className="kb-status" role="status">{ui[status]}</p>}
+      </div>
+      <footer>
+        <form onSubmit={e => { e.preventDefault(); send(draft) }}>
+          {!!turns.length && !latest?.help && <button type="button" className="kb-hint" aria-label={ui.ideas} title={ui.ideas}
+            aria-expanded={suggestions} aria-controls={suggestions ? 'kb-prompts' : undefined}
+            disabled={busy} onClick={() => showSuggestions(!suggestions)}><Lightbulb size={19} /></button>}
+          <textarea rows={1} ref={input} autoComplete="off" maxLength={500} value={draft} dir="auto"
+            aria-describedby="kb-notice" aria-label={ui.input} placeholder={ui.input} onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => {
+              if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return
+              e.preventDefault()
+              e.currentTarget.form.requestSubmit()
+            }} />
+          <button type="submit" disabled={busy || !draft.trim()} aria-label={ui.send} title={ui.send}><ArrowUp size={20} /></button>
+        </form>
+        <p id="kb-notice"><Info size={13} aria-hidden="true" />{ui.notice}</p>
+      </footer>
     </div>
-    <footer>
-      <p id="kb-notice">{ui.notice}</p>
-      <form onSubmit={e => { e.preventDefault(); send(draft) }}>
-        {dashboard && <button type="button" className="kb-hint" aria-label={ui.ideas} title={ui.ideas}
-          disabled={busy} onClick={() => send(ui.help)}><Lightbulb size={19} /></button>}
-        <input type="text" ref={input} autoComplete="off" maxLength={500} value={draft} dir="auto"
-          aria-describedby="kb-notice" aria-label={ui.input} placeholder={ui.input} onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && e.nativeEvent.isComposing) e.preventDefault() }} />
-        <button type="submit" disabled={busy || !draft.trim()} aria-label={ui.send}><Send size={18} /></button>
-      </form>
-    </footer>
   </section>
 }

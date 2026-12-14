@@ -8,6 +8,8 @@ import { PRODUCTION_UNITS } from './productionRules.js'
 import { cropDate } from './cropRecords.js'
 import { objectId } from './recordFilters.js'
 
+export const productionReviewRoles = ['owner', 'admin', 'manager', 'production_manager']
+
 export async function submitProduction(req, res, next) {
   try {
     const data = productionInput.parse(req.body)
@@ -36,7 +38,9 @@ export async function listSubmissions(req, res, next) {
   try {
     const filter = submissionScope(req.user)
     const branchId = objectId.optional().parse(req.query.branchId)
+    const submissionId = objectId.optional().parse(req.query.submissionId)
     if (!filter.branchId && branchId) filter.branchId = branchId
+    if (submissionId) filter._id = submissionId
     const submissions = await ProductionSubmission.find(filter).sort({ createdAt: -1, _id: -1 }).limit(100).lean()
     res.json({ submissions })
   } catch (error) { next(error) }

@@ -1,6 +1,7 @@
 import { checkBranch, scoped, reject } from './herdRecords.js'
 import { z } from 'zod'
 import { Inventory } from '../models/Inventory.js'
+import { objectId } from './recordFilters.js'
 
 const movementSchema = z.object({
   itemId: z.string().min(1),
@@ -29,8 +30,10 @@ const createSchema = z.object({
 export async function listInventory(req, res, next) {
   try {
     const { branchId, category, search } = req.query
+    const itemId = objectId.optional().parse(req.query.itemId)
     const filter = scoped(req.user)
     if (!filter.branchId && branchId) filter.branchId = branchId
+    if (itemId) filter._id = itemId
 
     if (category) filter.category = category
     if (search) {

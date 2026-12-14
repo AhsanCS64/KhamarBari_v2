@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
@@ -188,6 +188,8 @@ function UpcomingOutput({ plans, branches, onRemove, busy }) {
 
 export default function OrderTrackerPage() {
   const { t } = useTranslation()
+  const [params] = useSearchParams()
+  const orderId = params.get('order')
   const user = useAuthStore(state => state.user)
   const branchId = useAppStore(state => state.selectedBranchId)
   const [filter, setFilter] = useState('all')
@@ -214,13 +216,13 @@ export default function OrderTrackerPage() {
     },
   })
   const term = search.trim().toLowerCase()
-  const orders = (source.data?.orders || []).filter(row => !term ||
+  const orders = (source.data?.orders || []).filter(row => orderId ? row.id === orderId : !term ||
     [row.reference, row.buyer, branches.find(b => b.id === row.branchId)?.name,
       ...row.items.map(item => orderName(t, item.product, item.cropName))]
       .some(value => value?.toLowerCase().includes(term)))
   const counts = { all: orders.length, on_track: 0, late: 0, unknown: 0, ready: 0 }
   for (const order of orders) counts[order.status]++
-  const rows = orders.filter(row => filter === 'all' || row.status === filter)
+  const rows = orders.filter(row => orderId || filter === 'all' || row.status === filter)
     .sort((a, b) => statusOrder[a.status] - statusOrder[b.status] || a.readyBy.localeCompare(b.readyBy))
   const planningDate = source.data?.today
   const canPlan = canPlanOutput(user)
@@ -245,8 +247,9 @@ export default function OrderTrackerPage() {
     </>} />
     <Notice error={source.error?.message || action.error?.message} />
     <section className="tracker-panel tracker-tools">
-      <Input type="search" aria-label={t('ops.searchTracker')} placeholder={t('ops.searchTracker')}
-        value={search} onChange={event => setSearch(event.target.value)} />
+      {orderId ? <Button variant="outline" asChild><Link to="/dashboard/tracker">{t('dailyBrief.allOrders')}</Link></Button>
+        : <Input type="search" aria-label={t('ops.searchTracker')} placeholder={t('ops.searchTracker')}
+          value={search} onChange={event => setSearch(event.target.value)} />}
       <Button variant="outline" disabled={source.isFetching} onClick={() => source.refetch()}>
         <RefreshCw size={15} />{t('ops.refreshTracker')}
       </Button>
@@ -276,13 +279,13 @@ export default function OrderTrackerPage() {
     </section>}
     {source.isPending && <Notice>{t('common.loading')}</Notice>}
     {source.isSuccess && <>
-      <StatusFilters counts={counts} filter={filter} setFilter={setFilter} />
+      {!orderId && <StatusFilters counts={counts} filter={filter} setFilter={setFilter} />}
       <span className="sr-only" role="status">{t('ops.activeOrders', { count: rows.length })}</span>
       {rows.length === 0 ? <div className="tracker-empty">
         <Clock3 size={24} aria-hidden="true" />
-        <p>{t(term ? 'ops.noMatches' : 'ops.noForecasts')}</p>
-        {term && <Button variant="outline" onClick={() => setSearch('')}>{t('ops.clearSearch')}</Button>}
-        {filter !== 'all' && <Button variant="outline" onClick={() => setFilter('all')}>{t('ops.allStatuses')}</Button>}
+        <p>{t(orderId ? 'dailyBrief.orderUnavailable' : term ? 'ops.noMatches' : 'ops.noForecasts')}</p>
+        {!orderId && term && <Button variant="outline" onClick={() => setSearch('')}>{t('ops.clearSearch')}</Button>}
+        {!orderId && filter !== 'all' && <Button variant="outline" onClick={() => setFilter('all')}>{t('ops.allStatuses')}</Button>}
       </div> : <Timeline rows={rows} today={source.data.today} branches={branches} busy={action.isPending}
         onStart={canManage ? id => action.mutate({ url: '/orders/' + id + '/actions', body: { action: 'start' } }) : null}
         onReady={canPlan ? id => action.mutate({ url: '/orders/' + id + '/actions', body: { action: 'ready' } }) : null} />}
