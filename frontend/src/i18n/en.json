@@ -6,30 +6,34 @@
     "stillView": "Still view",
     "headline": "Your farm,",
     "highlight": "in focus.",
-    "intro": "Keep livestock, production, expenses and people in one workspace, from the first entry of the day to your end-of-month reports.",
+    "intro": "Track your animals, harvests, team and money in one place. See what changed today and plan tomorrow’s work.",
     "createFarm": "Create a farm account",
     "create": "Create account",
     "signIn": "Sign in",
     "explore": "Explore features",
     "scene": "Animated farm",
     "sceneIntro": "Explore the illustrated pasture. Select an animal or change the light to see the scene respond.",
-    "records": "Inside the workspace",
-    "recordsIntro": "Keep records for each branch and review the details of a day’s work.",
+    "records": "A week on the farm",
+    "recordsIntro": "Pick a task to see how your daily records build a picture of the week.",
     "livestock": {
       "title": "Livestock & production",
-      "body": "Keep animal profiles, assign enclosures and record what your farm produces."
+      "body": "Keep animal profiles, assign enclosures and record what your farm produces.",
+      "metric": "Milk collected"
     },
     "supplies": {
       "title": "Stock & supplies",
-      "body": "Record incoming and outgoing stock and review each item’s movement history."
+      "body": "Record incoming and outgoing stock and review each item’s movement history.",
+      "metric": "Feed in stock"
     },
     "people": {
       "title": "People & payroll",
-      "body": "Keep worker details, mark attendance and record payments by branch."
+      "body": "Keep worker details, mark attendance and record payments by branch.",
+      "metric": "Workers present"
     },
     "finance": {
       "title": "Sales & expenses",
-      "body": "Log sales and expenses, then review income and spending in your reports."
+      "body": "Log sales and expenses, then review income and spending in your reports.",
+      "metric": "Daily sales"
     },
     "team": "Meet the team",
     "loginIntro": "Sign in with the mobile number registered to your farm.",
@@ -43,7 +47,13 @@
     "continue": "Continue",
     "logoFormat": "Choose a PNG or JPG image.",
     "logoRead": "The image could not be read. Please choose it again.",
-    "recovery": "Contact your farm administrator for help regaining access to your account."
+    "recovery": "Contact your farm administrator for help regaining access to your account.",
+    "week": "Sat Sun Mon Tue Wed Thu Fri",
+    "sample": "Sample data",
+    "daylight": "Switch to daylight",
+    "sunset": "Switch to sunset",
+    "pause": "Pause landscape",
+    "resume": "Resume landscape"
   },
   "brand": {
     "name": "KhamarBari",

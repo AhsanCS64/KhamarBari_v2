@@ -15,7 +15,7 @@
 .public-footer { border-top: 1px solid #d9ded1; }
 .footer-inner { padding-block: 2rem; }
 .footer-inner small { color: #596553; }
-@media(max-width: 760px) {
+@media(max-width: 960px) {
  .public-bar-inner { min-height: 64px; gap: .5rem; }
  .public-menu { display: grid; place-items: center; width: 40px; height: 40px; }
  .public-links, .public-actions > a { display: none; }
