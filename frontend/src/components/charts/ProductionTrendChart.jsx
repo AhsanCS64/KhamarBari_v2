@@ -1,167 +1,79 @@
-import { useMemo } from 'react'
-import {
-  Area,
-  ComposedChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-  Legend,
-} from 'recharts'
-import { Droplets, Egg } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ChartColumn, ChartLine } from 'lucide-react'
+import { Area, Bar, ComposedChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { productionSeries } from '@/lib/productionSeries'
+import SproutLoader from '@/components/common/SproutLoader'
 
-export default function ProductionTrendChart({ data = [] }) {
-  // Compute totals dynamically from data
-  const { totalMilk, totalEggs } = useMemo(() => {
-    let milk = 0
-    let eggs = 0
-    data.forEach((d) => {
-      milk += Number(d.milk || 0)
-      eggs += Number(d.eggs || 0)
-    })
-    return { totalMilk: milk, totalEggs: eggs }
-  }, [data])
-
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (!active || !payload || !payload.length) return null
-
-    const milkVal = Number(payload.find((p) => p.dataKey === 'milk')?.value || 0)
-    const eggsVal = Number(payload.find((p) => p.dataKey === 'eggs')?.value || 0)
-
-    return (
-      <div className="rounded-xl border border-forest-100 bg-white/95 p-3.5 shadow-xl backdrop-blur-md text-xs min-w-[160px]">
-        <p className="font-bold text-forest-950 pb-1.5 border-b border-forest-100/70 mb-2">{label}</p>
-        <div className="space-y-1.5 font-mono">
-          <div className="flex items-center justify-between text-emerald-800">
-            <span className="flex items-center gap-1.5 font-sans font-medium text-forest-700">
-              <Droplets className="h-3.5 w-3.5 text-emerald-600" />
-              Milk:
-            </span>
-            <span className="font-bold">{milkVal.toLocaleString()} L</span>
-          </div>
-          <div className="flex items-center justify-between text-amber-800">
-            <span className="flex items-center gap-1.5 font-sans font-medium text-forest-700">
-              <Egg className="h-3.5 w-3.5 text-amber-600" />
-              Eggs:
-            </span>
-            <span className="font-bold">{eggsVal.toLocaleString()} pcs</span>
-          </div>
+export default function ProductionTrendChart({ query, config, label, dateFrom, dateTo, fmt }) {
+  const { t, i18n } = useTranslation()
+  const [bars, setBars] = useState(false)
+  const [yieldMode, setYieldMode] = useState(false)
+  if (!config) return null
+  const meat = config.hasMeatYield && yieldMode
+  const a = key => t('production.' + key)
+  const { points, value, count, interval } = productionSeries(query.data || [], config.id, dateFrom, dateTo, meat)
+  const recorded = points.filter(point => point.count)
+  const peak = recorded.reduce((best, row) => !best || row.quantity > best.quantity ? row : best, null)
+  const unit = meat ? 'kg' : config.unit
+  const color = config.id === 'egg' ? '#b86a0b' : config.color
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, {
+    timeZone: 'UTC', year: 'numeric', month: interval === 'yearly' ? undefined : 'short',
+    day: interval === 'daily' ? 'numeric' : undefined,
+  })
+  const dateLabel = date => dateFormat.format(new Date(date))
+  const axisFormat = new Intl.NumberFormat(i18n.language, { notation: 'compact', maximumFractionDigits: 2 })
+  const axisDate = new Intl.DateTimeFormat(i18n.language, { timeZone: 'UTC', day: 'numeric', month: 'short' })
+  const ticks = { fill: '#526859', fontSize: 11 }
+  const metric = meat ? a('meatYield') : label
+  return <section className="prod-panel prod-trend">
+    <div className="prod-row">
+      <h2>{a('trend')} · {label}</h2>
+      <div className="prod-row">
+        {config.hasMeatYield && <div className="prod-toggle">
+          <button aria-pressed={!yieldMode} onClick={() => setYieldMode(false)}>{a('quantity')}</button>
+          <button aria-pressed={yieldMode} onClick={() => setYieldMode(true)}>{a('meatYield')}</button>
+        </div>}
+        <div className="prod-toggle">
+          <button aria-pressed={!bars} aria-label={a('lineChart')} title={a('lineChart')} onClick={() => setBars(false)}><ChartLine size={17} /></button>
+          <button aria-pressed={bars} aria-label={a('barChart')} title={a('barChart')} onClick={() => setBars(true)}><ChartColumn size={17} /></button>
         </div>
       </div>
-    )
-  }
-
-  return (
-    <div className="space-y-3">
-      {/* Dynamic Summary Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-xl bg-forest-50/50 border border-forest-100/70 text-xs">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-100 text-emerald-800">
-              <Droplets className="h-4 w-4" />
-            </span>
-            <div>
-              <span className="block text-[10px] uppercase font-bold text-forest-500">14-Day Milk Total</span>
-              <span className="font-mono font-bold text-emerald-800">{totalMilk.toLocaleString()} Litres</span>
-            </div>
-          </div>
-
-          <div className="h-6 w-px bg-forest-200/60" />
-
-          <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-100 text-amber-800">
-              <Egg className="h-4 w-4" />
-            </span>
-            <div>
-              <span className="block text-[10px] uppercase font-bold text-forest-500">14-Day Egg Total</span>
-              <span className="font-mono font-bold text-amber-800">{totalEggs.toLocaleString()} Eggs</span>
-            </div>
-          </div>
-        </div>
-
-        <span className="text-[11px] font-semibold text-forest-600 bg-white px-2.5 py-1 rounded-md border border-forest-100">
-          Daily Log Window: 14 Days
-        </span>
-      </div>
-
-      <ResponsiveContainer width="100%" height={280}>
-        <ComposedChart data={data} margin={{ top: 14, right: 10, bottom: 0, left: -10 }}>
-          <defs>
-            <linearGradient id="dashboardMilkArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
-              <stop offset="90%" stopColor="#10b981" stopOpacity={0.02} />
-            </linearGradient>
-            <linearGradient id="dashboardEggArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#f59e0b" stopOpacity={0.25} />
-              <stop offset="90%" stopColor="#f59e0b" stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8d8" vertical={false} opacity={0.7} />
-
-          <XAxis
-            dataKey="date"
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            tick={{ fill: '#526859', fontSize: 11, fontWeight: 500 }}
-          />
-
-          <YAxis
-            yAxisId="milk"
-            tickLine={false}
-            axisLine={false}
-            width={48}
-            tick={{ fill: '#10b981', fontSize: 10, fontWeight: 500 }}
-            tickFormatter={(v) => `${v >= 1000 ? `${v / 1000}k` : v} L`}
-          />
-
-          <YAxis
-            yAxisId="eggs"
-            orientation="right"
-            tickLine={false}
-            axisLine={false}
-            width={48}
-            tick={{ fill: '#f59e0b', fontSize: 10, fontWeight: 500 }}
-            tickFormatter={(v) => `${v >= 1000 ? `${v / 1000}k` : v}`}
-          />
-
-          <Tooltip content={<CustomTooltip />} />
-
-          <Legend
-            wrapperStyle={{ fontSize: 11, paddingTop: 6 }}
-            iconType="circle"
-            iconSize={7}
-            align="right"
-            verticalAlign="top"
-          />
-
-          <Area
-            yAxisId="milk"
-            type="monotone"
-            dataKey="milk"
-            name="Milk Output (L)"
-            stroke="#10b981"
-            strokeWidth={3}
-            fill="url(#dashboardMilkArea)"
-            activeDot={{ r: 6, strokeWidth: 3, stroke: '#fff', fill: '#10b981' }}
-            animationDuration={900}
-          />
-          <Line
-            yAxisId="eggs"
-            type="monotone"
-            dataKey="eggs"
-            name="Egg Collection (pcs)"
-            stroke="#f59e0b"
-            strokeWidth={2.5}
-            dot={{ r: 3, strokeWidth: 2, fill: '#fff', stroke: '#f59e0b' }}
-            activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff', fill: '#f59e0b' }}
-            animationDuration={900}
-          />
-        </ComposedChart>
-      </ResponsiveContainer>
     </div>
-  )
+    {query.error ? <p role="alert">{query.error.message}</p> : query.isPending ? <SproutLoader label={t('common.loading')} /> :
+      !points.length ? <p className="py-10 text-center">{metric} · {a('noMatches')}</p> : <>
+        <div className="prod-summary">
+          <div>{config.id === 'weight' ? t('animalPicker.averageWeight') : meat ? metric : a('total')}<strong>{fmt(value, unit)}</strong></div>
+          <div>{a('peak')} · {dateLabel(peak.date)}<strong>{fmt(peak.quantity, unit)}</strong></div>
+          <div>{a('records')}<strong>{fmt(count)}</strong></div>
+          <div>{a(interval)} · {a('periods')}<strong>{fmt(recorded.length)} / {fmt(points.length)}</strong></div>
+        </div>
+        <ResponsiveContainer width="100%" height={245}>
+          <ComposedChart data={points} margin={{ top: 10, right: 16, bottom: 5, left: 0 }} accessibilityLayer>
+            <defs><linearGradient id="productionShade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.26} />
+              <stop offset="100%" stopColor={color} stopOpacity={0.015} />
+            </linearGradient></defs>
+            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#dce7df" />
+            <XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} tick={ticks}
+              tickFormatter={date => interval === 'daily' ? axisDate.format(new Date(date)) : dateLabel(date)} />
+            <YAxis width={48} tickLine={false} axisLine={false} tick={ticks} tickFormatter={axisFormat.format}
+              allowDecimals={unit !== 'head' && unit !== 'pcs'} />
+            <Tooltip filterNull={false} cursor={{ stroke: color, fill: '#245c3a0d' }}
+              content={({ active, payload }) => {
+                const point = payload?.[0]?.payload
+                if (!active || !point) return null
+                return <div className="rounded-xl border border-forest-100 bg-white p-3 text-xs shadow-md">
+                  {dateLabel(point.date)}
+                  <strong className="block">{metric} · {point.count ? fmt(point.quantity, unit) : a('noEntry')}</strong>
+                  {point.count > 0 && <span>{a('records')} · {fmt(point.count)}</span>}
+                </div>
+              }} />
+            {bars ? <Bar name={metric} dataKey="quantity" maxBarSize={48} radius={[5,5,0,0]} fill={color} isAnimationActive={false} />
+              : <Area name={metric} dataKey="quantity" stroke={color} strokeWidth={2.6} fill="url(#productionShade)"
+                dot={{ r: points.length > 40 ? 2 : 4, fill: color, stroke: 'white', strokeWidth: 1 }} isAnimationActive={false} />}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </>}
+  </section>
 }

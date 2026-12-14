@@ -57,7 +57,7 @@ export async function listProduction(req, res, next) {
       const habitats = await Enclosure.find({ ...scoped(req.user), name: match }, '_id').lean()
       filter.$or = [
         { animalName: match }, { enclosureName: match }, { notes: match }, { recorder: match },
-        { cropName: match }, { cropFieldName: match },
+        { cropName: match }, { cropFieldName: match }, { meatType: match }, { speciesId: match },
         { enclosureId: { $in: habitats.map(row => row._id) } },
       ]
     }
@@ -68,6 +68,8 @@ export async function listProduction(req, res, next) {
         { $group: {
           _id: summary === 'trend' ? '$date' : '$type',
           quantity: { $sum: '$quantity' },
+          meatYieldKg: { $sum: '$meatYieldKg' },
+          yieldCount: { $sum: { $cond: [{ $isNumber: '$meatYieldKg' }, 1, 0] } },
           count: { $sum: 1 },
         } },
       ])

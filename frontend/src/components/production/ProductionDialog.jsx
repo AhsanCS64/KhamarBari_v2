@@ -143,6 +143,8 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
         ? await apiFetch('/production/submissions', { method: 'POST', body: JSON.stringify(payload) }).then(() => ({ error: null }))
         : editing ? await updateProduction(editing.id, payload) : await createProduction(payload)
       if (result.error) return setServerError(result.error)
+      queryClient.invalidateQueries({ queryKey: ['production-records', farmId] })
+      queryClient.invalidateQueries({ queryKey: ['order-tracker'] })
       queryClient.invalidateQueries({ queryKey: ['animal-search', farmId] })
       queryClient.invalidateQueries({ queryKey: ['livestock-habitats', farmId] })
       queryClient.invalidateQueries({ queryKey: ['sale-stock', farmId] })

@@ -3,7 +3,7 @@ import test from 'node:test'
 import mongoose from 'mongoose'
 import { listAnimals } from '../src/controllers/animalController.js'
 import { listEnclosures } from '../src/controllers/enclosureController.js'
-import { createProduction, deleteProduction } from '../src/controllers/productionController.js'
+import { createProduction, deleteProduction, listProduction } from '../src/controllers/productionController.js'
 import { createSale, updateSale } from '../src/controllers/saleController.js'
 import { Animal } from '../src/models/Animal.js'
 import { Branch } from '../src/models/Branch.js'
@@ -26,6 +26,24 @@ async function request(handler, options) {
   await handler({ user, params: {}, ...options }, response, error => { throw error })
   return result
 }
+
+test('production trend scopes fish yield and headcount by branch, dates and literal search', async t => {
+  t.mock.method(Enclosure, 'find', () => ({ lean: async () => [] }))
+  t.mock.method(Production, 'aggregate', async ([{ $match }, { $group }]) => {
+    assert.equal($match.branchId, branchId)
+    assert.equal($match.farmId, farmId)
+    assert.equal($match.type, 'slaughter')
+    assert.deepEqual($match.date, { $gte: date, $lte: '2026-12-14' })
+    assert.ok($match.$or.some(filter => filter.meatType?.$regex === 'fish'))
+    assert.equal($group._id, '$date')
+    assert.equal($group.quantity.$sum, '$quantity')
+    assert.equal($group.meatYieldKg.$sum, '$meatYieldKg')
+    return []
+  })
+  await request(listProduction, { query: {
+    summary: 'trend', search: 'fish', type: 'slaughter', dateFrom: date, dateTo: '2026-12-14',
+  } })
+})
 
 test('the animal register combines literal breed search with health and assigned branch', async t => {
   t.mock.method(Animal, 'countDocuments', async filter => {
