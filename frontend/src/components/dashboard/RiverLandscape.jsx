@@ -14,6 +14,9 @@ function RiverScene({ light }) {
   return (
     <svg viewBox="0 0 900 300" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
       <defs>
+        <filter id="delta-twilight" colorInterpolationFilters="sRGB">
+          <feColorMatrix values=".38 0 0 0 .01  0 .45 0 0 .04  0 .18 .48 0 .14  0 0 0 1 0" />
+        </filter>
         <linearGradient id="delta-water" x2="0" y2="1">
           <stop stopColor="var(--river-top)" /><stop offset="1" stopColor="var(--river-bottom)" />
         </linearGradient>
@@ -42,7 +45,7 @@ function RiverScene({ light }) {
       </defs>
 
       {night ? <g fill="#fff4ce">
-        {Array.from({ length: 35 }, (_, i) => <circle key={i} cx={210 + i * 173 % 690} cy={8 + i * i * 7 % 99} r={.9 + i % 3 * .5} />)}
+        {Array.from({ length: 35 }, (_, i) => <circle key={i} cx={210 + i * 137 % 690} cy={8 + (i * i * 7 + i * 31) % 99} r={.9 + i % 3 * .5} />)}
         <circle cx="540" cy="69" r="60" opacity=".09" />
         <path d="M550 31a39 39 0 1 0 28 59 38 38 0 0 1-28-59" />
       </g> : <g className="river-sun">

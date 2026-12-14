@@ -176,7 +176,7 @@
 @media (max-width: 767px) {
   .farm-dashboard { padding: 13px 13px 25px; }
   .farm-hero { min-height: 203px; }
-  .farm-hero-content { max-width: 95%; padding: 21px; }
+  .farm-hero-content { max-width: 100%; padding: 21px; }
   .farm-date { font-size: 9px; letter-spacing: .07em; }
   .farm-section-head { margin-top: 17px; }
   .farm-panel-head { gap: 8px; }
