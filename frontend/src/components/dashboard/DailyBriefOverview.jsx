@@ -51,30 +51,38 @@ function Metric({ metric, data, t, date, amount, money, signedPercent, onOpenRec
   const maximum = Math.max(1, ...metric.history.map(day => day.value ?? 0))
   const change = metric.change
   const Direction = change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : ArrowRight
-  const hasHistory = metric.history.some(day => day.value !== null)
+  const lastRecorded = metric.history.findLast(day => day.value !== null)
+  const hasYesterday = metric.yesterday !== null
+  const headlineIsToday = !hasYesterday && metric.today !== null
+  const headline = hasYesterday ? { date: data.yesterday, value: metric.yesterday }
+    : headlineIsToday ? { date: data.today, value: metric.today } : lastRecorded
+  const headlineLabel = hasYesterday ? 'yesterday' : headlineIsToday ? 'todaySoFarLabel' : 'lastRecorded'
+  const missingComparison = metric.previous === null && !hasYesterday
+    ? t('dailyBrief.missingComparisonBoth', { earlier: date(data.previous), later: date(data.yesterday) })
+    : t('dailyBrief.missingComparisonDay', { date: date(hasYesterday ? data.previous : data.yesterday) })
   const href = metric.key === 'sales' ? '/dashboard/sales'
     : '/dashboard/production?' + new URLSearchParams({
-      date: metric.yesterday === null ? data.today : data.yesterday,
+      date: headline?.date ?? data.today,
       ...(['milk', 'egg', 'harvest'].includes(metric.key) && { type: metric.key }),
     })
   return <article className="daily-brief-metric">
     <Link to={href} onClick={onOpenRecord} className="daily-brief-metric-title">
       {title}<ArrowUpRight size={15} aria-hidden="true" />
     </Link>
-    <div className="daily-brief-metric-value"><strong>{format(metric.yesterday)}</strong>
-      <span>{t('dailyBrief.yesterday', { date: date(data.yesterday) })}</span>
-    </div>
+    {headline && <div className="daily-brief-metric-value"><strong>{format(headline.value)}</strong>
+      <span>{t('dailyBrief.' + headlineLabel, { date: date(headline.date) })}</span>
+    </div>}
     {change !== null && <p className="daily-brief-delta" data-direction={Math.sign(change)}>
       <Direction size={14} aria-hidden="true" />
       {change === 0 ? t('dailyBrief.unchanged') : metric.percent !== null
         ? signedPercent(metric.percent)
         : t('dailyBrief.fromZero')}
     </p>}
-    <p className="daily-brief-previous">{t('dailyBrief.previous', { date: date(data.previous), value: format(metric.previous) })}</p>
-    {change === null && metric.yesterday !== null && metric.previous !== null && <p className="daily-brief-previous">
-      {t('dailyBrief.differentBranches')}
-    </p>}
-    {hasHistory && <details className="daily-brief-history">
+    {hasYesterday && metric.previous !== null ? <>
+      <p className="daily-brief-previous">{t('dailyBrief.previous', { date: date(data.previous), value: format(metric.previous) })}</p>
+      {change === null && <p className="daily-brief-previous">{t('dailyBrief.differentBranches')}</p>}
+    </> : <p className="daily-brief-previous">{missingComparison}</p>}
+    {lastRecorded && <details className="daily-brief-history">
       <summary>
         <span>{t('dailyBrief.completedDays')} <ChevronDown size={13} aria-hidden="true" /></span>
         <ul className="daily-brief-trend" aria-hidden="true">
@@ -87,7 +95,9 @@ function Metric({ metric, data, t, date, amount, money, signedPercent, onOpenRec
         <dt><time dateTime={day.date}>{date(day.date)}</time></dt><dd>{format(day.value)}</dd>
       </div>)}</dl>
     </details>}
-    <p className="daily-brief-today">{t('dailyBrief.todaySoFar', { value: format(metric.today) })}</p>
+    {!headlineIsToday && metric.today !== null && <p className="daily-brief-today">
+      {t('dailyBrief.todaySoFar', { value: format(metric.today) })}
+    </p>}
   </article>
 }
 
