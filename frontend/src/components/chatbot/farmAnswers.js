@@ -2,7 +2,7 @@ import { allowed, attention, dated } from './farmQuestions.js'
 
 const examples = [
   ['overview', 'What needs attention?', 'কোথায় নজর দিতে হবে?'],
-  ['sales', 'Compare sales this week vs last week', 'এই সপ্তাহ ও গত সপ্তাহের বিক্রির তুলনা'],
+  ['sales', 'Compare sales for the last 7 days', 'গত ৭ দিনের বিক্রির তুলনা'],
   ['production', 'Production today', 'আজকের উৎপাদন'],
   ['summary', 'Farm summary', 'খামারের সারাংশ'],
   ['inventory', 'Low stock and expiry', 'কম মজুত ও মেয়াদ'],

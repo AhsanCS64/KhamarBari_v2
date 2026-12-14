@@ -11,8 +11,8 @@ export const attention = {
 }
 
 const topics = {
-  sales: /\b(sales?|sold|revenue|income|receivables?|outstanding|invoices?|bikri|bikroy|ay)\b|বিক্র|বেচা|আয়|পাওনা/,
-  expenses: /\b(expenses?|costs?|profit|loss|spending|spent|khoroc[hj]?|khoros|labh|lav)\b|খরচ|ব্যয়|লাভ|ক্ষতি/,
+  sales: /\b(sales?|sell|sold|revenue|income|receivables?|outstanding|invoices?|bikri|bikroy|ay)\b|বিক্র|বেচা|আয়|পাওনা/,
+  expenses: /\b(expenses?|costs?|profit|loss|spend(?:ing)?|spent|khoroc[hj]?|khoros|labh|lav)\b|net income|খরচ|ব্যয়|লাভ|ক্ষতি/,
   production: /\b(production|produced|output|milk|eggs?|births?|deaths?|meat|dudh|dim|utpadon)\b|দুধ|ডিম|উৎপাদন|জন্ম|মৃত্যু|মাংস/,
   animals: /\b(animals?|livestock|herd|sick|healthy|health|poshu)\b|পশু|প্রাণী|অসুস্থ|সুস্থ/,
   inventory: /\b(inventory|stock|supplies|restock|expiry|expired|expiring|mojut|mojud)\b|মজু[দত]|স্টক|ইনভেন্টরি|মেয়াদ(?!োত্তীর্ণ বিল)/,
@@ -89,19 +89,25 @@ export function farmQuestion(message, history, user) {
   if (/how (?:do|can|should) (?:i|we)\b|how to|কীভাবে|কিভাবে|kivabe|kibhabe|who (made|created|developed)|registered farms/.test(q)) return null
 
   const previous = history.at(-1)?.answer?.question
-  const overview = /(?:farm|dashboard|daily) (?:summary|report|briefing)|overview|সারাংশ|এক নজরে|khamar summary/.test(q)
+  const overview = /(?:farm|dashboard|daily) (?:summary|report|briefing)|overview|how is (?:my|our) farm|সারাংশ|এক নজরে|khamar summary/.test(q)
   const alerts = /needs? (?:my )?attention|\b(alerts?|priorities|urgent)\b|নজর দিতে|সতর্কতা|জরুরি/.test(q)
   const matched = new Set(Object.keys(topics).filter(key => topics[key].test(q)))
-  if (/finance|financial|আর্থিক/.test(q)) { matched.add('sales'); matched.add('expenses') }
+  if (/finance|financial|আর্থিক/.test(q)) {
+    matched.add('sales')
+    matched.add('expenses')
+  }
   if (matched.has('complaints')) matched.delete('staff')
-  if (matched.has('tracker')) { matched.delete('orders'); matched.delete('production') }
+  if (matched.has('tracker')) {
+    matched.delete('orders')
+    matched.delete('production')
+  }
   if (matched.has('reviews')) matched.delete('production')
   if (matched.size > 1 && /all branches|সব শাখা/.test(q)) matched.delete('branches')
 
   // Open the appropriate workspace for actions. Chat never writes or submits a record.
   const page = /report|export|csv|রিপোর্ট/.test(q) ? 'reports' : /settings|সেটিংস/.test(q) ? 'settings' : null
   const create = /^(?:please )?(?:add|record|create|log|new)\b|যোগ করুন|রেকর্ড করুন/.test(q)
-  if (!overview && (page || create || /^(?:please )?(?:open|go to|take me to|submit|edit|delete|update)\b|খুলুন/.test(q))) {
+  if (!overview && (page || create || /^(?:please )?(?:open|go to|take me to|submit|file|edit|delete|update)\b|খুলুন/.test(q))) {
     const routes = page ? [page] : matched.has('sales') ? ['sales'] : [...matched]
     if (routes.some(key => !destination(user, key))) return { kind: 'access' }
     if (routes.length) {
@@ -129,9 +135,11 @@ export function farmQuestion(message, history, user) {
   const follow = !matched.size && !overview && !alerts && (!times || times.length > 0 || compare)
   const summary = overview || (follow && previous?.summary && !compare)
   let sections = [...matched]
-  if (alerts || summary) {
-    const keys = alerts ? Object.keys(attention) : Object.keys(topics).filter(key => key !== 'tracker')
-    sections = keys.filter(key => allowed(user, key))
+  if (alerts) {
+    const keys = sections.filter(key => Object.hasOwn(attention, key))
+    sections = keys.length ? keys : Object.keys(attention).filter(key => allowed(user, key))
+  } else if (summary) {
+    sections = Object.keys(topics).filter(key => key !== 'tracker' && allowed(user, key))
   } else if (follow && previous) {
     sections = previous.sections
     if (previous.summary && compare) sections = sections.filter(key => dated.has(key))
@@ -146,7 +154,7 @@ export function farmQuestion(message, history, user) {
   const period = (!compareWith && times[0]) || ((follow || continuation) && previous?.period) || 'today'
   const question = { sections, period: currentOnly ? 'today' : period }
   if (alerts) question.alerts = true
-  if (summary) question.summary = true
+  if (summary && !alerts) question.summary = true
   if (compare) question.compareTo = compareWith ? times[0] : times[1] || 'previous'
   if (sections.includes('sales') && !summary && !alerts) {
     if (productKeys.length > 1 || (productKeys.length && sections.length > 1)) return { kind: 'oneProduct' }
