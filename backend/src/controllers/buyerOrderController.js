@@ -150,7 +150,7 @@ export async function moveOrder(req, res, next) {
   } catch (error) { next(error) }
 }
 
-export async function orderTracker(scope, today = cropDate(), includeHistory = false) {
+export async function orderTracker(scope, today = cropDate(), includeHistory = true) {
   const branches = await Branch.find({
     farmId: scope.farmId, status: 'active', ...(scope.branchId && { _id: scope.branchId }),
   }, 'name').sort({ name: 1 }).lean()
@@ -167,7 +167,7 @@ export async function orderTracker(scope, today = cropDate(), includeHistory = f
 export async function tracker(req, res, next) {
   try {
     const branchId = objectId.optional().parse(req.query.branchId)
-    const includeHistory = req.query.forecast === 'history'
+    const includeHistory = req.query.forecast !== 'plans'
     res.set('Cache-Control', 'private, no-store').json(await orderTracker(readScope(req.user, branchId), cropDate(), includeHistory))
   } catch (error) { next(error) }
 }

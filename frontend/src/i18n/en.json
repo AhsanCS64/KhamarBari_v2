@@ -1362,7 +1362,7 @@
     "searchTracker": "Search orders, buyers, branches or products",
     "refreshTracker": "Refresh",
     "projectOutput": "Project milk and egg output",
-    "historyBasis": "For the next 90 days, unplanned days use the previous 14 full days’ average, including zero days. Requires output on 3 days, including one in the last 3. Only recorded stock can mark an order ready.",
+    "historyBasis": "Estimates start after 2 production dates for the same product and branch. The latest 2–4 dates in the past 14 days, including today, set the daily average. Dated plans override projections for the next 90 days.",
     "planBasis": "Ready orders reserve stock first. Other orders use stock, dated plans and remaining crop targets in deadline order, separately for each branch.",
     "plannedAmount": "Planned · {{amount}}",
     "projectedAmount": "Projected · {{amount}} at {{rate}}/day",

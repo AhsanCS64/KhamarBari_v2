@@ -97,10 +97,10 @@ test('daily averages include zero days, skip scheduled dates and never count as 
   const projected = projectedSupply(history, [plan], today)
   assert.equal(projected.length, 89)
   assert.equal(projected[0].date, '2026-11-17')
-  assert.equal(projected[0].quantity, 3)
+  assert.equal(projected[0].quantity, 8.4)
   const [first, second] = allocateOrders([
     order('a', 'in_production', '2026-11-17', 4),
-    order('b', 'confirmed', '2026-11-18', 3),
+    order('b', 'confirmed', '2026-11-18', 6),
   ], [plan, ...projected], today)
   assert.equal(first.estimatedOn, '2026-11-17')
   assert.equal(first.items[0].actual, 0)
@@ -108,11 +108,21 @@ test('daily averages include zero days, skip scheduled dates and never count as 
   assert.equal(second.estimatedOn, '2026-11-18')
 })
 
-test('sparse or stale history gives no projections, eggs are allocated whole', () => {
+test('projections start with two dates including today and use the latest four dates', () => {
+  const history = [15, 14, 13, 12, 11].map(d => ({ _id: { product: 'milk', date: '2026-11-' + d }, quantity: d }))
+  assert.deepEqual(projectedSupply(history.slice(0, 1), [], today), [])
+  for (const size of [2, 3, 4, 5]) {
+    const supply = projectedSupply(history.slice(0, size).reverse(), [], today)
+    assert.equal(supply[0].rate, [14.5, 14, 13.5, 13.5][size - 2])
+    const [row] = allocateOrders([order('a', 'confirmed', '2026-11-17', 27)], supply, today)
+    assert.equal(row.estimatedOn, '2026-11-17')
+    assert.equal(row.items[0].actual, 0)
+  }
+})
+
+test('eggs are allocated whole across the observed seven-day span', () => {
   const history = [8, 9, 10, 14].map(d => ({ _id: { product: 'egg', date: '2026-11-' + String(d).padStart(2, '0') }, quantity: 5 }))
-  assert.deepEqual(projectedSupply(history.slice(0, 3), [], today), [])
-  assert.deepEqual(projectedSupply(history.slice(2), [], today), [])
   const days = projectedSupply(history, [], today)
   assert.ok(days.every(row => Number.isInteger(row.quantity)))
-  assert.equal(days.slice(0, 14).reduce((total, row) => total + row.quantity, 0), 20)
+  assert.equal(days.slice(0, 7).reduce((total, row) => total + row.quantity, 0), 20)
 })

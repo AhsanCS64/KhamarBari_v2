@@ -8,15 +8,17 @@ export const stockKey = item => item.product === 'harvest' ? 'crop:' + item.crop
 const epsilon = 1e-9
 const offset = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10)
 
-// Use complete calendar days, including days without output. Only recurring
-// products can be extrapolated. A dated plan replaces that day's projection.
+// Each row is a branch/product daily total. Include gaps between observations,
+// without assuming zero production before the first recorded day.
 export function projectedSupply(history, plans, today) {
   const supplies = []
   const scheduled = new Set(plans.map(plan => plan.product + ':' + plan.date))
   for (const product of ['milk', 'egg']) {
     const days = history.filter(row => row._id.product === product && row.quantity > 0)
-    if (days.length < 3 || !days.some(row => row._id.date >= offset(today, -3))) continue
-    const rate = days.reduce((sum, row) => sum + row.quantity, 0) / 14
+      .sort((a, b) => b._id.date.localeCompare(a._id.date)).slice(0, 4)
+    if (days.length < 2) continue
+    const span = 1 + (Date.parse(days[0]._id.date) - Date.parse(days.at(-1)._id.date)) / 86400000
+    const rate = days.reduce((sum, row) => sum + row.quantity, 0) / span
     let n = 0
     for (let i = 1; i <= 90; i++) {
       const date = offset(today, i)
@@ -84,7 +86,7 @@ export function allocateOrders(orders, supplies, today) {
   })
 }
 
-export async function branchForecast(scope, today, includeHistory = false) {
+export async function branchForecast(scope, today, includeHistory = true) {
   const [orders, stock, crops, cycles, plans] = await Promise.all([
     BuyerOrder.find({ ...scope, status: { $in: ['confirmed', 'in_production', 'ready'] } }).lean(),
     productionStock(scope), cropStock(scope),
@@ -121,7 +123,7 @@ export async function branchForecast(scope, today, includeHistory = false) {
   ]
   if (includeHistory && orders.some(order => order.items.some(item => ['milk', 'egg'].includes(item.product)))) {
     const history = await Production.aggregate([
-      { $match: { ...scope, date: { $gte: offset(today, -14), $lt: today }, type: { $in: ['milk', 'egg'] } } },
+      { $match: { ...scope, date: { $gte: offset(today, -13), $lte: today }, type: { $in: ['milk', 'egg'] } } },
       { $group: { _id: { product: '$type', date: '$date' }, quantity: { $sum: '$quantity' } } },
     ])
     supplies.push(...projectedSupply(history, plans, today))

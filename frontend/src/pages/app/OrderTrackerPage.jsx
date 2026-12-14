@@ -190,7 +190,7 @@ export default function OrderTrackerPage() {
   const user = useAuthStore(state => state.user)
   const branchId = useAppStore(state => state.selectedBranchId)
   const [filter, setFilter] = useState('all')
-  const [history, setHistory] = useState(false)
+  const [history, setHistory] = useState(true)
   const [search, setSearch] = useState('')
   const [planning, setPlanning] = useState(false)
   const [product, setProduct] = useState('milk')
