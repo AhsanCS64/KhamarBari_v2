@@ -14,7 +14,7 @@ const ALERT_LIMIT = 6
 const ACTIVITY_LIMIT = 8
 const DAY = 86400000
 const farmDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' })
-const dateKey = date => farmDay.format(date)
+export const dateKey = date => farmDay.format(date)
 
 function dailyTotals(model, filter, field) {
   return model.aggregate([
@@ -23,11 +23,11 @@ function dailyTotals(model, filter, field) {
   ])
 }
 
-async function finances(scope, today) {
-  const days = Array.from({ length: 30 }, (_, i) => ({
-    date: dateKey(new Date(today.getTime() - (29 - i) * DAY)), income: 0, expense: 0,
+export async function finances(scope, today, length = 30) {
+  const days = Array.from({ length }, (_, i) => ({
+    date: dateKey(new Date(today.getTime() - (length - 1 - i) * DAY)), income: 0, expense: 0,
   }))
-  const date = { $gte: days[0].date, $lte: days[29].date }
+  const date = { $gte: days[0].date, $lte: days.at(-1).date }
   const filter = { ...scope, date }
   const [sales, expenses, payments, bills] = await Promise.all([
     dailyTotals(Sale, filter, 'total'),
@@ -76,7 +76,7 @@ async function recentActivity(scope) {
   return results.flat().sort((a, b) => b.createdAt - a.createdAt).slice(0, ACTIVITY_LIMIT)
 }
 
-async function livestock(scope) {
+export async function livestock(scope) {
   const active = { ...scope, status: 'active' }
   const [enclosures, groups] = await Promise.all([
     Enclosure.find(scope, 'name health capacity occupied sickCount').sort({ _id: -1 }).lean(),

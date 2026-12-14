@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useMatch } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import chashi from './chashi.webp'
+import { useAuthStore } from '@/store/authStore'
+import { useAppStore } from '@/store/appStore'
 
 const Panel = lazy(() => import('./ChatPanel'))
 const ChatContext = createContext(null)
@@ -34,6 +36,8 @@ export default function ChatLauncher({ children }) {
   const { i18n } = useTranslation()
   const [state, setState] = useState('initial')
   const trigger = useRef(null)
+  const user = useAuthStore(s => s.user)
+  const branchId = useAppStore(s => s.selectedBranchId)
   const login = useMatch('/login')
   const signup = useMatch('/signup')
   const visible = !login && !signup
@@ -60,7 +64,8 @@ export default function ChatLauncher({ children }) {
     </button>}
     {state !== 'initial' && <ChatBoundary visible={visible} help={bn ? 'যোগাযোগ' : 'Contact support'}>
       <Suspense fallback={open ? <span role="status" className="fixed bottom-24 right-6 z-50 rounded-xl bg-white p-3">{bn ? 'লোড হচ্ছে…' : 'Opening…'}</span> : null}>
-        <Panel open={open} onClose={close} bn={bn} />
+        <Panel key={JSON.stringify([user?.id, user?.farmId, user?.role, user?.branchId, branchId])}
+          branchId={branchId} open={open} onClose={close} bn={bn} />
       </Suspense>
     </ChatBoundary>}
   </>, document.body)

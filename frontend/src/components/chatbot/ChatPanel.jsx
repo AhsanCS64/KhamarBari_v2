@@ -6,6 +6,7 @@ import { canAccess } from '@/lib/access'
 import { RotateCcw, Send, X } from 'lucide-react'
 import chashi from './chashi.webp'
 import { ask, links, offline } from './client'
+import { farmAnswer, farmQuestion } from './farmAnswers'
 import './chat.css'
 
 const copy = {
@@ -28,11 +29,15 @@ const copy = {
 }
 
 const dashboardHelp = [
-  ['production', 'How do I record production?', 'উৎপাদন কীভাবে লিখব?'],
-  ['inventory', 'How do I track inventory?', 'মজুত কীভাবে দেখব?'],
-  ['expenses', 'How do I add expenses?', 'খরচ কীভাবে লিখব?'],
+  ['sales', 'Total sales today', 'আজকের মোট বিক্রি'],
+  ['enclosures', 'How many enclosures?', 'কতটি এনক্লোজার আছে?'],
+  ['branches', 'How many branches?', 'কতটি শাখা আছে?'],
+  ['overview', 'Farm summary', 'খামারের সারাংশ'],
+  ['production', 'Production today', 'আজকের উৎপাদন'],
+  ['inventory', 'Low stock items', 'কম মজুত পণ্য'],
+  ['expenses', 'Expenses today', 'আজকের খরচ'],
   ['reports', 'How do I export reports?', 'রিপোর্ট কীভাবে ডাউনলোড করব?'],
-  ['crops', 'How do I manage a crop cycle?', 'ফসলের চক্র কীভাবে পরিচালনা করব?'],
+  ['crops', 'Current crop cycles', 'চলমান ফসল চক্র'],
   ['orders', 'How do I track orders?', 'অর্ডার কীভাবে দেখব?'],
   ['complaints', 'How do I file a complaint?', 'অভিযোগ কীভাবে করব?'],
 ]
@@ -72,7 +77,7 @@ const Turn = memo(function Turn({ turn, ui, inDashboard }) {
   </>
 })
 
-export default function ChatPanel({ open, onClose, bn }) {
+export default function ChatPanel({ open, onClose, bn, branchId }) {
   const ui = copy[bn ? 'bn' : 'en']
   const dashboard = useMatch('/dashboard/*')
   const user = useAuthStore(state => state.user)
@@ -108,6 +113,7 @@ export default function ChatPanel({ open, onClose, bn }) {
     const message = raw.trim()
     if (active.current || !message || message.length > 500) return
     const history = retry ? turns.slice(0, -1) : turns.slice(-11)
+    const question = user && farmQuestion(message, history, user)
     const turn = { message, id: ++counter.current }
     const request = new AbortController()
     active.current = request
@@ -119,11 +125,14 @@ export default function ChatPanel({ open, onClose, bn }) {
     setBusy(true)
     input.current?.focus({ preventScroll: true })
     try {
-      const answer = await ask(message, history, bn ? 'bn' : 'en', request.signal)
+      const answer = question
+        ? await farmAnswer(question, branchId, message, bn, request.signal)
+        : await ask(message, history, bn ? 'bn' : 'en', request.signal)
       if (active.current === request) setTurns([...history, { ...turn, answer }])
     } catch (error) {
       if (active.current !== request) return
-      setTurns([...history, { ...turn, answer: offline(message, bn) }])
+      const answer = question ? null : offline(message, bn)
+      setTurns([...history, { ...turn, answer }])
       setStatus(error.message === '429' ? 'limit' : 'retry')
     } finally {
       clearTimeout(timeout)
@@ -136,7 +145,7 @@ export default function ChatPanel({ open, onClose, bn }) {
 
   if (!open) return null
   const welcome = dashboard
-    ? (bn ? 'আমি চাষি। খামারের কোন কাজটি করতে সাহায্য লাগবে?' : 'I’m Chashi. What would you like help with on your dashboard?')
+    ? (bn ? 'আমি চাষি। আজকের বিক্রি, গত মাসের খরচ বা খামারের সারাংশ জানতে পারেন।' : 'Ask me about today’s sales, last month’s expenses or your farm summary.')
     : ui.welcome
   const suggestions = dashboard
     ? dashboardHelp.filter(([service]) => canAccess(user, service)).slice(0, 4).map(row => row[bn ? 2 : 1])
