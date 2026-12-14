@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { createBrowserRouter, RouterProvider, Navigate, useRouteError } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, Navigate, Outlet, useRouteError } from 'react-router-dom'
+import ChatLauncher from '@/components/chatbot/ChatLauncher'
 import ServiceRoute from '@/routes/ServiceRoute'
 import { canAccess } from '@/lib/access'
 import ProtectedRoute from '@/routes/ProtectedRoute'
@@ -59,7 +60,7 @@ function WorkspaceHome() {
   return canAccess(user, 'overview') ? <DashboardPage /> : <StaffHomePage />
 }
 
-const router = createBrowserRouter([
+const routes = [
   {
     path: '/',
     errorElement: <RouteError />,
@@ -102,21 +103,28 @@ const router = createBrowserRouter([
   },
   { path: '/404', element: <NotFoundPage /> },
   { path: '*', element: <Navigate to="/404" replace /> },
-])
+]
+
+function SiteLayout() {
+  return (
+    <>
+      <Suspense fallback={
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[#fbfdfa]" role="status">
+          <SproutLoader label="Loading KhamarBari…" size="xl" />
+        </div>
+      }>
+        <Outlet />
+      </Suspense>
+      <ChatLauncher />
+    </>
+  )
+}
+
+const router = createBrowserRouter([{ element: <SiteLayout />, children: routes }])
 
 export default function AppRouter() {
   const hydrate = useAuthStore((s) => s.hydrate)
   useEffect(() => { hydrate() }, [hydrate])
 
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#fbfdfa]" role="status">
-          <SproutLoader label="Loading KhamarBari…" size="xl" />
-        </div>
-      }
-    >
-      <RouterProvider router={router} />
-    </Suspense>
-  )
+  return <RouterProvider router={router} />
 }

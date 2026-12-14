@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { RotateCcw, Send, X } from 'lucide-react'
 import chashi from './chashi.webp'
 import { ask, links, offline } from './client'
@@ -39,8 +40,10 @@ const Turn = memo(function Turn({ turn, ui }) {
       <Markdown text={a.text} />
       {a.links.length > 0 && <div className="kb-options">{a.links.map(key => {
         const [url, en, bn] = links[key]
-        return <a key={key} href={url} target={url.startsWith('https:') ? '_blank' : undefined}
-          rel="noopener noreferrer">{a.language === 'bn' && bn ? bn : en}</a>
+        const label = a.language === 'bn' && bn ? bn : en
+        return url.startsWith('https:')
+          ? <a key={key} href={url} target="_blank" rel="noopener noreferrer">{label}</a>
+          : <Link key={key} to={url}>{label}</Link>
       })}</div>}
     </div>}
   </>
