@@ -39,8 +39,11 @@
   border-radius: 50%; opacity: 0; background: radial-gradient(circle, #d7eda81c, #d7eda800 70%);
   transition: opacity .18s ease;
 }
-.farm-rail-sun { position: absolute; z-index: -1; top: 29px; right: -47px; width: 136px; height: 136px; color: #f7da8c18; pointer-events: none; }
-.farm-rail-landscape { position: absolute; z-index: -1; inset-inline: 0; bottom: 112px; width: 100%; height: clamp(80px, 13vh, 150px); opacity: .69; pointer-events: none; }
+.farm-rail-landscape {
+  position: absolute; z-index: -1; left: 0; bottom: 100%; width: 100%; height: auto;
+  pointer-events: none; opacity: .58;
+  mask-image: linear-gradient(to right, #0004, #0005 48%, #000 76%);
+}
 .farm-brand-row { display: flex; align-items: center; justify-content: space-between; flex: none; min-height: 82px; padding: 0 17px; border-bottom: 1px solid #c4dea321; }
 .farm-brand { min-width: 0; display: inline-flex; align-items: center; gap: 11px; border-radius: 10px; color: #f7faef; }
 .farm-brand-mark {
@@ -105,7 +108,7 @@
   background: #dcf6a3; box-shadow: 0 0 9px #c0ee8455;
 }
 .farm-nav-link[aria-current="page"] .farm-nav-icon { background: linear-gradient(145deg,#e6f8ad,#bfdc82); color: #26402a; box-shadow: 0 2px 7px #10251d40; }
-.farm-rail-foot { flex: none; padding: 7px 12px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #bcd09d38; background: #112e23e8; }
+.farm-rail-foot { position: relative; flex: none; padding: 7px 12px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #bcd09d38; background: #112e23e8; }
 .farm-member { display: flex; align-items: center; gap: 9px; margin-top: 6px; padding: 7px 8px; border: 1px solid #d9eac526; border-radius: 11px; background: #e2edca0c; }
 .farm-member:is(:hover, [aria-current="page"]) { background: #e2edca1b; border-color: #cdddaf66; }
 .farm-member > div { min-width: 0; flex: 1; }
@@ -148,8 +151,6 @@
   .farm-desktop-rail .farm-nav { overflow-x: hidden; }
   .farm-rail-handle::before, .farm-rail-handle svg { transition: transform .24s ease, box-shadow .18s ease; }
   .farm-rail-handle:active::before, .farm-rail-handle:active svg { transition: none; }
-  .farm-rail-sun { transition: transform .7s ease; }
-  .farm-rail:hover .farm-rail-sun { transform: rotate(12deg); }
   .farm-brand-mark { transition: transform .18s ease; }
   .farm-brand:hover .farm-brand-mark { transform: rotate(-4deg); }
   .farm-nav-link[aria-current="page"]::before { animation: farm-active-enter .18s ease-out; }
@@ -159,7 +160,7 @@
   @keyframes farm-drawer-enter { from { transform: translateX(-100%); } }
   @keyframes farm-backdrop-enter { from { opacity: 0; } }
 }
-@media (max-height: 790px) { .farm-rail-landscape { opacity: .24; } }
+@media (max-height: 790px) { .farm-rail-landscape { opacity: .42; } }
 @media (max-height: 650px) {
   .farm-brand-row { min-height: 60px; }
   .farm-brand-words small { -webkit-line-clamp: 1; }

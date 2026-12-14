@@ -59,47 +59,77 @@
 .farm-panel-head { margin-bottom: 15px; min-height: 28px; }
 .farm-panel-head > svg { color: #77876c; flex: none; }
 .farm-side-stack { display: grid; gap: 16px; min-width: 0; }
-.farm-periods { flex: none; display: flex; padding: 2px; background: #eef1e9; border: 1px solid #e3e8dc; border-radius: 7px; }
-.farm-periods button { min-height: 26px; color: #5f6b60; border-radius: 4px; padding: 3px 8px; font-size: 10px; font-weight: 600; }
-.farm-periods button[aria-pressed="true"] { background: #fff; color: #344a30; box-shadow: 0 1px 3px #23362627; }
-.farm-finance { display: flex; flex-direction: column; }
-.farm-finance-totals { display: flex; flex-wrap: wrap; gap: 10px 32px; }
-.farm-finance-totals > div > span, .farm-health-list dt { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
-.farm-finance-totals strong { font-size: 19px; font-weight: 600; letter-spacing: -.035em; line-height: 1.4; }
-.farm-dot { display: inline-block; height: 8px; width: 8px; border-radius: 3px; flex: none; }
-.farm-dot.income, .farm-bars i:first-child { background: #698546; }
-.farm-dot.expense, .farm-bars i:nth-child(2) { background: #dfad5f; }
-.farm-chart { display: flex; gap: 7px; margin-top: 14px; padding: 5px 0 22px; height: 148px; }
+.farm-periods { flex: none; display: flex; padding: 3px; background: #edf6f1; border-radius: 10px; }
+.farm-periods button { min-height: 27px; color: #44665b; border-radius: 8px; padding: 3px 10px; font-size: 11px; font-weight: 600; }
+.farm-periods button[aria-pressed="true"] { background: #08775b; color: white; box-shadow: 0 2px 5px #05684b26; }
+.farm-finance {
+  --income: #08b987;
+  --expense: #ff8542;
+  display: flex; flex-direction: column;
+}
+.farm-finance-totals { display: flex; flex-wrap: wrap; gap: 10px clamp(22px, 4vw, 54px); }
+.farm-finance-totals > div > span, .farm-health-list dt {
+  display: flex; align-items: center; gap: 7px; color: #4b6259; font-size: 12px; font-weight: 500;
+}
+.farm-finance-totals strong { font-size: 21px; font-weight: 650; letter-spacing: -.035em; line-height: 1.4; }
+.farm-dot { display: inline-block; height: 9px; width: 9px; border-radius: 3px; flex: none; }
+.farm-dot.income { background: var(--income); }
+.farm-dot.expense { background: var(--expense); }
+.farm-chart { display: flex; gap: 7px; margin: 18px 0 14px; padding: 5px 0 24px; height: 186px; }
 .farm-y-axis, .farm-guides { display: flex; flex-direction: column; justify-content: space-between; }
-.farm-y-axis { align-items: flex-end; color: #68746a; font-size: 9px; min-width: 18px; position: relative; margin: -6px 0; }
+.farm-y-axis { align-items: flex-end; color: #60776e; font-size: 10px; min-width: 18px; position: relative; margin: -6px 0; }
 .farm-chart-plot { position: relative; display: flex; flex: 1; min-width: 0; }
 .farm-guides { position: absolute; inset: 0; pointer-events: none; }
 .farm-guides i { height: 0; border-top: 1px dashed #dce2d8; }
 .farm-guides i:last-child { border-top-style: solid; }
 .farm-chart-group { flex: 1; min-width: 0; position: relative; padding-inline: 2px; color: #606e62; }
-.farm-chart-group:hover, .farm-chart-group:focus-visible { background: #647d4010; }
-.farm-bars { height: 100%; display: flex; align-items: end; justify-content: center; gap: 3px; }
-.farm-bars i { width: 25%; max-width: 22px; border-radius: 3px 3px 0 0; }
-.farm-x-label { position: absolute; left: 0; right: 0; top: calc(100% + 5px); font-size: 10px; white-space: nowrap; }
-.farm-chart-tip { z-index: 2; display: grid; gap: 4px; position: absolute; left: 50%; bottom: 45%; transform: translateX(-50%); min-width: 135px; padding: 9px 11px; border-radius: 7px; font-size: 10px; text-align: left; background: #223629; color: white; box-shadow: 0 3px 12px #17291d24; pointer-events: none; }
+.farm-chart-group[data-active="true"] { background: #0ec6930d; border-radius: 9px 9px 0 0; }
+.farm-bars { height: 100%; display: flex; align-items: end; justify-content: center; gap: clamp(2px, .35vw, 6px); }
+.farm-bars i { width: 31%; max-width: 24px; border-radius: 6px 6px 1px 1px; }
+.farm-bars i:first-child { background: linear-gradient(#31dbac, var(--income) 65%, #00a77b); }
+.farm-bars i:nth-child(2) { background: linear-gradient(#ffb654, var(--expense) 70%, #ff7645); }
+.farm-chart-group[data-active="true"] .farm-bars { filter: saturate(1.35); }
+.farm-x-label { position: absolute; left: 0; right: 0; top: calc(100% + 7px); font-size: 11px; white-space: nowrap; }
+.farm-chart-tip {
+  z-index: 2; display: grid; gap: 5px; position: absolute; left: 50%; bottom: 48%; transform: translateX(-50%);
+  min-width: 148px; width: max-content; max-width: 184px; padding: 11px 13px; border-radius: 12px;
+  font-size: 11px; text-align: left; background: #123b32; color: white; box-shadow: 0 5px 20px #123b3230; pointer-events: none;
+}
 .farm-chart-tip[data-edge="start"] { left: 0; transform: none; }
 .farm-chart-tip[data-edge="end"] { left: auto; right: 0; transform: none; }
-.farm-chart-tip > span { display: flex; justify-content: space-between; gap: 12px; }
+.farm-chart-tip > b { color: #cbe9df; }
+.farm-chart-tip > span { display: flex; align-items: center; gap: 6px; }
+.farm-chart-tip strong { margin-left: auto; padding-left: 6px; }
 .farm-chart-empty, .farm-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 18px; text-align: center; color: #667365; font-size: 12px; }
-.farm-chart-empty { flex: 1; min-height: 130px; margin-top: 12px; background: repeating-linear-gradient(to top, #e3e8df 0 1px, transparent 1px 32px); }
-.farm-chart-empty p { background: #fff; padding: 1px 8px; }
+.farm-chart-empty {
+  flex: 1; min-height: 140px; margin: 14px 0; border-radius: 12px;
+  background: linear-gradient(135deg, #effbf6, #fff8ef);
+}
+.farm-finance .farm-chart-empty svg { color: #07976f; }
 .farm-finance-foot, .farm-panel-link { margin-top: auto; min-height: 41px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
-.farm-finance-foot strong { color: #415f32; font-size: 13px; }
-.farm-finance-foot .farm-negative { color: #9e5143; }
+.farm-finance-foot strong { color: #067857; font-size: 15px; }
+.farm-finance-foot .farm-negative { color: #cc394f; }
 .farm-health { display: flex; flex-direction: column; }
-.farm-health-body { margin: auto 0; padding: 0 0 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.farm-ring { width: 112px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; }
-.farm-ring > div { display: flex; flex-direction: column; justify-content: center; align-items: center; background: white; border-radius: 50%; width: 77%; height: 77%; }
-.farm-ring strong { font-size: 26px; font-weight: 600; letter-spacing: -.055em; line-height: 1.2; }
-.farm-ring span { font-size: 10px; color: var(--muted); }
-.farm-health-list { width: 100%; }
-.farm-health-list > div { display: flex; align-items: center; justify-content: space-between; margin: 3px 0; }
-.farm-health-list dd { font-size: 12px; font-weight: 650; }
+.farm-health .farm-panel-head > svg { color: #ef4767; background: #ffedf1; width: 32px; height: 32px; padding: 6px; border-radius: 10px; }
+.farm-health-body { margin: auto 0; padding: 2px 0 14px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.farm-ring {
+  width: 142px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%;
+  box-shadow: 0 0 0 5px #f3f8f6;
+}
+.farm-ring > div {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  background: white; border-radius: 50%; width: 73%; height: 73%; box-shadow: inset 0 3px 9px #153b2c0e;
+}
+.farm-ring strong { font-size: 29px; font-weight: 700; letter-spacing: -.05em; line-height: 1.2; }
+.farm-ring span { font-size: 11px; color: var(--muted); }
+.farm-health-list { width: 100%; display: grid; gap: 6px; }
+.farm-health-list > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.farm-health-list .farm-dot { background: var(--status-color); border-radius: 50%; }
+.farm-health-list dd {
+  font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; padding: 2px 9px;
+  min-width: 34px; text-align: center; border-radius: 8px;
+  background: color-mix(in srgb, var(--status-color) 14%, white);
+}
 .farm-panel-link { font-weight: 600; color: #4b653b; }
 .farm-panel-link:hover { text-decoration: underline; }
 .farm-row-list li + li, .farm-operations li + li { border-top: 1px solid #e8ece4; }
@@ -118,7 +148,7 @@
 .farm-row-arrow { flex: none; color: #788774; }
 .farm-alert-note { padding: 8px 0 13px; }
 .farm-empty { padding: 18px 12px 28px; }
-.farm-empty svg, .farm-chart-empty svg { color: #769061; }
+.farm-empty svg { color: #769061; }
 .farm-operations { padding-bottom: 8px; }
 .farm-operations a { min-height: 39px; font-size: 12px; }
 .farm-operations svg { color: #718267; flex: none; }
@@ -130,8 +160,8 @@
 .farm-form-loading { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); border-radius: 8px; padding: 10px 16px; background: #233a28; color: white; }
 @media (min-width: 1500px) {
   .farm-hero { min-height: 240px; }
-  .farm-chart { height: 170px; }
-  .farm-ring { width: 134px; }
+  .farm-chart { height: 204px; }
+  .farm-ring { width: 156px; }
 }
 @media (max-width: 1100px) {
   .farm-analysis, .farm-detail-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; }
@@ -144,7 +174,8 @@
   .farm-analysis, .farm-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .farm-health-body { flex-direction: row; gap: clamp(24px, 8vw, 64px); justify-content: center; padding: 8px 0 20px; }
   .farm-health-list { max-width: 230px; flex: 1; }
-  .farm-health-list > div { margin: 9px 0; }
+  .farm-ring { width: clamp(106px, 33vw, 142px); }
+  .farm-ring strong { font-size: clamp(22px, 6vw, 29px); }
 }
 @media (max-width: 767px) {
   .farm-dashboard { padding: 13px 13px 25px; }
@@ -155,7 +186,7 @@
   .farm-date { font-size: 9px; letter-spacing: .07em; }
   .farm-section-head { margin-top: 17px; }
   .farm-panel-head { gap: 8px; }
-  .farm-chart { height: 153px; }
+  .farm-chart { height: 175px; }
 }
 @media (max-width: 410px) {
   .farm-section-head h2, .farm-panel h2 { font-size: 21px; }

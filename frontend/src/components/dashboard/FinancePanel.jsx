@@ -42,7 +42,7 @@ function FinanceChart({ rows, locale, money, t }) {
       <div className="farm-chart-plot" onMouseLeave={() => setActive(null)}>
         <div className="farm-guides" aria-hidden="true"><i /><i /><i /><i /></div>
         {rows.map((row, i) => (
-          <button type="button" className="farm-chart-group" key={row.fullLabel}
+          <button type="button" className="farm-chart-group" data-active={active === i} key={row.fullLabel}
             aria-label={`${row.fullLabel}, ${t('overview.income')} ${money(row.income)}, ${t('overview.expense')} ${money(row.expense)}`}
             onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onClick={() => setActive(i)}
             onKeyDown={(e) => { if (e.key === 'Escape') setActive(null) }}>
@@ -51,10 +51,10 @@ function FinanceChart({ rows, locale, money, t }) {
               <i style={{ height: (row.expense / maximum) * 100 + '%' }} />
             </span>
             <span aria-hidden="true" className="farm-x-label">{row.label}</span>
-            {active === i && <span aria-hidden="true" className="farm-chart-tip" data-edge={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : undefined}>
+            {active === i && <span aria-hidden="true" className="farm-chart-tip" data-edge={i < 2 ? 'start' : i >= rows.length - 2 ? 'end' : undefined}>
               <b>{row.fullLabel}</b>
-              <span>{t('overview.income')} <strong>{money(row.income)}</strong></span>
-              <span>{t('overview.expense')} <strong>{money(row.expense)}</strong></span>
+              <span><i className="farm-dot income" />{t('overview.income')} <strong>{money(row.income)}</strong></span>
+              <span><i className="farm-dot expense" />{t('overview.expense')} <strong>{money(row.expense)}</strong></span>
             </span>}
           </button>
         ))}

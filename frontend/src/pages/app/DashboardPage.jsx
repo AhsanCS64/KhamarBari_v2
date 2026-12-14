@@ -30,7 +30,7 @@ const records = {
   sale: { path: 'sales', icon: ShoppingBasket }, expense: { path: 'expenses', icon: Receipt },
 }
 const alertLinks = { enclosure: 'animals', animal: 'animals', stock: 'inventory', bill: 'utilities' }
-const healthColors = { healthy: '#607c41', watch: '#e0ad53', affected: '#b96550' }
+const healthColors = { healthy: '#12be88', watch: '#ffb627', affected: '#fa5774' }
 
 function Metric({ icon: Icon, tone, label, value, unit, period, path }) {
   return (
@@ -57,7 +57,7 @@ function HealthPanel({ health, total, format }) {
           <div><strong>{total ? format(healthy, 0) + '%' : '—'}</strong><span>{t('overview.healthy')}</span></div>
         </div>
         <dl className="farm-health-list">{Object.entries(healthColors).map(([key, color]) => (
-          <div key={key}><dt><i className="farm-dot" style={{ background: color }} />{t('overview.' + key)}</dt><dd>{format(health[key])}</dd></div>
+          <div key={key} style={{ '--status-color': color }}><dt><i className="farm-dot" />{t('overview.' + key)}</dt><dd>{format(health[key])}</dd></div>
         ))}</dl>
       </div>
       <Link to="/dashboard/animals" className="farm-panel-link">{t('overview.viewLivestock')}<ArrowRight size={15} /></Link>

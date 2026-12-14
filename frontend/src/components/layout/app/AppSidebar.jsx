@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BarChart3, Beef, Boxes, ChevronRight, GitBranch, LayoutDashboard, Milk,
-  ClipboardList, MessageSquare, ShieldCheck, Settings, ShoppingBasket, Sprout, Sun, Users, Wallet, X, Zap,
+  ClipboardList, MessageSquare, ShieldCheck, Settings, ShoppingBasket, Sprout, Users, Wallet, X, Zap,
 } from 'lucide-react'
 import { canAccess } from '@/lib/access'
 import { useAuthStore } from '@/store/authStore'
@@ -18,18 +18,35 @@ const groups = [
 
 function FieldScene() {
   return (
-    <svg className="farm-rail-landscape" viewBox="0 0 260 116" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <g stroke="#d5c57e" strokeWidth="1" fill="none">
-        <path d="M163 50a17 17 0 0 1 34 0" fill="#f1cc77" fillOpacity=".35" />
-        <path d="M180 24v-7m-15 12-4-6m-7 17-7-3m48-9 4-6m6 18 7-3" />
+    <svg className="farm-rail-landscape" viewBox="0 0 260 146" aria-hidden="true">
+      <defs>
+        <radialGradient id="farm-dawn">
+          <stop stopColor="#ffda87" stopOpacity=".45" />
+          <stop offset="1" stopColor="#ffda87" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="farm-sunlight" x2="0" y2="1">
+          <stop stopColor="#ffe6a0" />
+          <stop offset="1" stopColor="#eeac58" />
+        </linearGradient>
+      </defs>
+      <circle cx="204" cy="49" r="48" fill="url(#farm-dawn)" />
+      <circle cx="204" cy="49" r="14" fill="url(#farm-sunlight)" />
+      <g fill="none" stroke="#f9db96" strokeLinecap="round">
+        <circle cx="204" cy="49" r="18" opacity=".55" />
+        <path d="M204 24v-6m-13 9-3-5m-6 14-5-3m2 16h-7m45-22 3-5m6 14 5-3m-2 16h7" />
+        <path d="M131 49q5-2 9 3 2-6 8-7m3-10q4-1 7 2 2-4 6-5m-3 22q3-1 6 2 1-4 5-4" />
       </g>
-      <path d="M0 65Q47 31 95 47t83 1q39-5 82 8v60H0Z" fill="#799468" />
-      <path d="M0 57q50 2 109 30 61-48 151-25v54H0Z" fill="#456b4c" />
-      <path d="M0 80q51-32 109 0 72 32 151 7v29H0Z" fill="#284f37" />
-      <g stroke="#baca92" strokeWidth="1" fill="none" opacity=".82">
-        <path d="M0 80q51-32 109 0 72 32 151 7M0 90q52-36 109-5 74 39 151 11M0 103q44-39 102-14 71 41 146 20M18 116q36-46 84-22 57 32 82 33M60 116q18-22 42-15 31 15 41 23" />
-        <path d="M109 77q57-33 136-22m-119 26q62-32 134-18m-115 24q55-27 115-17m-91 21q45-20 91-14" />
+      <path fill="#91ab70" d="M0 85Q40 53 92 73T178 80Q226 62 260 76V146H0Z" />
+      <path fill="#547e56" d="M0 97Q76 48 156 90T260 86V146H0Z" />
+      <g fill="#214e39">
+        <path transform="translate(16 2)" d="M215 90V72c-8-1-2-23 1-23s9 22 1 23v18m10-3V73c-7-1-2-17 1-17s7 16 1 17v14" />
+        <path d="M0 114Q73 128 145 95T260 82V146H0Z" />
       </g>
+      <g fill="none" stroke="#bad291" strokeWidth="1.1">
+        <path d="M98 113Q192 60 260 82M107 117Q194 69 260 90M118 121Q195 80 260 99M132 125Q201 91 260 110M150 130Q213 105 260 123" />
+      </g>
+      <path fill="#133b2b" d="M0 96Q44 78 118 113T260 129V146H0Z" />
+      <path fill="none" stroke="#d1d998" d="M0 96Q44 78 118 113T260 129M0 108Q42 84 115 120T260 139M0 124Q41 91 109 127Q133 140 158 146M10 146Q42 100 105 136L124 146M34 146Q58 120 97 146" />
     </svg>
   )
 }
@@ -102,8 +119,6 @@ function Rail({ mobile = false, collapsed = false, onClose }) {
     <>
       <div className="farm-rail" data-collapsed={collapsed} onKeyDown={(e) => { if (e.key === 'Escape' && tip) hideTip() }}>
         {!mobile && !collapsed && <RailLight />}
-        <Sun className="farm-rail-sun" strokeWidth={0.7} aria-hidden="true" />
-        {!collapsed && <FieldScene />}
         <div className="farm-brand-row">
           <Link to="/dashboard" aria-label={[t('brand.name'), farmName].filter(Boolean).join(' - ')} className="farm-brand" onClick={onClose} {...tipEvents}>
             <span className="farm-brand-mark"><img src={farmMark} width="44" height="44" alt="" /></span>
@@ -122,6 +137,7 @@ function Rail({ mobile = false, collapsed = false, onClose }) {
           ))}
         </nav>
         <div className="farm-rail-foot">
+          {!collapsed && <FieldScene />}
           {canAccess(user, 'settings') && navItem(['settings', Settings])}
           <NavLink to="/dashboard/profile" className="farm-member" onClick={onClose} aria-label={t('profile.title')} {...tipEvents}>
             {user?.avatar ? <img src={user.avatar} width="35" height="35" alt="" /> : <span className="farm-member-initial">{user?.name?.trim().charAt(0) || '?'}</span>}
