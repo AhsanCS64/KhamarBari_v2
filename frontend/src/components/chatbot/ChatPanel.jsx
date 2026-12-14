@@ -248,7 +248,7 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
       </button>
     </div>}
     {showBrief && <div className="kb-brief-view" tabIndex={0} aria-label={t('dailyBrief.chatTab')}>
-      <DailyBrief embedded onOpenRecord={onClose} />
+      <DailyBrief onOpenRecord={onClose} />
     </div>}
     <div className="kb-chat-view" hidden={showBrief}>
       <div className="kb-log" role="log" aria-live="polite" aria-relevant="additions text" ref={log} tabIndex={0}>

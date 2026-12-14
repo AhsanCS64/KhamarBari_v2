@@ -1,16 +1,6 @@
-.daily-brief {
-  margin-top: 16px;
-  padding: clamp(14px, 2vw, 20px);
-  border: 1px solid #dbe5d0;
-  border-radius: 14px;
-  background: #f3f7ec;
-  color: #28382a;
-}
-.daily-brief--embedded { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
-.daily-brief--embedded .daily-brief-grid { grid-template-columns: minmax(0, 1fr); }
-.daily-brief--embedded .daily-brief-head h2 { font: inherit; font-size: 1.1rem; font-weight: 700; letter-spacing: normal; }
+.daily-brief { color: #28382a; }
 .daily-brief-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.daily-brief-head h2 { font: 400 clamp(22px, 1.8vw, 29px)/1.15 var(--display); letter-spacing: -.035em; }
+.daily-brief-head h2 { font: inherit; font-size: 1.1rem; font-weight: 700; letter-spacing: normal; }
 .daily-brief-head p { margin-top: 4px; color: #4e5e4e; font-size: 12px; }
 .daily-brief-head button {
   flex: none;
@@ -26,7 +16,7 @@
 .daily-brief-head button:disabled { opacity: .55; }
 .daily-brief-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-top: 13px;
 }
@@ -58,7 +48,7 @@
 .daily-brief-state[role="alert"] { color: #8a4133; }
 .daily-brief-focus {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px 22px;
   align-items: center;
   margin-top: 15px;
@@ -79,7 +69,7 @@
 .daily-brief-section-title svg { flex: none; color: #527044; }
 .daily-brief-priority-count { padding: 2px 7px; border-radius: 5px; background: #faf0d6; color: #714d1d; font-size: 11px; font-weight: 700; }
 .daily-brief-action { margin-top: 6px; color: #4e5e4e; font-size: 12px; }
-.daily-brief-context { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 15px; align-items: start; margin-top: 17px; }
+.daily-brief-context { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; align-items: start; margin-top: 17px; }
 .daily-brief-context:empty { display: none; }
 .daily-brief-changes, .daily-brief-agenda { min-width: 0; padding: 13px; border: 1px solid #dbe5d0; border-radius: 10px; background: #f9fbf6; }
 .daily-brief-period, .daily-brief-coverage { margin-top: 6px; color: #4e5e4e; font-size: 12px; }
@@ -118,13 +108,10 @@ summary.daily-brief-slot { list-style: none; cursor: pointer; }
 summary.daily-brief-slot::-webkit-details-marker { display: none; }
 .daily-brief-schedule-card details[open] summary svg { transform: rotate(180deg); }
 .daily-brief-commitments { margin-inline: 9px; }
-.daily-brief-commitments a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding-block: 6px; border-top: 1px solid #edf1e9; color: #365c2d; font-size: 12px; }
+.daily-brief-commitments a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding-block: 6px; min-height: 44px; border-top: 1px solid #edf1e9; color: #365c2d; font-size: 12px; }
 .daily-brief-commitments a:hover strong { text-decoration: underline; }
 .daily-brief-commitments a span { display: block; color: #506153; font-size: 11px; }
 .daily-brief-commitments a div:last-of-type { text-align: end; }
 .daily-brief-commitments strong, .daily-brief-commitments span { overflow-wrap: anywhere; }
 .daily-brief-schedule-more { display: inline-flex; gap: 5px; align-items: center; padding: 5px 9px 7px; color: #365c2d; font-size: 11px; font-weight: 700; }
 .daily-brief-partial { margin-top: 9px; padding: 7px 9px; border-inline-start: 2px solid #cb9b56; background: #fff5e3; color: #744b1d; font-size: 12px; }
-.daily-brief--embedded .daily-brief-focus, .daily-brief--embedded .daily-brief-context { grid-template-columns: minmax(0, 1fr); }
-.daily-brief--embedded .daily-brief-commitments a { min-height: 44px; }
-@media (max-width: 670px) { .daily-brief-focus { grid-template-columns: minmax(0, 1fr); } }

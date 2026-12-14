@@ -2,13 +2,13 @@
 
 ## Daily brief
 
-The signed-in dashboard opens with today's focus and a ranked list of actions. Below it, the brief compares yesterday's recorded production and sales with the previous completed day, shows the last seven completed days, and labels today's figures as in progress. A missing reading stays blank. A percentage comparison requires the same reporting branches and a nonzero prior value.
+The Daily Brief in Chashi opens with today's focus and a ranked list of actions. Below it, the brief compares yesterday's recorded production and sales with the previous completed day, shows the last seven completed days, and labels today's figures as in progress. The brief identifies missing readings and keeps recorded zeroes visible. A percentage comparison requires the same reporting branches and a nonzero prior value.
 
 The schedule shows past-due, today, and upcoming deliveries and expected harvests through the next six dates. The complete counts are shown even if only the first three records fit in a list. When an input fails, the brief identifies the unavailable checks and keeps the sections that loaded.
 
-Open **Ask Chashi** and choose **Daily Brief**, or type “Show my daily brief” or “দৈনিক সারাংশ দেখান”. The dashboard and chat share the same branch-filtered data and links, and the chat keeps your draft when you switch views.
+Open **Ask Chashi** and choose **Daily Brief**, or type “Show my daily brief” or “দৈনিক সারাংশ দেখান”. The brief follows the selected branch, and Chashi keeps your draft when you switch views.
 
-The authenticated endpoint is `GET /api/dashboard/chashi/brief`. It uses Asia/Dhaka dates, enforces role and branch access on the server, and reuses the order tracker's allocation for shortfalls. The brief refreshes on demand and while the dashboard is open. It runs without a Gemini key.
+The authenticated endpoint is `GET /api/dashboard/chashi/brief`. It uses Asia/Dhaka dates, enforces role and branch access on the server, and reuses the order tracker's allocation for shortfalls. The brief refreshes on demand and while its view is open in Chashi. It runs without a Gemini key.
 
 ## Dashboard questions
 

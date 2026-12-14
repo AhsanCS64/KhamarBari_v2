@@ -636,7 +636,6 @@
       "growing": "Growing",
       "viewAll": "View all ({{count}})"
     },
-    "title": "Chashi daily brief",
     "chatTab": "Daily Brief",
     "checkedAt": "Checked {{date}} at {{time}}",
     "refresh": "Refresh daily brief",

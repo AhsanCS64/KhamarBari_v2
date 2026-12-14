@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUpRight, CheckCircle2, ClipboardList, Package, RefreshCw, TriangleAlert } from 'lucide-react'
-import { Link, useMatch } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { canReadDailyBrief, companyWide } from '@/lib/access'
 import { FARM_TIME_ZONE } from '@/lib/farmDates'
@@ -62,10 +62,9 @@ function AlertCard({ alert, t, locale, date, amount, onOpenRecord }) {
   </li>
 }
 
-export default function DailyBrief({ embedded = false, onOpenRecord }) {
+export default function DailyBrief({ onOpenRecord }) {
   const { t, i18n } = useTranslation()
   const headingId = useId()
-  const onDashboardHome = useMatch('/dashboard')
   const user = useAuthStore(state => state.user)
   const farmId = useAuthStore(state => state.farm?.id)
   const selectedBranch = useAppStore(state => state.selectedBranchId)
@@ -75,10 +74,7 @@ export default function DailyBrief({ embedded = false, onOpenRecord }) {
   const brief = useQuery({
     queryKey: ['daily-brief', farmId, user?.id, user?.role, branchId, branchRevision],
     queryFn: ({ signal }) => getDailyBrief(branchId, signal),
-    enabled, retry: false, staleTime: 30_000,
-    refetchOnMount: embedded ? true : 'always',
-    refetchOnWindowFocus: !embedded || !onDashboardHome,
-    refetchInterval: embedded && onDashboardHome ? false : 120_000,
+    enabled, retry: false, staleTime: 30_000, refetchInterval: 120_000,
   })
   if (!enabled) return null
 
@@ -98,10 +94,10 @@ export default function DailyBrief({ embedded = false, onOpenRecord }) {
   const partial = Boolean(data?.unavailable?.length)
   const incompletePriorities = data?.unavailable?.some(key => ['orderRisks', 'inventory', 'reviews'].includes(key))
   const hasComparisons = upgraded && (data.metrics.length > 0 || data.coverage || data.unavailable?.includes('sales'))
-  return <section className={embedded ? 'daily-brief daily-brief--embedded' : 'daily-brief'} aria-labelledby={headingId}>
+  return <section className="daily-brief" aria-labelledby={headingId}>
     <div className="daily-brief-head">
       <div>
-        <h2 id={headingId}>{t(embedded ? 'dailyBrief.chatTab' : 'dailyBrief.title')}</h2>
+        <h2 id={headingId}>{t('dailyBrief.chatTab')}</h2>
         {data && <p>
           {upgraded && <>{data.scope.branchName || t('branch.all')} <span aria-hidden="true">·</span> </>}
           {t('dailyBrief.checkedAt', { date: date(data.today), time: time.format(new Date(data.asOf)) })}
