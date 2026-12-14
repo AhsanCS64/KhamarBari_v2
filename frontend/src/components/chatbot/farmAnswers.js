@@ -1,91 +1,127 @@
-import { apiFetch } from '@/lib/api'
-import { canAccess } from '@/lib/access'
+import { allowed, attention, dated } from './farmQuestions.js'
 
-const topics = {
-  branches: /\b(branch(es)?|branc[h]?gulo)\b|শাখা|ব্রাঞ্চ/,
-  enclosures: /enclosure|occupancy|capacity|pens?\b|sheds?\b|খোঁয়াড়|ঘের|শেড|এনক্লোজার|ধারণক্ষমতা/,
-  animals: /animal|livestock|herd|sick|healthy|health|poshu|পশু|প্রাণী|অসুস্থ|সুস্থ/,
-  sales: /\bsales?\b|sold|revenue|income|receivable|outstanding|bikri|বিক্র|বেচা|আয়|পাওনা/,
-  expenses: /expense|cost|profit|loss|spending|spent|net income|khoroch|lav\b|khoro[cj]|খরচ|ব্যয়|লাভ|ক্ষতি/,
-  inventory: /inventory|stock|supplies|মজু[দত]|স্টক|ইনভেন্টরি/,
-  workers: /worker|employee|attendance|present|absent|শ্রমিক|কর্মী|হাজিরা|উপস্থিত/,
-  staff: /staff|স্টাফ/,
-  orders: /order|অর্ডার/,
-  utilities: /utilit|bills?|বিল|ইউটিলিটি/,
-  crops: /crop|fields?\b|ফসল|জমি/,
-  production: /production|produced|output|milk|eggs?|দুধ|ডিম|উৎপাদন|dudh|\bdim\b/,
+const examples = [
+  ['overview', 'What needs attention?', 'কোথায় নজর দিতে হবে?'],
+  ['sales', 'Compare sales this week vs last week', 'এই সপ্তাহ ও গত সপ্তাহের বিক্রির তুলনা'],
+  ['production', 'Production today', 'আজকের উৎপাদন'],
+  ['summary', 'Farm summary', 'খামারের সারাংশ'],
+  ['inventory', 'Low stock and expiry', 'কম মজুত ও মেয়াদ'],
+  ['crops', 'Upcoming harvests', 'আসন্ন ফসল সংগ্রহ'],
+  ['tracker', 'Order forecast', 'অর্ডারের পূর্বাভাস'],
+  ['reviews', 'Production submissions', 'উৎপাদন যাচাই'],
+  ['expenses', 'Profit this month', 'এই মাসের লাভ'],
+  ['workers', 'Attendance today', 'আজকের হাজিরা'],
+  ['sales', 'Milk sales last 7 days', 'গত ৭ দিনে দুধ বিক্রি'],
+  ['orders', 'Upcoming deliveries', 'আসন্ন ডেলিভারি'],
+  ['utilities', 'Overdue bills', 'বকেয়া বিল'],
+  ['animals', 'Livestock health', 'পশুর স্বাস্থ্য'],
+  ['enclosures', 'Enclosure capacity', 'এনক্লোজারের ধারণক্ষমতা'],
+  ['complaints', 'Complaint status', 'অভিযোগের অবস্থা'],
+  ['staff', 'Pending staff accounts', 'অপেক্ষমাণ স্টাফ অ্যাকাউন্ট'],
+  ['branches', 'How many branches?', 'কতটি শাখা আছে?'],
+  ['sales', 'Record a sale', 'বিক্রি রেকর্ড করুন'],
+  ['production', 'Record production', 'উৎপাদন রেকর্ড করুন'],
+  ['expenses', 'Add an expense', 'খরচ যোগ করুন'],
+  ['reports', 'Open reports', 'রিপোর্ট খুলুন'],
+  ['complaints', 'Open complaints', 'অভিযোগ খুলুন'],
+]
+
+export function dashboardHelp(user, bn) {
+  return examples.filter(([key]) => key === 'overview' || key === 'summary' || allowed(user, key))
+    .map(row => ({ key: row[0], text: row[bn ? 2 : 1] }))
 }
 
-const periods = [
-  ['yesterday', /yesterday|গতকাল|gotokal/],
-  ['lastMonth', /last month|previous month|গত মাস|গতমাস/],
-  ['month', /this month|monthly|এ মাস|এই মাস|চলতি মাস|ei mash/],
-  ['thirty', /30 days?|৩০ দিন/],
-  ['seven', /7 days?|last week|৭ দিন/],
-  ['week', /this week|weekly|এই সপ্তাহ|এ সপ্তাহ/],
-  ['year', /this year|year to date|এ বছর|এই বছর/],
-  ['today', /today|আজ|ajke|\baj\b/],
-]
+const messages = {
+  access: ['Your role doesn’t have access to that view. Try one of the available questions.', 'আপনার এই তথ্য দেখার অনুমতি নেই। নিচের যেকোনো প্রশ্ন বেছে নিন।'],
+  help: ['Choose a question or ask me to open a dashboard page.', 'একটি প্রশ্ন বাছুন বা আমাকে ড্যাশবোর্ডের কোনো পাতা খুলতে বলুন।'],
+  dates: ['Use a past date or a range of up to 366 days, like 2026-01-01 to 2026-01-31.', 'আজ পর্যন্ত সর্বোচ্চ ৩৬৬ দিনের তারিখ দিন। যেমন ২০২৬-০১-০১ থেকে ২০২৬-০১-৩১।'],
+  snapshot: ['I only have current figures for that. I can compare sales, expenses, production and attendance.', 'এখানে শুধু বর্তমান তথ্য আছে। বিক্রি, খরচ, উৎপাদন ও হাজিরা তুলনা করতে পারি।'],
+  oneProduct: ['Ask about one sales category at a time, like “Milk sales this month”.', 'একবারে এক ধরনের পণ্যের বিক্রি জানতে চান। যেমন “এই মাসে দুধ বিক্রি”।'],
+  navigate: ['Continue on the dashboard using the link below.', 'নিচের লিংক থেকে ড্যাশবোর্ডে যান।'],
+  form: ['Open the form to enter and review the details before saving.', 'ফর্ম খুলে তথ্য দিন ও যাচাই করে সংরক্ষণ করুন।'],
+}
 
 const labels = {
   branches: ['Active branches across your farm', 'খামারের মোট সক্রিয় শাখা'],
   enclosures: ['Enclosures', 'এনক্লোজার'], capacity: ['Capacity', 'ধারণক্ষমতা'], occupied: ['Occupied', 'ব্যবহৃত স্থান'],
   animals: ['Livestock', 'মোট পশুপাখি'], healthy: ['Healthy', 'সুস্থ'], watch: ['Under observation', 'পর্যবেক্ষণে'], affected: ['Affected', 'অসুস্থ'],
   inventory: ['Inventory items', 'মজুত পণ্য'], low: ['At or below minimum', 'ন্যূনতম সীমায় বা নিচে'], empty: ['Out of stock', 'মজুত শেষ'],
-  workers: ['Active workers', 'সক্রিয় কর্মী'], attendance: ['Attendance entries', 'হাজিরা রেকর্ড'],
+  workers: ['Current workforce', 'বর্তমান কর্মী'], attendance: ['Attendance entries', 'হাজিরা রেকর্ড'],
   present: ['Present', 'উপস্থিত'], absent: ['Absent', 'অনুপস্থিত'], leave: ['Leave', 'ছুটি'], half: ['Half days', 'অর্ধদিবস'],
   staff: ['Staff accounts', 'স্টাফ অ্যাকাউন্ট'], active: ['Active', 'সক্রিয়'], pending: ['Pending', 'অপেক্ষমাণ'], inactive: ['Inactive', 'নিষ্ক্রিয়'],
   orders: ['Buyer orders', 'ক্রেতার অর্ডার'], confirmed: ['Confirmed', 'নিশ্চিত'], ready: ['Ready', 'প্রস্তুত'],
   fulfilled: ['Fulfilled', 'সম্পন্ন'], producing: ['In production', 'উৎপাদন চলছে'], cancelled: ['Cancelled', 'বাতিল'], draft: ['Draft', 'খসড়া'],
-  utilities: ['Utility bills', 'ইউটিলিটি বিল'], overdue: ['Overdue', 'মেয়াদোত্তীর্ণ'], paid: ['Paid', 'পরিশোধিত'], unpaid: ['Unpaid bills', 'বকেয়া বিল'],
+  utilities: ['Utility bills', 'ইউটিলিটি বিল'], overdue: ['Overdue', 'মেয়াদোত্তীর্ণ'], paid: ['Paid', 'পরিশোধিত'], unpaid: ['Unpaid amount', 'বকেয়া অর্থ'],
   fields: ['Fields', 'জমি'], crops: ['Crop cycles', 'ফসল চক্র'], planned: ['Planned', 'পরিকল্পিত'], growing: ['Growing', 'চলমান'], completed: ['Completed', 'সম্পন্ন'],
   production: ['Production entries', 'উৎপাদন রেকর্ড'], milk: ['Milk (L)', 'দুধ (লিটার)'], eggs: ['Eggs', 'ডিম'],
   invoices: ['Sales entries', 'বিক্রির রেকর্ড'], sales: ['Total sales', 'মোট বিক্রি'], received: ['Paid on these sales', 'এই বিক্রির পরিশোধিত অর্থ'], due: ['Outstanding', 'বকেয়া'],
   expenses: ['Total expenses', 'মোট খরচ'], net: ['Sales less expenses', 'বিক্রি থেকে খরচ বাদে'],
+  full: ['Full enclosures', 'পূর্ণ এনক্লোজার'], stockValue: ['Stock value', 'মজুতের মূল্য'],
+  expired: ['Expired', 'মেয়াদ শেষ'], expiring: ['Expiring in 30 days', '৩০ দিনের মধ্যে মেয়াদ শেষ'],
+  harvestLate: ['Past expected harvest', 'ফসল তোলার সময় পেরিয়েছে'], harvestSoon: ['Harvests in 7 days', '৭ দিনের মধ্যে ফসল সংগ্রহ'],
+  pastReadyBy: ['Past readiness deadline', 'প্রস্তুতির সময় পেরিয়েছে'], deliveries: ['Deliveries in 7 days', '৭ দিনের মধ্যে ডেলিভারি'],
+  billsSoon: ['Due in 7 days', '৭ দিনের মধ্যে পরিশোধযোগ্য'],
+  tracker: ['Active orders', 'চলমান অর্ডার'], on_track: ['Expected on time', 'সময়মতো হওয়ার সম্ভাবনা'],
+  late: ['Estimated late', 'দেরির সম্ভাবনা'], unknown: ['No estimate', 'সময় অনিশ্চিত'],
+  complaints: ['Visible complaints', 'দৃশ্যমান অভিযোগ'], submitted: ['Submitted', 'জমা হয়েছে'],
+  forwarded: ['Forwarded', 'পাঠানো হয়েছে'], declined: ['Declined', 'প্রত্যাখ্যাত'], resolved: ['Resolved', 'নিষ্পত্তি হয়েছে'],
+  reviews: ['My submissions', 'আমার জমা দেওয়া রেকর্ড'], approved: ['Approved', 'অনুমোদিত'], returned: ['Returned', 'ফেরত এসেছে'],
+  births: ['Births', 'জন্ম'], deaths: ['Deaths', 'মৃত্যু'], harvest: ['Field harvest (kg)', 'ফসল (কেজি)'],
+  fish: ['Seafood (kg)', 'মাছ (কেজি)'], meat: ['Meat (kg)', 'মাংস (কেজি)'],
 }
-const currency = new Set(['sales', 'received', 'due', 'expenses', 'net', 'unpaid'])
-const dated = new Set(['sales', 'expenses', 'workers', 'production'])
-
-export function farmQuestion(message, history, user) {
-  const q = message.normalize('NFC').toLowerCase()
-  if (/how (do|can|should|to)|কীভাবে|কিভাবে|kivabe|kibhabe|who (made|created|developed)|registered farms/.test(q)) return null
-  const period = periods.find(([, pattern]) => pattern.test(q))?.[0]
-  const overview = /farm summary|dashboard summary|overview|farm report|সারাংশ|এক নজরে/.test(q)
-  let sections = Object.keys(topics).filter(key => overview ? canAccess(user, key) : topics[key].test(q))
-  if (!sections.length && period) sections = history.at(-1)?.answer?.sections || []
-  if (!sections.length) return null
-  return { sections, period: period || 'today' }
+const sold = {
+  milk: ['Milk sold (L)', 'দুধ বিক্রি (লিটার)'], egg: ['Eggs sold', 'ডিম বিক্রি'], fish: ['Seafood sold (kg)', 'মাছ বিক্রি (কেজি)'],
+  harvest: ['Crops sold (kg)', 'ফসল বিক্রি (কেজি)'], animal: ['Livestock sold', 'পশু বিক্রি'],
+  beef: ['Beef sold (kg)', 'গরুর মাংস বিক্রি (কেজি)'], mutton: ['Mutton sold (kg)', 'খাসির মাংস বিক্রি (কেজি)'],
+  chicken_meat: ['Chicken sold (kg)', 'মুরগির মাংস বিক্রি (কেজি)'],
+}
+const currency = new Set(['sales', 'received', 'due', 'expenses', 'net', 'unpaid', 'stockValue'])
+const headlines = {
+  animals: 'animals', workers: 'workers', sales: 'sales', expenses: 'expenses', reviews: 'pending', branches: 'branches',
 }
 
-export async function farmAnswer(question, branchId, message, bn, signal) {
-  const bangla = /[\u0980-\u09ff]/.test(message) || bn
-  const language = bangla ? 'bn' : 'en'
-  const { sections } = question
-  const reply = { mode: 'farm', language, links: [], topics: [], sections }
-  try {
-    const data = await apiFetch('/dashboard/chashi', {
-      method: 'POST', signal, cache: 'no-store', body: JSON.stringify({ ...question, branchId }),
-    })
-    const number = new Intl.NumberFormat(bangla ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 2 })
-    const scope = data.allBranches ? ['All branches', 'সব শাখা'] : ['Selected branch', 'নির্বাচিত শাখা']
-    const range = data.from === data.to ? data.from : data.from + ' – ' + data.to
-    const blocks = sections.map(section => {
-      const lines = []
-      if (dated.has(section)) lines.push(range)
-      for (const [key, value] of Object.entries(data.results[section])) {
-        const countLabel = { sales: 'invoices', workers: 'attendance' }[section] || section
-        const id = key === 'count' ? countLabel : key
-        const label = labels[id][bangla ? 1 : 0]
-        const amount = (currency.has(id) ? '৳' : '') + number.format(value)
-        lines.push(label + ' **' + amount + '**')
+function report(data, question, bn) {
+  const lang = bn ? 1 : 0
+  const number = new Intl.NumberFormat(bn ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 2 })
+  const format = (id, n) => (n < 0 ? '−' : '') + (currency.has(id) ? '৳' : '') + number.format(Math.abs(n))
+  const localDate = date => bn ? date.replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[digit]) : date
+  const range = ({ from, to }) => localDate(from === to ? from : from + ' – ' + to)
+  const blocks = []
+  for (const section of question.sections) {
+    const values = data.results[section]
+    const prior = data.comparison?.results[section]
+    const countLabel = { sales: 'invoices', workers: 'attendance' }[section] || section
+    const rows = []
+    for (const [key, value] of Object.entries(values)) {
+      if (question.alerts && (!attention[section].includes(key) || !value)) continue
+      const id = key === 'count' ? countLabel : key
+      const caption = key === 'sold' ? sold[question.product] : labels[id]
+      if (!caption || !Number.isFinite(value)) continue
+      const row = { key, label: caption[lang], value: format(id, value) }
+      if (Number.isFinite(prior?.[key])) {
+        row.before = format(id, prior[key])
+        const delta = Math.round((value - prior[key]) * 100) / 100
+        row.change = (delta > 0 ? '+' : '') + format(id, delta)
       }
-      return lines.join('\n')
-    })
-    const heading = sections.length === 1 && sections[0] === 'branches' ? '' : scope[bangla ? 1 : 0] + '\n'
-    return { ...reply, text: heading + blocks.join('\n\n') }
-  } catch (error) {
-    if (signal.aborted) throw error
-    const text = bangla ? 'তথ্য পাওয়া যায়নি। আপনার অনুমতি ও সংযোগ যাচাই করুন।' : 'I couldn’t load those figures. Check your access and connection.'
-    return { ...reply, text }
+      rows.push(row)
+    }
+    if (!rows.length) continue
+    const primary = question.product ? 'sold' : prior && section === 'workers' ? 'count' : headlines[section] || 'count'
+    rows.sort((a, b) => Number(b.key === primary) - Number(a.key === primary))
+    blocks.push({ section, rows, dated: dated.has(section) })
   }
+  return {
+    blocks, date: range(data), comparison: data.comparison && range(data.comparison),
+    today: localDate(data.today), allBranches: data.allBranches,
+  }
+}
+
+export function farmAnswer(question, message, bn, data) {
+  const bangla = /[\u0980-\u09ff]/.test(message) || bn
+  const reply = { mode: 'farm', language: bangla ? 'bn' : 'en', links: [], topics: [] }
+  if (question.kind) {
+    return { ...reply, text: messages[question.kind][bangla ? 1 : 0], routes: question.routes,
+      form: question.form, help: ['access', 'help'].includes(question.kind) }
+  }
+  return { ...reply, question, report: report(data, question, bangla) }
 }

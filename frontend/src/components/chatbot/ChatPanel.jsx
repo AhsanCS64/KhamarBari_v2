@@ -3,10 +3,12 @@ import { Link, useMatch } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/store/authStore'
 import { canAccess } from '@/lib/access'
-import { RotateCcw, Send, X } from 'lucide-react'
+import { Bell, ChartNoAxesCombined, ClipboardList, Lightbulb, Milk, RotateCcw, Send, Sprout, X } from 'lucide-react'
 import chashi from './chashi.webp'
-import { ask, links, offline } from './client'
-import { farmAnswer, farmQuestion } from './farmAnswers'
+import { ask, askFarm, links, offline } from './client'
+import { dashboardHelp } from './farmAnswers'
+import { dated, destination, farmQuestion } from './farmQuestions'
+import FarmReport from './FarmReport'
 import './chat.css'
 
 const copy = {
@@ -17,6 +19,11 @@ const copy = {
     suggestions: ['How do I register?', 'I run a poultry farm', 'How many farms are registered?', 'Who developed KhamarBari?'],
     loading: 'Looking that up…', retry: 'Try again', input: 'Ask Chashi…',
     offline: 'Offline help', faq: 'Saved answer', limit: 'Request limit reached. Try later.', clearDone: 'Chat cleared',
+    assistant: 'Farm assistant', ideas: 'More questions', help: 'What can you do?',
+    dashboard: 'I can check your farm records, compare dates or help you start a new entry.',
+    staff: 'I can check your latest updates or help you find a page. Choose a question to get started.',
+    otherPeriod: 'Last 7 days', compare: 'Compare with previous period', today: 'Today',
+    failure: 'I couldn’t load your farm records. Check your access and connection.',
   },
   bn: {
     title: 'চাষি', clear: 'চ্যাট মুছুন', close: 'চ্যাট ছোট করুন', send: 'পাঠান',
@@ -25,22 +32,30 @@ const copy = {
     suggestions: ['কীভাবে নিবন্ধন করব?', 'আমার মুরগির খামার আছে', 'কতটি খামার নিবন্ধিত আছে?', 'কে তৈরি করেছেন?'],
     loading: 'খুঁজছি…', retry: 'আবার চেষ্টা করুন', input: 'চাষিকে জিজ্ঞেস করুন…',
     offline: 'অফলাইন সহায়তা', faq: 'সংরক্ষিত উত্তর', limit: 'অনুরোধের সীমা শেষ। পরে চেষ্টা করুন।', clearDone: 'চ্যাট মুছে ফেলা হয়েছে',
+    assistant: 'খামার সহকারী', ideas: 'আরও প্রশ্ন', help: 'কী করতে পারো?',
+    dashboard: 'খামারের তথ্য দেখুন, বিভিন্ন সময়ের হিসাব তুলনা করুন বা নতুন রেকর্ড যোগ করা শুরু করুন।',
+    staff: 'সর্বশেষ তথ্য দেখুন বা প্রয়োজনীয় পাতা খুঁজে নিন। শুরু করতে একটি প্রশ্ন বেছে নিন।',
+    otherPeriod: 'গত ৭ দিন', compare: 'আগের সময়ের সঙ্গে তুলনা', today: 'আজ',
+    failure: 'তথ্য পাওয়া যায়নি। আপনার অনুমতি ও সংযোগ যাচাই করুন।',
   },
 }
 
-const dashboardHelp = [
-  ['sales', 'Total sales today', 'আজকের মোট বিক্রি'],
-  ['enclosures', 'How many enclosures?', 'কতটি এনক্লোজার আছে?'],
-  ['branches', 'How many branches?', 'কতটি শাখা আছে?'],
-  ['overview', 'Farm summary', 'খামারের সারাংশ'],
-  ['production', 'Production today', 'আজকের উৎপাদন'],
-  ['inventory', 'Low stock items', 'কম মজুত পণ্য'],
-  ['expenses', 'Expenses today', 'আজকের খরচ'],
-  ['reports', 'How do I export reports?', 'রিপোর্ট কীভাবে ডাউনলোড করব?'],
-  ['crops', 'Current crop cycles', 'চলমান ফসল চক্র'],
-  ['orders', 'How do I track orders?', 'অর্ডার কীভাবে দেখব?'],
-  ['complaints', 'How do I file a complaint?', 'অভিযোগ কীভাবে করব?'],
-]
+const icons = { overview: Bell, sales: ChartNoAxesCombined, production: Milk, summary: ClipboardList }
+
+function Ideas({ user, bn, ui, send, expanded = false }) {
+  const examples = dashboardHelp(user, bn)
+  return <>
+    <div className="kb-ideas">{examples.slice(0, 4).map(({ key, text }) => {
+      const Icon = icons[key] || Sprout
+      return <button key={text} type="button" onClick={() => send(text)}><Icon size={18} aria-hidden="true" />{text}</button>
+    })}</div>
+    {examples.length > 4 && <details className="kb-more" open={expanded}>
+      <summary>{ui.ideas}</summary>
+      <div className="kb-options">{examples.slice(4).map(({ text }) =>
+        <button key={text} type="button" onClick={() => send(text)}>{text}</button>)}</div>
+    </details>}
+  </>
+}
 
 // A deliberately small Markdown subset. All fragments are React text nodes.
 // Links are separate tokens resolved solely from our local destination table.
@@ -49,21 +64,23 @@ function Markdown({ text }) {
     i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part)}</p>
 }
 
-const Turn = memo(function Turn({ turn, ui, inDashboard }) {
+const Turn = memo(function Turn({ turn, ui, inDashboard, onClose }) {
   const { t } = useTranslation()
   const user = useAuthStore(state => state.user)
   const a = turn.answer
   const destinations = inDashboard && a
-    ? dashboardHelp.filter(([service]) => a.topics.includes(service) && canAccess(user, service))
+    ? [...new Set((a.routes || a.topics).map(key => destination(user, key)).filter(Boolean))]
     : []
   return <>
     <p className="kb-question" dir="auto">{turn.message}</p>
-    {a && <div className="kb-answer" lang={a.language === 'bn' ? 'bn' : a.language === 'latin' ? 'bn-Latn' : 'en'}>
+    {a && <div className={a.report ? 'kb-answer kb-results' : 'kb-answer'} lang={a.language === 'bn' ? 'bn' : a.language === 'latin' ? 'bn-Latn' : 'en'}>
       {['offline', 'faq'].includes(a.mode) && <small>{ui[a.mode]}</small>}
-      <Markdown text={a.text} />
+      {a.text && <Markdown text={a.text} />}
+      {a.report && <FarmReport answer={a} user={inDashboard ? user : null} onClose={onClose} />}
       {destinations.length > 0 && <div className="kb-options">
-        {destinations.map(([service]) => (
-          <Link key={service} to={`/dashboard/${service}`}>{t('sidebar.' + service)}</Link>
+        {a.form && <Link to="/dashboard" state={{ chashiRecord: a.form }} onClick={onClose}>{t('overview.actions.' + a.form)}</Link>}
+        {destinations.map(service => (
+          <Link key={service} to={`/dashboard/${service}`} onClick={onClose}>{t('sidebar.' + service)}</Link>
         ))}
       </div>}
       {a.links.length > 0 && <div className="kb-options">{a.links.map(key => {
@@ -126,14 +143,14 @@ export default function ChatPanel({ open, onClose, bn, branchId }) {
     input.current?.focus({ preventScroll: true })
     try {
       const answer = question
-        ? await farmAnswer(question, branchId, message, bn, request.signal)
+        ? await askFarm(question, branchId, message, bn, request.signal)
         : await ask(message, history, bn ? 'bn' : 'en', request.signal)
       if (active.current === request) setTurns([...history, { ...turn, answer }])
     } catch (error) {
       if (active.current !== request) return
       const answer = question ? null : offline(message, bn)
       setTurns([...history, { ...turn, answer }])
-      setStatus(error.message === '429' ? 'limit' : 'retry')
+      setStatus(question ? 'farmRetry' : error.message === '429' ? 'limit' : 'retry')
     } finally {
       clearTimeout(timeout)
       if (active.current === request) {
@@ -144,32 +161,36 @@ export default function ChatPanel({ open, onClose, bn, branchId }) {
   }
 
   if (!open) return null
-  const welcome = dashboard
-    ? (bn ? 'আমি চাষি। আজকের বিক্রি, গত মাসের খরচ বা খামারের সারাংশ জানতে পারেন।' : 'Ask me about today’s sales, last month’s expenses or your farm summary.')
-    : ui.welcome
-  const suggestions = dashboard
-    ? dashboardHelp.filter(([service]) => canAccess(user, service)).slice(0, 4).map(row => row[bn ? 2 : 1])
-    : ui.suggestions
-  return <section className="kb-chat" role="dialog" aria-labelledby="kb-title"
+  const latest = turns.at(-1)?.answer
+  const query = latest?.question
+  const followUps = query && query.sections.every(key => dated.has(key))
+    ? [query.period === 'seven' ? ui.today : ui.otherPeriod, ...(!query.compareTo ? [ui.compare] : [])] : []
+  return <section className={dashboard ? 'kb-chat kb-dashboard' : 'kb-chat'} role="dialog" aria-labelledby="kb-title"
     onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
     <header>
       <img src={chashi} alt="" width="52" height="52" />
-      <h2 id="kb-title">{ui.title}</h2>
+      <h2 id="kb-title">{ui.title}{dashboard && <span>{ui.assistant}</span>}</h2>
       <button type="button" onClick={clear} aria-label={ui.clear} title={ui.clear}><RotateCcw size={18} /></button>
       <button type="button" onClick={onClose} aria-label={ui.close} title={ui.close}><X size={21} /></button>
     </header>
     <div className="kb-log" role="log" aria-live="polite" aria-relevant="additions text" ref={log} tabIndex={0}>
-      <p className="kb-answer">{welcome}</p>
-      {!turns.length && <div className="kb-options">{suggestions.map(question =>
+      <p className="kb-answer">{!dashboard ? ui.welcome : canAccess(user, 'overview') ? ui.dashboard : ui.staff}</p>
+      {!dashboard && !turns.length && <div className="kb-options">{ui.suggestions.map(question =>
         <button type="button" key={question} onClick={() => send(question)}>{question}</button>)}</div>}
-      {turns.map(turn => <Turn key={turn.id} turn={turn} ui={ui} inDashboard={Boolean(dashboard)} />)}
+      {turns.map(turn => <Turn key={turn.id} turn={turn} ui={ui} inDashboard={Boolean(dashboard)} onClose={onClose} />)}
+      {dashboard && (!turns.length || latest?.help) && <Ideas user={user} bn={bn} ui={ui} send={send} expanded={latest?.help} />}
+      {dashboard && followUps.length > 0 && <div className="kb-options">{followUps.map(text =>
+        <button key={text} type="button" onClick={() => send(text)}>{text}</button>)}</div>}
       {busy && <p role="status">{ui.loading}</p>}
-      {status === 'retry' ? <button type="button" className="kb-retry" onClick={() => send(turns.at(-1).message, true)}>{ui.retry}</button>
+      {status === 'farmRetry' && <p role="status">{ui.failure}</p>}
+      {['retry', 'farmRetry'].includes(status) ? <button type="button" className="kb-retry" onClick={() => send(turns.at(-1).message, true)}>{ui.retry}</button>
         : status && <p role="status">{ui[status]}</p>}
     </div>
     <footer>
       <p id="kb-notice">{ui.notice}</p>
       <form onSubmit={e => { e.preventDefault(); send(draft) }}>
+        {dashboard && <button type="button" className="kb-hint" aria-label={ui.ideas} title={ui.ideas}
+          disabled={busy} onClick={() => send(ui.help)}><Lightbulb size={19} /></button>}
         <input type="text" ref={input} autoComplete="off" maxLength={500} value={draft} dir="auto"
           aria-describedby="kb-notice" aria-label={ui.input} placeholder={ui.input} onChange={e => setDraft(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && e.nativeEvent.isComposing) e.preventDefault() }} />

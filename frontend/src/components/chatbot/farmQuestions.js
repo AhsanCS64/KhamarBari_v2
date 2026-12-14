@@ -1,0 +1,158 @@
+import { canAccess } from '../../lib/access.js'
+import { farmDate } from '../../lib/farmDates.js'
+
+export const dated = new Set(['sales', 'expenses', 'workers', 'production'])
+const recordForms = { sales: 'sale', expenses: 'expense', production: 'production' }
+export const attention = {
+  animals: ['affected', 'watch'], inventory: ['low', 'empty', 'expired', 'expiring'],
+  utilities: ['overdue', 'billsSoon'], orders: ['pastReadyBy', 'deliveries'],
+  crops: ['harvestLate', 'harvestSoon'], reviews: ['pending', 'returned'],
+  enclosures: ['full'], complaints: ['submitted', 'returned', 'forwarded'], staff: ['pending'],
+}
+
+const topics = {
+  sales: /\b(sales?|sold|revenue|income|receivables?|outstanding|invoices?|bikri|bikroy|ay)\b|বিক্র|বেচা|আয়|পাওনা/,
+  expenses: /\b(expenses?|costs?|profit|loss|spending|spent|khoroc[hj]?|khoros|labh|lav)\b|খরচ|ব্যয়|লাভ|ক্ষতি/,
+  production: /\b(production|produced|output|milk|eggs?|births?|deaths?|meat|dudh|dim|utpadon)\b|দুধ|ডিম|উৎপাদন|জন্ম|মৃত্যু|মাংস/,
+  animals: /\b(animals?|livestock|herd|sick|healthy|health|poshu)\b|পশু|প্রাণী|অসুস্থ|সুস্থ/,
+  inventory: /\b(inventory|stock|supplies|restock|expiry|expired|expiring|mojut|mojud)\b|মজু[দত]|স্টক|ইনভেন্টরি|মেয়াদ(?!োত্তীর্ণ বিল)/,
+  workers: /\b(workers?|employees?|attendance|present|absent|hajira|kormi)\b|শ্রমিক|কর্মী|হাজিরা|উপস্থিত/,
+  orders: /\b(orders?|deliveries|delivery)\b|অর্ডার|ডেলিভারি/,
+  utilities: /\b(utilit\w+|bills?)\b|বিল|ইউটিলিটি/,
+  crops: /\b(crops?|fields?|harvest\w*|foshol|fasol)\b|ফসল|জমি/,
+  enclosures: /\b(enclosures?|occupancy|capacity|pens?|sheds?|ponds?)\b|খোঁয়াড়|ঘের|শেড|এনক্লোজার|ধারণক্ষমতা/,
+  branches: /\b(branch(es)?|branchgulo)\b|শাখা|ব্রাঞ্চ/,
+  staff: /\bstaff\b|স্টাফ/,
+  complaints: /\b(complaints?|ovijog|obhijog)\b|অভিযোগ/,
+  reviews: /\b(submissions?|approvals?|reviews?)\b|অনুমোদন|যাচাই/,
+  tracker: /\b(tracker|forecasts?|readiness|on track|late orders?|orders? (?:are |will be )?late)\b|ট্র্যাকার|পূর্বাভাস/,
+}
+const products = {
+  milk: /\b(milk|dudh)\b|দুধ/, egg: /\b(eggs?|dim)\b|ডিম/, fish: /\b(fish|seafood|mach)\b|মাছ/,
+  harvest: /\b(crops?|harvest)\b|ফসল/, animal: /\b(animals?|livestock)\b|পশু/,
+  beef: /\bbeef\b|গরুর মাংস/, mutton: /\bmutton\b|খাসির মাংস/, chicken_meat: /chicken meat|মুরগির মাংস/,
+}
+
+const periods = [
+  ['yesterday', /\b(yesterday|gotokal|gatokal)\b|গতকাল/],
+  ['lastMonth', /\b(last|previous) month\b|গত\s*মাস|goto mash/],
+  ['month', /this month|monthly|এ(ই)? মাস|চলতি মাস|ei mash/],
+  ['lastWeek', /\b(last|previous) week\b|গত\s*সপ্তাহ|goto shoptaho/],
+  ['week', /this week|weekly|এ(ই)? সপ্তাহ|চলতি সপ্তাহ|ei shoptaho/],
+  ['lastYear', /\b(last|previous) year\b|গত\s*বছর/],
+  ['year', /this year|year to date|\bytd\b|এ(ই)? বছর/],
+  ['today', /\b(today|ajke|aj|aaj)\b|আজ/],
+]
+const compareWords = /\b(compar\w*|vs|versus|change|difference|trend)\b|তুলনা|পার্থক্য/
+const datePattern = /\b\d{4}-\d{1,2}-\d{1,2}\b/g
+
+function readPeriods(q) {
+  const dates = q.match(datePattern) || []
+  if (dates.length) {
+    if (dates.length > 2 || dates.some(value => {
+      const ms = Date.parse(value)
+      return !Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== value || value > farmDate()
+    })) return null
+    if (dates.length === 2 && compareWords.test(q)) return dates.map(date => ({ from: date, to: date }))
+    const [from, to = from] = dates
+    return from <= to && Date.parse(to) - Date.parse(from) < 366 * 86400000 ? [{ from, to }] : null
+  }
+  const matches = []
+  const rolling = q.match(/\b(\d+)\s*(?:days?\b|দিন)/)
+  // Don't silently present today's totals for an unrecognised calendar date.
+  if (/\d+[/.]\d+|(?:^|\s)\d{4}(?:\s|$)|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\btomorrow\b|আগামীকাল/.test(q)) return null
+  if (rolling) {
+    const days = Number(rolling[1])
+    if (!days || days > 366) return null
+    matches.push([rolling.index, ({ 7: 'seven', 30: 'thirty', 90: 'ninety' })[days] || { days }])
+  }
+  for (const [id, pattern] of periods) {
+    const index = q.search(pattern)
+    if (index >= 0) matches.push([index, id])
+  }
+  return matches.sort((a, b) => a[0] - b[0]).map(([, period]) => period)
+}
+
+const service = key => key === 'reviews' ? 'production' : key
+export const allowed = (user, key) => canAccess(user, service(key)) && (key !== 'expenses' || canAccess(user, 'sales'))
+
+// Only keys with a real dashboard route and an accessible page can become links.
+export function destination(user, key) {
+  const page = ({ enclosures: 'animals', branch: 'branches', poultry: 'animals', fish: 'animals' })[key] || service(key)
+  return canAccess(user, page) && page !== 'overview' ? page : null
+}
+
+export function farmQuestion(message, history, user) {
+  const q = message.normalize('NFC').toLowerCase().replace(/[০-৯]/g, digit => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
+    .replace(/^(?:chashi|চাষি|চাষী)[,\s]+/, '')
+  if (/^(?:help|examples|ideas|what can you do|সাহায্য|কী করতে পারো)[?!.। ]*$/.test(q)) return { kind: 'help' }
+  if (/how (?:do|can|should) (?:i|we)\b|how to|কীভাবে|কিভাবে|kivabe|kibhabe|who (made|created|developed)|registered farms/.test(q)) return null
+
+  const previous = history.at(-1)?.answer?.question
+  const overview = /(?:farm|dashboard|daily) (?:summary|report|briefing)|overview|সারাংশ|এক নজরে|khamar summary/.test(q)
+  const alerts = /needs? (?:my )?attention|\b(alerts?|priorities|urgent)\b|নজর দিতে|সতর্কতা|জরুরি/.test(q)
+  const matched = new Set(Object.keys(topics).filter(key => topics[key].test(q)))
+  if (/finance|financial|আর্থিক/.test(q)) { matched.add('sales'); matched.add('expenses') }
+  if (matched.has('complaints')) matched.delete('staff')
+  if (matched.has('tracker')) { matched.delete('orders'); matched.delete('production') }
+  if (matched.has('reviews')) matched.delete('production')
+  if (matched.size > 1 && /all branches|সব শাখা/.test(q)) matched.delete('branches')
+
+  // Open the appropriate workspace for actions. Chat never writes or submits a record.
+  const page = /report|export|csv|রিপোর্ট/.test(q) ? 'reports' : /settings|সেটিংস/.test(q) ? 'settings' : null
+  const create = /^(?:please )?(?:add|record|create|log|new)\b|যোগ করুন|রেকর্ড করুন/.test(q)
+  if (!overview && (page || create || /^(?:please )?(?:open|go to|take me to|submit|edit|delete|update)\b|খুলুন/.test(q))) {
+    const routes = page ? [page] : matched.has('sales') ? ['sales'] : [...matched]
+    if (routes.some(key => !destination(user, key))) return { kind: 'access' }
+    if (routes.length) {
+      const form = create && routes.length === 1 && canAccess(user, 'overview') && recordForms[routes[0]]
+      return { kind: form ? 'form' : 'navigate', routes, form }
+    }
+  }
+
+  const productKeys = Object.keys(products).filter(key => products[key].test(q))
+  const continuation = /^(and |what about |how about |আর )/.test(q)
+  if (continuation && previous?.product && productKeys.length === 1 && !/production|produced|output|উৎপাদন/.test(q)) {
+    matched.add('sales')
+  }
+  if (!matched.has('sales') && /\bfish harvest\b|মাছ আহরণ/.test(q)) {
+    matched.delete('crops')
+    matched.add('production')
+  }
+  if (matched.has('sales') && productKeys.length) {
+    if (!/production|produced|output|উৎপাদন/.test(q)) matched.delete('production')
+    matched.delete('animals')
+    matched.delete('crops')
+  }
+  const times = readPeriods(q)
+  const compare = compareWords.test(q) || times?.length > 1
+  const follow = !matched.size && !overview && !alerts && (!times || times.length > 0 || compare)
+  const summary = overview || (follow && previous?.summary && !compare)
+  let sections = [...matched]
+  if (alerts || summary) {
+    const keys = alerts ? Object.keys(attention) : Object.keys(topics).filter(key => key !== 'tracker')
+    sections = keys.filter(key => allowed(user, key))
+  } else if (follow && previous) {
+    sections = previous.sections
+    if (previous.summary && compare) sections = sections.filter(key => dated.has(key))
+  }
+  if (!sections.length) return alerts || summary || compare ? { kind: 'help' } : null
+  if (sections.some(key => !allowed(user, key))) return { kind: 'access' }
+  if (!times || times.length > 2) return { kind: 'dates' }
+  const currentOnly = sections.every(key => !dated.has(key))
+  if (compare && sections.some(key => !dated.has(key))) return { kind: 'snapshot' }
+  if (currentOnly && times.length && times[0] !== 'today' && !alerts && !summary) return { kind: 'snapshot' }
+  const compareWith = follow && previous && times.length === 1 && /^(?:compare (?:it )?(?:with|to)|vs\b|versus\b)/.test(q)
+  const period = (!compareWith && times[0]) || ((follow || continuation) && previous?.period) || 'today'
+  const question = { sections, period: currentOnly ? 'today' : period }
+  if (alerts) question.alerts = true
+  if (summary) question.summary = true
+  if (compare) question.compareTo = compareWith ? times[0] : times[1] || 'previous'
+  if (sections.includes('sales') && !summary && !alerts) {
+    if (productKeys.length > 1 || (productKeys.length && sections.length > 1)) return { kind: 'oneProduct' }
+    if (sections.length === 1 && (productKeys[0] || (follow && previous?.product))) {
+      question.product = productKeys[0] || previous.product
+    }
+  }
+  return question
+}

@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { apiFetch } from '@/lib/api'
+import { farmAnswer } from './farmAnswers'
 import { teamProfiles } from '@/lib/teamProfiles'
 import en from '@/i18n/en.json'
 import bn from '@/i18n/bn.json'
@@ -30,6 +32,17 @@ const response = z.object({
 }).strict()
 
 const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api')).replace(/\/+$/, '')
+
+// Farm requests never include the user's free text or the conversation.
+export async function askFarm(question, branchId, message, bn, signal) {
+  if (question.kind) return farmAnswer(question, message, bn)
+  const { sections, period, compareTo, product } = question
+  const data = await apiFetch('/dashboard/chashi', {
+    method: 'POST', signal, cache: 'no-store',
+    body: JSON.stringify({ sections, period, branchId, compareTo, product }),
+  })
+  return farmAnswer(question, message, bn, data)
+}
 
 export async function ask(message, turns, language, signal) {
   const previous = turns.flatMap(turn => turn.answer?.topics || []).slice(-6)

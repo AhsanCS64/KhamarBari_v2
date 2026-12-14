@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -143,7 +143,11 @@ export default function DashboardPage() {
     enabled: Boolean(farmId),
   })
   const [form, openForm] = useState(null)
-  const Form = forms[form]
+  const location = useLocation()
+  const navigate = useNavigate()
+  const requested = location.state?.chashiRecord
+  const fromChat = Object.hasOwn(forms, requested) && ['owner', 'admin', 'manager'].includes(user?.role)
+  const Form = forms[fromChat ? requested : form]
   const locale = i18n.language === 'bn' ? 'bn-BD' : 'en-BD'
   const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
   const format = (n, digits) => numbers.format(digits === 0 ? Math.round(n) : n)
@@ -202,7 +206,10 @@ export default function DashboardPage() {
         <OverviewDetails data={data} t={t} locale={locale} format={format} />
       </>}
       {Form && <Suspense fallback={<span role="status" className="farm-form-loading">{t('overview.loading')}</span>}>
-        <Form open onOpenChange={(open) => { if (!open) openForm(null) }}
+        <Form open onOpenChange={(open) => {
+          if (!open && fromChat) navigate(location.pathname, { replace: true, state: null })
+          if (!open) openForm(null)
+        }}
           onSaved={() => queryClient.invalidateQueries({ queryKey: scopeKey })} />
       </Suspense>}
     </article>

@@ -1,0 +1,77 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { farmQuestion, destination } from '../src/components/chatbot/farmQuestions.js'
+import { farmAnswer, dashboardHelp } from '../src/components/chatbot/farmAnswers.js'
+
+const owner = { permissions: ['overview', 'sales', 'expenses', 'animals', 'production', 'enclosures', 'inventory',
+  'crops', 'orders', 'tracker', 'workers', 'staff', 'utilities', 'branches', 'reports', 'complaints'] }
+const supervisor = { permissions: ['enclosures', 'production', 'complaints'] }
+const worker = { permissions: ['complaints'] }
+const ask = (text, previous, account = owner) => farmQuestion(text, previous ? [{ answer: { question: previous } }] : [], account)
+
+test('every suggested prompt gives an accessible answer in both dashboard languages', () => {
+  for (const user of [owner, supervisor, worker, { permissions: ['tracker', 'crops', 'complaints'] }]) {
+    for (const bn of [true, false]) {
+      for (const { key, text } of dashboardHelp(user, bn)) {
+        const q = ask(text, null, user)
+        assert.ok(q, text)
+        assert.ok(q.summary || q.alerts || (q.sections || q.routes)?.includes(key), text)
+        assert.notEqual(q.kind, 'access', text)
+      }
+    }
+  }
+})
+
+test('product sales, follow-ups, explicit periods and Bangla numerals retain the right context', () => {
+  const sales = { sections: ['sales'], period: 'seven', product: 'milk' }
+  for (const text of ['Milk sales last 7 days', 'গত ৭ দিনে দুধ বিক্রি', '7 days dudh bikri']) assert.deepEqual(ask(text), sales)
+  assert.deepEqual(ask('Yesterday?', sales), { ...sales, period: 'yesterday' })
+  assert.deepEqual(ask('Compare with last week', sales), { ...sales, compareTo: 'lastWeek' })
+  assert.deepEqual(ask('What about eggs?', sales), { ...sales, product: 'egg' })
+  assert.deepEqual(ask('আগের সময়ের সঙ্গে তুলনা', sales), { ...sales, compareTo: 'previous' })
+  assert.deepEqual(ask('Egg production', sales), { sections: ['production'], period: 'today' })
+  assert.deepEqual(ask('Compare sales today vs yesterday'), { sections: ['sales'], period: 'today', compareTo: 'yesterday' })
+  assert.deepEqual(ask('গত ১৪ দিনের খরচ'), { sections: ['expenses'], period: { days: 14 } })
+  assert.deepEqual(ask('Sales ২০২৪-০২-০১ to ২০২৪-০২-২৯').period, { from: '2024-02-01', to: '2024-02-29' })
+  assert.equal(ask('Milk and egg sales').kind, 'oneProduct')
+  assert.equal(ask('Inventory vs last week').kind, 'snapshot')
+  for (const text of ['Sales 2024-02-30', 'Attendance last 367 days', 'Sales on May 25']) assert.equal(ask(text).kind, 'dates')
+})
+
+test('help, forms and navigation respect the dashboard routes and keep public FAQ questions separate', () => {
+  assert.equal(ask('How do I record a sale?'), null)
+  assert.equal(ask('Who created Chashi?'), null)
+  assert.equal(ask('Chashi, record a sale').form, 'sale')
+  assert.equal(ask('খরচ যোগ করুন').form, 'expense')
+  assert.equal(ask('Record production', null, supervisor).kind, 'navigate')
+  assert.equal(ask('Open reports', null, worker).kind, 'access')
+  assert.equal(ask('Sales today', null, worker).kind, 'access')
+  assert.deepEqual(ask('Farm summary', null, worker).sections, ['complaints'])
+  assert.deepEqual(ask('What needs attention?', null, supervisor).sections, ['reviews', 'enclosures', 'complaints'])
+  assert.equal(destination(supervisor, 'enclosures'), null)
+  assert.equal(destination(owner, 'enclosures'), 'animals')
+  assert.equal(destination(worker, 'sales'), null)
+  assert.equal(destination(owner, 'overview'), null)
+})
+
+test('comparison rows show actual differences including zero baselines and localised figures', () => {
+  const data = { from: '2024-03-01', to: '2024-03-01', today: '2024-03-01', allBranches: true,
+    results: { sales: { count: 1, sales: 25, due: 0 } },
+    comparison: { from: '2024-02-29', to: '2024-02-29', results: { sales: { count: 0, sales: 0, due: 5 } } },
+  }
+  const q = ask('Compare sales today')
+  const { report } = farmAnswer(q, 'Compare sales today', false, data)
+  assert.equal(report.comparison, '2024-02-29')
+  assert.deepEqual(report.blocks[0].rows.map(row => row.change), ['+৳25', '+1', '−৳5'])
+  const bn = farmAnswer(q, 'বিক্রি', false, data)
+  assert.equal(bn.report.blocks[0].rows[0].value, '৳২৫')
+  assert.equal(bn.report.date, '২০২৪-০৩-০১')
+})
+
+test('alerts hide zero values and unrelated totals, including the all-clear case', () => {
+  const q = ask('What needs attention?', null, worker)
+  const data = { today: '2024-03-01', results: { complaints: { count: 2, submitted: 0, resolved: 2 } } }
+  assert.deepEqual(farmAnswer(q, 'Alerts', false, data).report.blocks, [])
+  data.results.complaints.returned = 1
+  assert.deepEqual(farmAnswer(q, 'Alerts', false, data).report.blocks[0].rows.map(row => row.key), ['returned'])
+})

@@ -1,8 +1,13 @@
 import mongoose from 'mongoose'
 import { z } from 'zod'
 import { scoped } from '../controllers/herdRecords.js'
-import { canAccess } from '../utils/access.js'
+import { canAccess, STAFF_ROLES } from '../utils/access.js'
 import { dateKey, finances, livestock } from '../controllers/dashboardController.js'
+import { complaintScope, complaintStatuses } from '../controllers/complaintController.js'
+import { submissionScope } from '../controllers/productionReviewController.js'
+import { orderTracker } from '../controllers/buyerOrderController.js'
+import { Complaint } from '../models/Complaint.js'
+import { ProductionSubmission } from '../models/ProductionSubmission.js'
 import { Branch } from '../models/Branch.js'
 import { Enclosure } from '../models/Enclosure.js'
 import { Inventory } from '../models/Inventory.js'
@@ -18,8 +23,19 @@ import { User } from '../models/User.js'
 import { env } from '../config/env.js'
 
 const day = 86400000
+const dayKey = ms => new Date(ms).toISOString().slice(0, 10)
+const periodInput = z.union([
+  z.enum(['today', 'yesterday', 'week', 'lastWeek', 'seven', 'thirty', 'ninety', 'month', 'lastMonth', 'year', 'lastYear']),
+  z.object({ days: z.number().int().min(1).max(366) }).strict(),
+  z.object({ from: z.string().date(), to: z.string().date() }).strict()
+    .refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) < 366 * day),
+])
+
 export function periodDates(period, now = new Date()) {
   const today = Date.parse(dateKey(now) + 'T00:00:00Z')
+  if (typeof period === 'object') {
+    return period.days ? { from: dayKey(today - (period.days - 1) * day), to: dayKey(today) } : period
+  }
   const date = new Date(today)
   const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
   let start = today
@@ -27,16 +43,30 @@ export function periodDates(period, now = new Date()) {
   switch (period) {
     case 'yesterday': start = end = today - day; break
     case 'week': start = today - date.getUTCDay() * day; break
+    case 'lastWeek':
+      end = today - (date.getUTCDay() + 1) * day
+      start = end - 6 * day
+      break
     case 'seven': start = today - 6 * day; break
     case 'thirty': start = today - 29 * day; break
+    case 'ninety': start = today - 89 * day; break
     case 'month': start = month; break
     case 'lastMonth':
       start = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 1)
       end = month - day
       break
     case 'year': start = Date.UTC(date.getUTCFullYear(), 0, 1); break
+    case 'lastYear':
+      start = Date.UTC(date.getUTCFullYear() - 1, 0, 1)
+      end = Date.UTC(date.getUTCFullYear(), 0, 1) - day
+      break
   }
-  return { from: dateKey(new Date(start)), to: dateKey(new Date(end)) }
+  return { from: dayKey(start), to: dayKey(end) }
+}
+
+function previousPeriod({ from, to }) {
+  const end = Date.parse(from) - day
+  return { from: dayKey(end - (Date.parse(to) - Date.parse(from))), to: dayKey(end) }
 }
 
 async function totals(model, filter, fields) {
@@ -47,49 +77,89 @@ async function totals(model, filter, fields) {
 }
 
 const counting = condition => ({ $cond: [condition, 1, 0] })
-const status = value => counting({ $eq: ['$status', value] })
+const isStatus = value => ({ $eq: ['$status', value] })
+const status = value => counting(isStatus(value))
+const before = (field, today) => ({ $and: [{ $gt: [field, ''] }, { $lt: [field, today] }] })
+const upcoming = (field, today, days) => ({
+  $and: [{ $gte: [field, today] }, { $lt: [field, dayKey(Date.parse(today) + days * day)] }],
+})
+const output = (type, field = '$quantity') => ({ $cond: [{ $eq: ['$type', type] }, field, 0] })
 
-// Only numeric aggregates leave this module. Permissions are checked for every section.
-const sections = {
+// Snapshots are always current. Never compare them as if we had historical balances.
+const snapshots = {
   branches: async ({ farmId }) => ({ branches: await Branch.countDocuments({ farmId, status: 'active' }) }),
-  enclosures: scope => totals(Enclosure, scope, { capacity: '$capacity', occupied: '$occupied' }),
+  enclosures: scope => totals(Enclosure, scope, {
+    capacity: '$capacity', occupied: '$occupied',
+    full: counting({ $and: [{ $gt: ['$capacity', 0] }, { $gte: ['$occupied', '$capacity'] }] }),
+  }),
   animals: async scope => {
     const { health } = await livestock(scope)
     return { animals: health.healthy + health.watch + health.affected, ...health }
   },
-  inventory: scope => totals(Inventory, scope, {
+  inventory: (scope, { today }) => totals(Inventory, scope, {
     low: counting({ $lte: [{ $ifNull: ['$quantity', 0] }, { $ifNull: ['$minimumThreshold', 0] }] }),
     empty: counting({ $lte: ['$quantity', 0] }),
+    stockValue: { $multiply: ['$quantity', '$unitPrice'] },
+    expired: counting(before('$expiryDate', today)),
+    expiring: counting(upcoming('$expiryDate', today, 30)),
   }),
-  workers: async (scope, date) => ({
-    workers: await Worker.countDocuments({ ...scope, status: { $ne: 'inactive' } }),
+  staff: scope => totals(User, { ...scope, role: { $in: STAFF_ROLES } }, {
+    active: status('active'), pending: status('pending'), inactive: status('inactive'),
+  }),
+  crops: async (scope, { today }) => ({
+    fields: await CropField.countDocuments(scope),
+    ...await totals(CropCycle, scope, {
+      growing: status('growing'), planned: status('planned'), completed: status('completed'), cancelled: status('cancelled'),
+      harvestLate: counting({ $and: [isStatus('growing'), before('$expectedHarvestOn', today)] }),
+      harvestSoon: counting({ $and: [isStatus('growing'), upcoming('$expectedHarvestOn', today, 7)] }),
+    }),
+  }),
+  orders: (scope, { today }) => totals(BuyerOrder, scope, {
+    ready: status('ready'), fulfilled: status('fulfilled'), confirmed: status('confirmed'),
+    producing: status('in_production'), cancelled: status('cancelled'), draft: status('draft'),
+    pastReadyBy: counting({ $and: [{ $in: ['$status', ['confirmed', 'in_production']] }, before('$readyBy', today)] }),
+    deliveries: counting({ $and: [{ $in: ['$status', ['confirmed', 'in_production', 'ready']] }, upcoming('$deliveryDate', today, 7)] }),
+  }),
+  tracker: async (scope, { today }) => {
+    const { orders } = await orderTracker(scope, today)
+    const counts = { count: orders.length, ready: 0, on_track: 0, late: 0, unknown: 0 }
+    for (const order of orders) counts[order.status]++
+    return counts
+  },
+  complaints: (scope, { user }) => totals(Complaint, { ...complaintScope(user), ...scope },
+    Object.fromEntries(complaintStatuses.map(key => [key, status(key)]))),
+  reviews: async (scope, { user }) => {
+    const filter = submissionScope(user, scope)
+    if (user.role !== 'supervisor') return { pending: await ProductionSubmission.countDocuments(filter) }
+    return totals(ProductionSubmission, filter, {
+      pending: status('pending'), returned: status('returned'), approved: status('approved'),
+    })
+  },
+  utilities: (scope, { today }) => totals(Utility, scope, {
+    overdue: status('overdue'), pending: status('pending'), paid: status('paid'),
+    unpaid: { $cond: [{ $ne: ['$status', 'paid'] }, '$amount', 0] },
+    billsSoon: counting({ $and: [isStatus('pending'), upcoming('$dueDate', today, 7)] }),
+  }),
+}
+
+const dated = {
+  workers: async (scope, { date, comparison }) => ({
+    ...(!comparison && { workers: await Worker.countDocuments({ ...scope, status: { $ne: 'inactive' } }) }),
     ...await totals(WorkerAttendance, { ...scope, date }, {
       present: status('present'), absent: status('absent'), leave: status('leave'), half: status('half_day'),
     }),
   }),
-  staff: scope => totals(User, { ...scope, role: { $nin: ['owner', 'admin'] } }, {
-    active: status('active'), pending: status('pending'), inactive: status('inactive'),
+  production: (scope, { date }) => totals(Production, { ...scope, date }, {
+    milk: output('milk'), eggs: output('egg'), births: output('birth'), deaths: output('death'),
+    harvest: output('harvest', { $cond: [{ $eq: ['$meatType', 'fish'] }, 0, '$quantity'] }),
+    fish: { $cond: [{ $eq: ['$meatType', 'fish'] }, { $add: [output('harvest'), output('slaughter', '$meatYieldKg')] }, 0] },
+    meat: output('slaughter', { $cond: [{ $eq: ['$meatType', 'fish'] }, 0, '$meatYieldKg'] }),
   }),
-  crops: async scope => ({
-    fields: await CropField.countDocuments(scope),
-    ...await totals(CropCycle, scope, { growing: status('growing'), planned: status('planned'), completed: status('completed') }),
-  }),
-  orders: scope => totals(BuyerOrder, scope, {
-    ready: status('ready'), fulfilled: status('fulfilled'), confirmed: status('confirmed'),
-    producing: status('in_production'), cancelled: status('cancelled'), draft: status('draft'),
-  }),
-  utilities: scope => totals(Utility, scope, {
-    overdue: status('overdue'), pending: status('pending'), paid: status('paid'),
-    unpaid: { $cond: [{ $ne: ['$status', 'paid'] }, '$amount', 0] },
-  }),
-  production: (scope, date) => totals(Production, { ...scope, date }, {
-    milk: { $cond: [{ $eq: ['$type', 'milk'] }, '$quantity', 0] },
-    eggs: { $cond: [{ $eq: ['$type', 'egg'] }, '$quantity', 0] },
-  }),
-  sales: (scope, date) => totals(Sale, { ...scope, date }, {
+  sales: (scope, { date, product }) => totals(Sale, { ...scope, date, ...(product && { itemType: product }) }, {
     sales: '$total', received: '$paidAmount', due: '$outstanding',
+    ...(product && { sold: '$quantity' }),
   }),
-  expenses: async (scope, date) => {
+  expenses: async (scope, { date }) => {
     const end = new Date(date.$lte + 'T00:00:00Z')
     const length = (end.getTime() - Date.parse(date.$gte)) / day + 1
     const rows = await finances(scope, end, length)
@@ -99,10 +169,13 @@ const sections = {
   },
 }
 
+const sections = { ...snapshots, ...dated }
 const input = z.object({
   sections: z.array(z.enum(Object.keys(sections))).min(1).max(Object.keys(sections).length),
   branchId: z.union([z.literal('all'), z.string().regex(/^[a-f\d]{24}$/i)]).default('all'),
-  period: z.enum(['today', 'yesterday', 'week', 'seven', 'thirty', 'month', 'lastMonth', 'year']),
+  period: periodInput,
+  compareTo: z.union([z.literal('previous'), periodInput]).optional(),
+  product: z.enum(['milk', 'egg', 'fish', 'harvest', 'beef', 'mutton', 'chicken_meat', 'animal']).optional(),
 }).strict()
 
 export async function farmSummary(req, res, next) {
@@ -110,10 +183,12 @@ export async function farmSummary(req, res, next) {
   if (!env.chatbot.enabled) return res.sendStatus(404)
   const parsed = input.safeParse(req.body)
   if (!parsed.success) return res.sendStatus(400)
-  const { branchId, period } = parsed.data
+  const { branchId, period, compareTo, product } = parsed.data
   const selected = [...new Set(parsed.data.sections)]
-  if (selected.some(key => !canAccess(req.user, key))) return res.sendStatus(403)
+  if (selected.some(key => !canAccess(req.user, key === 'reviews' ? 'production' : key))) return res.sendStatus(403)
   if (selected.includes('expenses') && !canAccess(req.user, 'sales')) return res.sendStatus(403)
+  if (product && (selected.length !== 1 || selected[0] !== 'sales')) return res.sendStatus(400)
+  if (compareTo && selected.some(key => !Object.hasOwn(dated, key))) return res.sendStatus(400)
   try {
     const scope = scoped(req.user)
     if (branchId !== 'all') {
@@ -121,11 +196,20 @@ export async function farmSummary(req, res, next) {
       scope.branchId = new mongoose.Types.ObjectId(branchId)
       if (!await Branch.exists({ _id: scope.branchId, farmId: scope.farmId, status: 'active' })) return res.sendStatus(403)
     }
-    const { from, to } = periodDates(period)
-    const results = await Promise.all(selected.map(async key => [
-      key, await sections[key](scope, { $gte: from, $lte: to }),
-    ]))
-    res.json({ from, to, allBranches: !scope.branchId, results: Object.fromEntries(results) })
+    const now = new Date()
+    const today = dateKey(now)
+    const range = periodDates(period, now)
+    const other = compareTo === 'previous' ? previousPeriod(range) : compareTo && periodDates(compareTo, now)
+    if (range.to > today || other?.to > today) return res.sendStatus(400)
+    async function read({ from, to }, comparison = false) {
+      const context = { date: { $gte: from, $lte: to }, today, comparison, product, user: req.user }
+      const rows = await Promise.all(selected.map(async key => [key, await sections[key](scope, context)]))
+      return { from, to, results: Object.fromEntries(rows) }
+    }
+    // Return only fixed numeric aggregates. Keep account and record details on the server.
+    const current = await read(range)
+    const comparison = other ? await read(other, true) : undefined
+    res.json({ ...current, comparison, today, allBranches: !scope.branchId })
   } catch (error) {
     next(error)
   }

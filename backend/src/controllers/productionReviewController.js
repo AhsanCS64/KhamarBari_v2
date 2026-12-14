@@ -28,13 +28,15 @@ export async function submitProduction(req, res, next) {
   } catch (error) { next(error) }
 }
 
+export function submissionScope(user, scope = scoped(user)) {
+  return user.role === 'supervisor' ? { ...scope, submittedBy: user._id } : { ...scope, status: 'pending' }
+}
+
 export async function listSubmissions(req, res, next) {
   try {
-    const filter = scoped(req.user)
+    const filter = submissionScope(req.user)
     const branchId = objectId.optional().parse(req.query.branchId)
     if (!filter.branchId && branchId) filter.branchId = branchId
-    if (req.user.role === 'supervisor') filter.submittedBy = req.user._id
-    else filter.status = 'pending'
     const submissions = await ProductionSubmission.find(filter).sort({ createdAt: -1, _id: -1 }).limit(100).lean()
     res.json({ submissions })
   } catch (error) { next(error) }

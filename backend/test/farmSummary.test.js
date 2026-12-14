@@ -1,0 +1,135 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import mongoose from 'mongoose'
+import { farmSummary, periodDates } from '../src/chatbot/farmSummary.js'
+import { Branch } from '../src/models/Branch.js'
+import { Complaint } from '../src/models/Complaint.js'
+import { ProductionSubmission } from '../src/models/ProductionSubmission.js'
+import { Sale } from '../src/models/Sale.js'
+import { Worker } from '../src/models/Worker.js'
+import { WorkerAttendance } from '../src/models/WorkerAttendance.js'
+import { complaintScope } from '../src/controllers/complaintController.js'
+
+const id = () => new mongoose.Types.ObjectId()
+const farmId = id()
+const branchId = id()
+const user = role => ({ role, _id: id(), farmId, branchId })
+
+async function query(account, body) {
+  const res = {
+    set(key, value) { assert.equal(key, 'Cache-Control'); assert.equal(value, 'private, no-store') },
+    sendStatus(code) { this.status = code },
+    json(data) { this.status = 200; this.data = data },
+  }
+  await farmSummary({ user: account, body: { period: 'today', ...body } }, res, error => { throw error })
+  return res
+}
+
+function mockTotals(t, model, respond) {
+  t.mock.method(model, 'aggregate', ([{ $match }, { $group }]) => ({
+    option: () => [respond($match, $group)],
+  }))
+}
+
+test('Dhaka date rollover, Sunday weeks, completed calendar months and rolling periods', () => {
+  const now = new Date('2024-02-29T18:00:00Z')
+  assert.deepEqual(periodDates('today', now), { from: '2024-03-01', to: '2024-03-01' })
+  assert.deepEqual(periodDates('lastMonth', now), { from: '2024-02-01', to: '2024-02-29' })
+  assert.deepEqual(periodDates('lastWeek', now), { from: '2024-02-18', to: '2024-02-24' })
+  assert.deepEqual(periodDates('seven', now), { from: '2024-02-24', to: '2024-03-01' })
+  assert.deepEqual(periodDates({ days: 3 }, now), { from: '2024-02-28', to: '2024-03-01' })
+  assert.deepEqual(periodDates('lastYear', now), { from: '2023-01-01', to: '2023-12-31' })
+})
+
+test('invalid filters, dates, requests to compare snapshots and unexpected payloads are rejected', async () => {
+  for (const extra of [
+    { sections: ['not-a-service'] }, { sections: ['inventory'], compareTo: 'week' },
+    { period: { days: 367 } }, { period: { days: 0 } },
+    { period: { from: '2024-01-01', to: '2025-01-01' } },
+    { period: { from: '2025-01-01', to: '2024-01-01' } },
+    { period: { from: '2025-02-29', to: '2025-03-01' } },
+    { period: { from: '2999-01-01', to: '2999-01-02' } },
+    { compareTo: 'all' }, { product: 'arbitrary' }, { sections: ['expenses'], product: 'milk' },
+    { message: 'raw text' }, { branchId: 'missing' }, { farmId: String(id()) },
+  ]) {
+    assert.equal((await query(user('owner'), { sections: ['sales'], ...extra })).status, 400)
+  }
+})
+
+test('a request cannot include a disallowed section or switch farms or assigned branches', async t => {
+  for (const [role, sections] of [
+    ['worker', ['complaints', 'sales']], ['manager', ['branches']], ['admin', ['staff']],
+    ['crop_manager', ['reviews']], ['production_manager', ['orders']], ['supervisor', ['tracker']],
+  ]) assert.equal((await query(user(role), { sections })).status, 403)
+  const other = id()
+  assert.equal((await query(user('manager'), { sections: ['sales'], branchId: String(other) })).status, 403)
+  t.mock.method(Branch, 'exists', async filter => {
+    assert.deepEqual(filter, { _id: other, farmId, status: 'active' })
+    return null
+  })
+  assert.equal((await query(user('owner'), { sections: ['sales'], branchId: String(other) })).status, 403)
+})
+
+test('comparison keeps the product, farm and branch on both sides and returns only allowed figures', async t => {
+  const filters = []
+  mockTotals(t, Sale, (filter, group) => {
+    filters.push(filter)
+    assert.deepEqual(group.sold, { $sum: '$quantity' })
+    return { count: 1, sales: filters.length * 25, sold: 5, buyer: 'private', _id: id() }
+  })
+  const { data } = await query(user('manager'), {
+    sections: ['sales', 'sales'], period: { from: '2024-03-01', to: '2024-03-03' },
+    compareTo: 'previous', product: 'milk',
+  })
+  assert.equal(data.allBranches, false)
+  assert.deepEqual(filters, [
+    { farmId, branchId, itemType: 'milk', date: { $gte: '2024-03-01', $lte: '2024-03-03' } },
+    { farmId, branchId, itemType: 'milk', date: { $gte: '2024-02-27', $lte: '2024-02-29' } },
+  ])
+  assert.deepEqual(data.results.sales, { count: 1, sales: 25, received: 0, due: 0, sold: 5 })
+  assert.equal(data.comparison.results.sales.sales, 50)
+})
+
+test('complaint counts inherit visibility rules and the selected branch for all roles', async t => {
+  t.mock.method(Branch, 'exists', async () => true)
+  let scope
+  mockTotals(t, Complaint, filter => {
+    assert.deepEqual(filter, scope)
+    return { count: 1, returned: 1, description: 'private' }
+  })
+  for (const role of ['owner', 'admin', 'manager', 'supervisor', 'worker']) {
+    const account = user(role)
+    scope = { ...complaintScope(account), branchId }
+    const { data } = await query(account, { sections: ['complaints'], branchId: String(branchId) })
+    assert.equal(data.results.complaints.returned, 1)
+    assert.equal('description' in data.results.complaints, false)
+  }
+})
+
+test('reviewers see pending counts while supervisors see only their own submission statuses', async t => {
+  const supervisor = user('supervisor')
+  mockTotals(t, ProductionSubmission, filter => {
+    assert.deepEqual(filter, { farmId, branchId, submittedBy: supervisor._id })
+    return { count: 2, approved: 1, pending: 1 }
+  })
+  t.mock.method(ProductionSubmission, 'countDocuments', async filter => {
+    assert.deepEqual(filter, { farmId, branchId, status: 'pending' })
+    return 3
+  })
+  const request = { sections: ['reviews'] }
+  assert.equal((await query(supervisor, request)).data.results.reviews.approved, 1)
+  assert.deepEqual((await query(user('production_manager'), request)).data.results.reviews, { pending: 3 })
+})
+
+test('only dated attendance is repeated for a comparison, not current headcount', async t => {
+  const count = t.mock.method(Worker, 'countDocuments', async () => 7)
+  mockTotals(t, WorkerAttendance, filter => {
+    assert.equal(filter.farmId, farmId)
+    return { count: 6, present: 6 }
+  })
+  const { data } = await query(user('owner'), { sections: ['workers'], compareTo: 'yesterday' })
+  assert.equal(data.results.workers.workers, 7)
+  assert.equal(data.comparison.results.workers.present, 6)
+  assert.equal('workers' in data.comparison.results.workers, false)
+  assert.equal(count.mock.callCount(), 1)
+})
