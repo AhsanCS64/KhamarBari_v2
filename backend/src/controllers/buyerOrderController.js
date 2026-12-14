@@ -150,14 +150,14 @@ export async function moveOrder(req, res, next) {
   } catch (error) { next(error) }
 }
 
-export async function orderTracker(scope, today = cropDate()) {
+export async function orderTracker(scope, today = cropDate(), includeHistory = false) {
   const branches = await Branch.find({
     farmId: scope.farmId, status: 'active', ...(scope.branchId && { _id: scope.branchId }),
   }, 'name').sort({ name: 1 }).lean()
   // One branch at a time avoids issuing parallel sets of aggregate queries on large farms.
   const orders = [], plans = []
   for (const branch of branches) {
-    const result = await branchForecast({ farmId: scope.farmId, branchId: branch._id }, today)
+    const result = await branchForecast({ farmId: scope.farmId, branchId: branch._id }, today, includeHistory)
     orders.push(...result.orders)
     plans.push(...result.plans)
   }
@@ -167,7 +167,8 @@ export async function orderTracker(scope, today = cropDate()) {
 export async function tracker(req, res, next) {
   try {
     const branchId = objectId.optional().parse(req.query.branchId)
-    res.json(await orderTracker(readScope(req.user, branchId)))
+    const includeHistory = req.query.forecast === 'history'
+    res.set('Cache-Control', 'private, no-store').json(await orderTracker(readScope(req.user, branchId), cropDate(), includeHistory))
   } catch (error) { next(error) }
 }
 

@@ -6,15 +6,38 @@ import { cropStock, productionOutput, productionStock } from './productionStock.
 
 export const stockKey = item => item.product === 'harvest' ? 'crop:' + item.cropKey : item.product
 const epsilon = 1e-9
+const offset = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10)
+
+// Use complete calendar days, including days without output. Only recurring
+// products can be extrapolated. A dated plan replaces that day's projection.
+export function projectedSupply(history, plans, today) {
+  const supplies = []
+  const scheduled = new Set(plans.map(plan => plan.product + ':' + plan.date))
+  for (const product of ['milk', 'egg']) {
+    const days = history.filter(row => row._id.product === product && row.quantity > 0)
+    if (days.length < 3 || !days.some(row => row._id.date >= offset(today, -3))) continue
+    const rate = days.reduce((sum, row) => sum + row.quantity, 0) / 14
+    let n = 0
+    for (let i = 1; i <= 90; i++) {
+      const date = offset(today, i)
+      if (scheduled.has(product + ':' + date)) continue
+      const quantity = product === 'egg' ? Math.floor(rate * (n + 1)) - Math.floor(rate * n) : rate
+      supplies.push({ product, date, quantity, projected: true, rate })
+      n++
+    }
+  }
+  return supplies
+}
 
 export function allocateOrders(orders, supplies, today) {
   const bins = new Map()
   for (const supply of supplies) {
     const key = stockKey(supply)
+    if (supply.quantity <= 0 || (!supply.actual && supply.date < today)) continue
     if (!bins.has(key)) bins.set(key, [])
     bins.get(key).push({ ...supply, remaining: supply.quantity })
   }
-  for (const stock of bins.values()) stock.sort((a, b) => a.date.localeCompare(b.date) || Number(b.actual) - Number(a.actual))
+  for (const stock of bins.values()) stock.sort((a, b) => Number(!!b.actual) - Number(!!a.actual) || a.date.localeCompare(b.date))
   const sequence = [...orders].sort((a, b) => Number(b.status === 'ready') - Number(a.status === 'ready') ||
     a.readyBy.localeCompare(b.readyBy) || String(a._id).localeCompare(String(b._id)))
 
@@ -22,6 +45,10 @@ export function allocateOrders(orders, supplies, today) {
     const items = order.items.map(item => {
       let needed = item.quantity
       let actual = 0
+      let planned = 0
+      let projected = 0
+      let rate = null
+      let byDeadline = 0
       let last = null
       for (const supply of bins.get(stockKey(item)) ?? []) {
         if (order.status === 'ready' && !supply.actual) continue
@@ -30,18 +57,25 @@ export function allocateOrders(orders, supplies, today) {
         supply.remaining -= used
         needed -= used
         if (supply.actual) actual += used
-        last = supply.date
+        else if (supply.projected) {
+          projected += used
+          rate = supply.rate
+        } else planned += used
+        last = supply.actual ? today : supply.date
+        if (last <= order.readyBy) byDeadline += used
         if (needed <= epsilon) break
       }
       return {
         product: item.product, cropName: item.cropName, unit: item.unit, quantity: item.quantity,
-        actual, estimatedOn: needed <= epsilon ? last : null,
+        actual, planned, projected, rate, missing: needed > epsilon ? needed : 0,
+        deadlineGap: order.readyBy >= today && item.quantity - byDeadline > epsilon ? item.quantity - byDeadline : 0,
+        estimatedOn: needed <= epsilon ? last : null,
       }
     })
     const estimatedOn = order.status === 'ready' ? order.readyOn || today
       : items.every(item => item.estimatedOn) ? items.map(item => item.estimatedOn).sort().at(-1) : null
     const status = order.status === 'ready' ? 'ready'
-      : estimatedOn ? (estimatedOn > order.readyBy ? 'late' : 'on_track') : 'unknown'
+      : (estimatedOn || today) > order.readyBy ? 'late' : estimatedOn ? 'on_track' : 'unknown'
     return {
       id: order._id, branchId: order.branchId, reference: order.reference, buyer: order.buyer,
       orderDate: order.orderDate, readyBy: order.readyBy, deliveryDate: order.deliveryDate,
@@ -50,7 +84,7 @@ export function allocateOrders(orders, supplies, today) {
   })
 }
 
-export async function branchForecast(scope, today) {
+export async function branchForecast(scope, today, includeHistory = false) {
   const [orders, stock, crops, cycles, plans] = await Promise.all([
     BuyerOrder.find({ ...scope, status: { $in: ['confirmed', 'in_production', 'ready'] } }).lean(),
     productionStock(scope), cropStock(scope),
@@ -85,5 +119,12 @@ export async function branchForecast(scope, today) {
     ...plans.map(plan => ({ ...plan, quantity: plan.date === today
       ? Math.max(0, plan.quantity - (postedToday.get(plan.product) ?? 0)) : plan.quantity })),
   ]
+  if (includeHistory && orders.some(order => order.items.some(item => ['milk', 'egg'].includes(item.product)))) {
+    const history = await Production.aggregate([
+      { $match: { ...scope, date: { $gte: offset(today, -14), $lt: today }, type: { $in: ['milk', 'egg'] } } },
+      { $group: { _id: { product: '$type', date: '$date' }, quantity: { $sum: '$quantity' } } },
+    ])
+    supplies.push(...projectedSupply(history, plans, today))
+  }
   return { orders: allocateOrders(orders, supplies, today), plans }
 }

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   Activity, CalendarDays, CalendarPlus, Check, CircleHelp, Clock3, Package,
-  ShoppingBasket, TriangleAlert,
+  ShoppingBasket, TriangleAlert, RefreshCw,
 } from 'lucide-react'
 import { Field, Notice, selectClass } from '@/components/common/OperationsPage'
 import { Button } from '@/components/ui/button'
@@ -66,7 +66,7 @@ function readinessRange(rows, today) {
     const order = asDay(row.orderDate)
     const deadline = asDay(row.readyBy)
     const estimate = row.estimatedOn ? asDay(row.estimatedOn) : deadline
-    return { first: Math.min(range.first, order, deadline, estimate), last: Math.max(range.last, order, deadline, estimate) }
+    return { first: Math.min(range.first, order, deadline, estimate), last: Math.max(range.last, order, deadline, estimate, asDay(row.deliveryDate)) }
   }, { first: today, last: today })
   const start = first - 1
   const end = Math.max(start + 7, last + 1)
@@ -83,18 +83,24 @@ function OrderQuantities({ row }) {
       const stock = t('ops.quantityAvailable', {
         actual: numbers.format(item.actual), required: numbers.format(item.quantity), unit: item.unit,
       })
-      const fill = (Math.min(1, Math.max(0, item.actual / item.quantity)) * 100) + '%'
+      const amount = n => numbers.format(n) + ' ' + item.unit
       return <li className="order-quantity" key={item.product + ':' + label}>
-        <span className="order-quantity-meter" aria-hidden="true"><i style={{ width: fill }} /></span>
-        <span><strong>{label}</strong> <span>{stock}</span>
-          {!item.estimatedOn && row.status !== 'ready' && <small>{t('ops.supplyNeeded')}</small>}
+        <div><strong>{label}</strong> {stock}</div>
+        <span className="order-quantity-meter" aria-hidden="true">
+          {['actual', 'planned', 'projected'].map(key => <i key={key} data-source={key}
+            style={{ width: (item[key] || 0) / item.quantity * 100 + '%' }} />)}
         </span>
+        {item.planned > 0 && <span>{t('ops.plannedAmount', { amount: amount(item.planned) })}</span>}
+        {item.projected > 0 && <span>{t('ops.projectedAmount', { amount: amount(item.projected), rate: amount(item.rate) })}</span>}
+        {item.estimatedOn && row.status !== 'ready' && <span>{t('ops.estimatedReady')} · {item.estimatedOn}</span>}
+        {item.deadlineGap > 0 && item.estimatedOn && <b>{t('ops.deadlineGap', { amount: amount(item.deadlineGap) })}</b>}
+        {item.missing > 0 && <b>{t('ops.uncovered', { amount: amount(item.missing) })}</b>}
       </li>
     })}
   </ul>
 }
 
-function Timeline({ rows, today, branches, onReady, busy }) {
+function Timeline({ rows, today, branches, onReady, onStart, busy }) {
   const { t, i18n } = useTranslation()
   const now = asDay(today)
   const { start, end, ticks, position } = readinessRange(rows, now)
@@ -129,6 +135,7 @@ function Timeline({ rows, today, branches, onReady, busy }) {
           <p className="order-row-reference">{row.reference}</p>
           <h3>{row.buyer}</h3>
           <p className="order-row-branch">{branchNames.get(row.branchId)}</p>
+          <p className="order-row-branch">{t('ops.order_' + row.orderStatus)}</p>
         </header>
         <div className="order-track" aria-hidden="true">
           {ticks.map(tick => <i className="order-axis-line" key={tick} style={{ left: position(tick) }} />)}
@@ -140,11 +147,15 @@ function Timeline({ rows, today, branches, onReady, busy }) {
           <i className="order-deadline" style={{ left: position(asDay(row.readyBy)) }} />
         </div>
         <div className="order-forecast-summary">
-          <strong className="order-status"><StatusIcon size={14} aria-hidden="true" />{t('ops.forecast_' + row.status)}</strong>
+          <strong className="order-status"><StatusIcon size={14} aria-hidden="true" />
+            {t(row.status !== 'ready' && row.readyBy < today ? 'ops.pastDeadline' : 'ops.forecast_' + row.status)}
+          </strong>
           <dl className="order-forecast-dates">
             <div><dt>{t('ops.readyBy')}</dt><dd><time dateTime={row.readyBy}>{dates.format(timestamp(row.readyBy))}</time></dd></div>
             {row.estimatedOn && <div><dt>{dateLabel}</dt><dd><time dateTime={row.estimatedOn}>{dates.format(timestamp(row.estimatedOn))}</time></dd></div>}
+            <div><dt>{t('ops.deliveryDate')}</dt><dd><time dateTime={row.deliveryDate}>{dates.format(timestamp(row.deliveryDate))}</time></dd></div>
           </dl>
+          {onStart && row.orderStatus === 'confirmed' && <Button size="sm" variant="outline" onClick={() => onStart(row.id)} disabled={busy}>{t('ops.action_start')}</Button>}
           {readyAllowed && <Button size="sm" variant="outline" onClick={() => onReady(row.id)} disabled={busy}>{t('ops.action_ready')}</Button>}
         </div>
         <OrderQuantities row={row} />
@@ -179,13 +190,18 @@ export default function OrderTrackerPage() {
   const user = useAuthStore(state => state.user)
   const branchId = useAppStore(state => state.selectedBranchId)
   const [filter, setFilter] = useState('all')
+  const [history, setHistory] = useState(false)
+  const [search, setSearch] = useState('')
   const [planning, setPlanning] = useState(false)
   const [product, setProduct] = useState('milk')
   const client = useQueryClient()
   const prefix = ['order-tracker', user.id]
   const source = useQuery({
-    queryKey: [...prefix, branchId],
-    queryFn: () => apiFetch('/orders/tracker' + queryString({ branchId })),
+    queryKey: [...prefix, branchId, history],
+    queryFn: ({ signal }) => apiFetch('/orders/tracker' + queryString({ branchId, forecast: history ? 'history' : 'plans' }), { signal }),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 60000,
   })
   const branches = source.data?.branches || []
   const action = useMutation({
@@ -196,7 +212,11 @@ export default function OrderTrackerPage() {
       client.invalidateQueries({ queryKey: ['buyer-orders'] })
     },
   })
-  const orders = source.data?.orders || []
+  const term = search.trim().toLowerCase()
+  const orders = (source.data?.orders || []).filter(row => !term ||
+    [row.reference, row.buyer, branches.find(b => b.id === row.branchId)?.name,
+      ...row.items.map(item => orderName(t, item.product, item.cropName))]
+      .some(value => value?.toLowerCase().includes(term)))
   const counts = { all: orders.length, on_track: 0, late: 0, unknown: 0, ready: 0 }
   for (const order of orders) counts[order.status]++
   const rows = orders.filter(row => filter === 'all' || row.status === filter)
@@ -210,7 +230,7 @@ export default function OrderTrackerPage() {
     const input = Object.fromEntries(new FormData(event.currentTarget))
     action.mutate({
       url: '/orders/plans',
-      body: { ...input, branchId: user.branchId || input.branchId, quantity: Number(input.quantity) },
+      body: { ...input, branchId: companyWide(user) ? input.branchId : user.branchId, quantity: Number(input.quantity) },
     })
   }
 
@@ -223,7 +243,17 @@ export default function OrderTrackerPage() {
       </Button>}
     </>} />
     <Notice error={source.error?.message || action.error?.message} />
-    {planning && <section className="tracker-panel" aria-labelledby="tracker-plan-form">
+    <section className="tracker-panel tracker-tools">
+      <Input type="search" aria-label={t('ops.searchTracker')} placeholder={t('ops.searchTracker')}
+        value={search} onChange={event => setSearch(event.target.value)} />
+      <Button variant="outline" disabled={source.isFetching} onClick={() => source.refetch()}>
+        <RefreshCw size={15} />{t('ops.refreshTracker')}
+      </Button>
+      <label><input type="checkbox" checked={history} onChange={event => { setHistory(event.target.checked); setFilter('all') }} />
+        {t('ops.projectOutput')}</label>
+      <p>{t(history ? 'ops.historyBasis' : 'ops.planBasis')}</p>
+    </section>
+    {planning && <section key={branchId} className="tracker-panel" aria-labelledby="tracker-plan-form">
       <h2 id="tracker-plan-form">{t('ops.planOutput')}</h2>
       <form onSubmit={addPlan} className="tracker-plan-form">
         {companyWide(user) && <Field label={t('ops.branch')}><select name="branchId" className={selectClass} required defaultValue={branchId === 'all' ? '' : branchId}>
@@ -249,9 +279,11 @@ export default function OrderTrackerPage() {
       <span className="sr-only" role="status">{t('ops.activeOrders', { count: rows.length })}</span>
       {rows.length === 0 ? <div className="tracker-empty">
         <Clock3 size={24} aria-hidden="true" />
-        <p>{t('ops.noForecasts')}</p>
+        <p>{t(term ? 'ops.noMatches' : 'ops.noForecasts')}</p>
+        {term && <Button variant="outline" onClick={() => setSearch('')}>{t('ops.clearSearch')}</Button>}
         {filter !== 'all' && <Button variant="outline" onClick={() => setFilter('all')}>{t('ops.allStatuses')}</Button>}
       </div> : <Timeline rows={rows} today={source.data.today} branches={branches} busy={action.isPending}
+        onStart={canManage ? id => action.mutate({ url: '/orders/' + id + '/actions', body: { action: 'start' } }) : null}
         onReady={canPlan ? id => action.mutate({ url: '/orders/' + id + '/actions', body: { action: 'ready' } }) : null} />}
       {canPlan && source.data.plans.length > 0 && <UpcomingOutput plans={source.data.plans} branches={branches} busy={action.isPending}
         onRemove={id => {

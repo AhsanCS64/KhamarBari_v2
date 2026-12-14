@@ -3,7 +3,7 @@ import test from 'node:test'
 import { canAccess, STAFF_ROLES } from '../src/utils/access.js'
 import { scoped } from '../src/controllers/herdRecords.js'
 import { complaintActions, complaintScope } from '../src/controllers/complaintController.js'
-import { allocateOrders } from '../src/controllers/orderForecast.js'
+import { allocateOrders, projectedSupply } from '../src/controllers/orderForecast.js'
 
 const user = role => ({ _id: role, role, farmId: 'farm-a', branchId: 'branch-a' })
 const today = '2026-11-15'
@@ -68,4 +68,51 @@ test('a multi-item order becomes ready when its last product is available', () =
   ], today)
   assert.equal(forecast.estimatedOn, '2026-11-17')
   assert.equal(forecast.status, 'on_track')
+})
+
+test('same-day stock beats plans and the deadline gap excludes later batches', () => {
+  const [row] = allocateOrders([order('priority', 'confirmed', today, 20)], [
+    { ...milk(7), date: today }, { ...milk(10), date: today, actual: true },
+    { ...milk(8), date: '2026-11-16' },
+  ], today)
+  assert.equal(row.items[0].actual, 10)
+  assert.equal(row.items[0].planned, 10)
+  assert.equal(row.items[0].deadlineGap, 3)
+  assert.equal(row.items[0].missing, 0)
+  assert.equal(row.status, 'late')
+})
+
+test('past plans cannot cover a shortage and missed deadlines are late even without a date', () => {
+  const [row] = allocateOrders([order('missed', 'confirmed', '2026-11-14', 20)], [
+    { ...milk(30), date: '2026-11-13' }, { ...milk(4), date: today, actual: true },
+  ], today)
+  assert.equal(row.estimatedOn, null)
+  assert.equal(row.status, 'late')
+  assert.equal(row.items[0].missing, 16)
+})
+
+test('daily averages include zero days, skip scheduled dates and never count as actual stock', () => {
+  const history = [10, 11, 14].map(d => ({ _id: { product: 'milk', date: '2026-11-' + d }, quantity: 14 }))
+  const plan = { ...milk(1), date: '2026-11-16' }
+  const projected = projectedSupply(history, [plan], today)
+  assert.equal(projected.length, 89)
+  assert.equal(projected[0].date, '2026-11-17')
+  assert.equal(projected[0].quantity, 3)
+  const [first, second] = allocateOrders([
+    order('a', 'in_production', '2026-11-17', 4),
+    order('b', 'confirmed', '2026-11-18', 3),
+  ], [plan, ...projected], today)
+  assert.equal(first.estimatedOn, '2026-11-17')
+  assert.equal(first.items[0].actual, 0)
+  assert.equal(first.items[0].projected, 3)
+  assert.equal(second.estimatedOn, '2026-11-18')
+})
+
+test('sparse or stale history gives no projections, eggs are allocated whole', () => {
+  const history = [8, 9, 10, 14].map(d => ({ _id: { product: 'egg', date: '2026-11-' + String(d).padStart(2, '0') }, quantity: 5 }))
+  assert.deepEqual(projectedSupply(history.slice(0, 3), [], today), [])
+  assert.deepEqual(projectedSupply(history.slice(2), [], today), [])
+  const days = projectedSupply(history, [], today)
+  assert.ok(days.every(row => Number.isInteger(row.quantity)))
+  assert.equal(days.slice(0, 14).reduce((total, row) => total + row.quantity, 0), 20)
 })
