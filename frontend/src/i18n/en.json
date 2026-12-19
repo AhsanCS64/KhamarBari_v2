@@ -919,6 +919,10 @@
   "errors.generic": "Something went wrong",
   "sales": {
     "source": "Source enclosure (optional)",
+    "productionStock": "Stock from production",
+    "availableStock": "available",
+    "stockSummary": "Produced {{produced}} · Already sold {{sold}}",
+    "remainingStock": "Remaining after this sale",
     "pooled": "Mixed or unknown source",
     "sourceHint": "Choose a source only if the whole sale came from one enclosure. Chashi uses this link to compare enclosure sales.",
     "sourceLimit": "This quantity exceeds the production available from the selected enclosure.",

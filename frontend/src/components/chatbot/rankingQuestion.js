@@ -24,7 +24,7 @@ export function rankingQuestion(q, previous, times, compare, productKeys, pendin
   const prior = previous?.ranking
   const correctionTurn = correction.test(q)
   const explicit = requestRank.test(q)
-  const by = firstMatch(dimensions, q)
+  const by = firstMatch(dimensions, q.replace(/\ball branches\b|সব শাখা/g, ''))
   const measure = firstMatch(measures, q)
   const unit = firstMatch(units, q)
   const asksSale = salesIntent.test(q)
@@ -38,7 +38,9 @@ export function rankingQuestion(q, previous, times, compare, productKeys, pendin
   const breakdown = /\b(?:by|per|each|breakdown by)\s+(?:product|item|enclosure|branch|day)\b/.test(q)
   const clarifying = pending && (asksSale || asksOutput || measure)
   if (!explicit && !correctionTurn && !shortFollow && !breakdown && !clarifying) return null
-  if (/\b(?:capacity|occupancy|occupied|heaviest|sickest|healthiest|feed usage|most animals|headcount)\b/.test(q)) return { kind: 'rankUnsupported' }
+  if (!asksSale && !asksOutput && /\b(?:capacity|occupancy|occupied|heaviest|sickest|healthiest|feed usage|most animals|headcount)\b/.test(q)) {
+    return { kind: 'rankUnsupported', pendingRank: { by: 'enclosure', period: times?.[0] || 'thirty' } }
+  }
   const context = previous?.sections?.length === 1 && ['production', 'sales'].includes(previous.sections[0]) ? previous.sections[0] : null
   const financial = ['outstanding', 'received', 'revenue'].includes(measure)
   const source = asksSale || financial ? 'sales' : asksOutput ? 'production' : context
@@ -60,7 +62,7 @@ export function rankingQuestion(q, previous, times, compare, productKeys, pendin
   if (unit) ranking.unit = unit
   else if (carry && !measure && prior.unit) ranking.unit = prior.unit
   if (productKeys.length > 1) return { kind: 'oneProduct' }
-  if (productKeys.length && dimension !== 'product') ranking.item = productKeys[0]
+  if (productKeys.length && (dimension !== 'product' || productKeys[0] === 'harvest')) ranking.item = productKeys[0]
   else if (shortFollow && prior.item && dimension !== 'product') ranking.item = prior.item
   if (source === 'production' && (ranking.unit === 'head' || ranking.item === 'animal')) return { kind: 'rankSource' }
 

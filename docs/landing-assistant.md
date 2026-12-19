@@ -31,6 +31,16 @@ Dates use Asia/Dhaka. Weeks start on Sunday. “Last week” means the previous 
 
 Recognized farm requests use the authenticated `POST /api/dashboard/chashi` route. The browser sends structured filters and flags, including `localSummary: true`, without conversation text. The server rechecks role, farm, branch and record visibility before returning numeric aggregates. The dashboard summarizes those figures locally. Older clients that omit the flag can still request Gemini narration of authorized aggregates. Deploy the backend before the frontend to support the new flag. General questions, including how-to questions, can still go to the public assistant. Changing account, role or branch clears the in-memory chat.
 
+## Sales and production rankings
+
+Ask “Which enclosure brought in the most sales?”, “Which product did I sell most?” or “Which product did we produce most?” Without a date, a ranking covers the last 30 days through today. Follow up with “Last 7 days”, “By revenue”, “By quantity”, “In kg” or “Compare”. Dates, filters and the ranking stay together as you change the time window. A tie is reported as a tie.
+
+“Sold most” ranks product quantities. “Most sales” ranks gross sales value, including outstanding balances. You can also rank by money received, unpaid balances or record count. Ranking by product keeps different crops separate and uses meat yield for slaughter records. When units differ, Chashi identifies the largest recorded number and explains that kilograms, litres and counts are different measures. Use a unit filter or compare by revenue for a common basis.
+
+In **Sold Items**, choose the branch and product, then choose **Source enclosure** only when the entire sale came from that enclosure. Mixed sources, old sales with no source and automatic order fulfilments remain unassigned. Chashi shows the unlinked amount separately. The stock check uses cumulative recorded output and sales in the branch and enclosure. It does not trace individual batches or reconstruct source history. Linking a product sale does not change the live animal count.
+
+The authenticated dashboard route accepts a strict ranking description for sales or production grouped by product, day, enclosure or branch. It enforces the source permission plus enclosure or branch permission when applicable. Only the server builds read-only MongoDB aggregations, with a four-second query limit and at most ten result rows per period. Results include scoped labels and totals. No database instructions, credentials, buyer details, record IDs or ranking results go to Gemini. The chat cannot submit a sale. The test suite runs the aggregation stages in memory with synthetic records.
+
 ## Local setup
 
 Use Node 22.12+ or Node 24 and npm. The installer expects a KhamarBari v2 project with root, frontend and backend packages. It matches each integration point once, refuses collisions with new source files, backs up existing target files outside the project, adds the official @google/genai SDK to both server entry points and updates npm lockfiles. It uses the current stable npm version at install time and pins the resolved version. It never changes real environment files, publishes code or runs deployment commands.

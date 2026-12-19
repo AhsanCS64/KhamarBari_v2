@@ -175,6 +175,8 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
     source.enclosureId, Math.min(effectiveAvailable, source.remaining + (editing?.enclosureId === source.enclosureId ? editingBack : 0)),
   ]))
   const sourceChoices = filteredEnclosures.filter(e => sources.get(e.id) > 0 || e.id === selectedEnclosureId)
+  const sourceAvailable = linkSource && selectedEnclosureId ? sources.get(selectedEnclosureId) : undefined
+  const available = sourceAvailable ?? effectiveAvailable
 
   const historicalSource = editing?.itemType === 'animal' && (editing.branchId || '') === currentBranchId &&
     (editing.enclosureId || '') === selectedEnclosureId && (editing.animalId || '') === (animal?.id || '')
@@ -221,7 +223,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
       return setServerError(t('crops.chooseStock'))
     }
     if (typeDef?.fromProduction && effectiveAvailable !== null) {
-      if (linkSource && selectedEnclosureId && Number(values.quantity) - sources.get(selectedEnclosureId) > 1e-9) {
+      if (sourceAvailable != null && Number(values.quantity) - sourceAvailable > 1e-9) {
         return setServerError(t('sales.sourceLimit'))
       }
       if (Number(values.quantity) - effectiveAvailable > 1e-9 && editingBack !== Number(values.quantity)) {
@@ -447,29 +449,30 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
             const typeDef = SALE_ITEM_TYPES.find((t) => t.id === itemType)
             if (!typeDef?.fromProduction || !currentStock) return null
             const qtyVal = Number(quantity || 0)
-            const isOver = effectiveAvailable !== null && qtyVal > effectiveAvailable
+            const isOver = available !== null && qtyVal - available > 1e-9
             return (
               <div className={`rounded-xl px-3.5 py-2.5 text-[11px] flex items-start gap-2 border ${
                 isOver
                   ? 'bg-red-50 border-red-200 text-red-800'
-                  : effectiveAvailable === 0
+                  : available === 0
                   ? 'bg-amber-50 border-amber-200 text-amber-800'
                   : 'bg-emerald-50 border-emerald-200 text-emerald-800'
               }`}>
                 {isOver
                   ? <TrendingDown className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                  : effectiveAvailable === 0
+                  : available === 0
                   ? <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                   : <PackageCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                 }
                 <div>
-                  <strong>Stock from production:</strong>{' '}
-                  <span className="font-mono font-bold">{(effectiveAvailable ?? 0).toLocaleString()} {currentStock.unit}</span> available
+                  <strong>{sourceAvailable != null ? selectedEnclosure?.name : t('sales.productionStock')}</strong>{' · '}
+                  <span className="font-mono font-bold">{(available ?? 0).toLocaleString()} {currentStock.unit}</span> {t('sales.availableStock')}
                   {stockLoading && <span className="ml-1 opacity-60">(loading…)</span>}
                   <div className="mt-0.5 opacity-80">
-                    Total produced: {currentStock.produced.toLocaleString()} · Already sold: {currentStock.sold.toLocaleString()}
+                    {sourceAvailable == null && t('sales.stockSummary', { produced: currentStock.produced.toLocaleString(), sold: currentStock.sold.toLocaleString() })}
+                    {sourceAvailable != null && isOver && t('sales.sourceLimit')}
                     {qtyVal > 0 && !isOver && (
-                      <span> · Remaining after this sale: <strong>{Math.max(0, effectiveAvailable - qtyVal).toLocaleString()}</strong></span>
+                      <span>{sourceAvailable == null && ' · '}{t('sales.remainingStock')} <strong>{Math.max(0, available - qtyVal).toLocaleString()}</strong></span>
                     )}
                   </div>
                 </div>

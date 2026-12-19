@@ -147,7 +147,7 @@ export function farmAnswer(question, message, bn, data) {
     return { ...reply, text: messages[question.kind][bangla ? 1 : 0], routes: question.routes,
       form: question.form, clarifySales: question.clarifySales, pendingRank: question.pendingRank, help: ['access', 'help'].includes(question.kind) }
   }
-  if (question.ranking) return { ...reply, question, ...rankingAnswer(question, data, bangla) }
+  if (question.ranking) return { ...reply, question, ...rankingAnswer(question, data, bangla, message) }
   const species = animalSpecies[question.species]
   const count = question.species && data.results.animals?.['species_' + question.species]
   const countText = species && Number.isSafeInteger(count)
