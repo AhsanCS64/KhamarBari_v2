@@ -10,6 +10,66 @@ const supervisor = { permissions: ['enclosures', 'production', 'complaints'] }
 const worker = { permissions: ['complaints'] }
 const ask = (text, previous, account = owner) => farmQuestion(text, previous ? [{ answer: { question: previous } }] : [], account)
 
+test('which questions select a ranking tool and short corrections retain its scope', () => {
+  const enclosure = ask('Which enclosure brought most sells?')
+  assert.deepEqual(enclosure, { sections: ['sales'], period: 'thirty', ranking: { by: 'enclosure', metric: 'revenue', direction: 'highest' } })
+  const produced = ask('Which product is produced most?', enclosure)
+  assert.deepEqual(produced, { sections: ['production'], period: 'thirty', ranking: { by: 'product', metric: 'quantity', direction: 'highest' } })
+  const week = ask('Last 7 days', produced)
+  assert.deepEqual(week, { ...produced, period: 'seven' })
+  assert.deepEqual(ask('was talking about a single product.', week), week)
+  assert.deepEqual(ask('Just one product', ask('Production last 7 days')), week)
+  const sales = ask('Which product did I sold most?')
+  assert.deepEqual(sales, { ...produced, sections: ['sales'] })
+  assert.deepEqual(ask('Last 7 days', sales), { ...sales, period: 'seven' })
+  assert.deepEqual(ask('কোন পণ্য সবচেয়ে বেশি বিক্রি হয়েছে?'), sales)
+  assert.equal(ask('By revenue', sales).ranking.metric, 'revenue')
+  assert.equal(ask('In kg', sales).ranking.unit, 'kg')
+  assert.equal(ask('By entries', produced).ranking.metric, 'entries')
+  assert.equal(ask('Compare', produced).compareTo, 'previous')
+  assert.equal(ask('Which day had the most sales?').ranking.by, 'day')
+  assert.equal(ask('Which pond produced the most fish?').ranking.item, 'fish')
+  assert.equal(ask('Which product is the most profitable?').kind, 'rankProfit')
+  assert.equal(ask('Which enclosure brought most sells?', null, supervisor).kind, 'access')
+  assert.equal(ask('Which branch produced most?', null, supervisor).kind, 'access')
+  assert.equal(ask('How many enclosures?', sales).ranking, undefined)
+  assert.deepEqual(ask('Sales today', produced), { sections: ['sales'], period: 'today' })
+  const pending = farmAnswer(ask('Top products last week?'), '', false)
+  assert.equal(farmQuestion('Quantity sold', [{ answer: pending }], owner).period, 'lastWeek')
+})
+
+test('one winner leads the answer with units, the runner-up stays in the breakdown, and follow-ups can refer to it', () => {
+  const q = ask('Which product is produced most in the last 7 days?')
+  const data = {
+    today: '2026-12-20', from: '2026-12-14', to: '2026-12-20', allBranches: true,
+    ranking: { groups: 2, mixedUnits: true, rows: [{ item: 'fish', unit: 'kg', value: 40 }, { item: 'egg', unit: 'pcs', value: 20 }] },
+  }
+  const answer = farmAnswer(q, '', false, data)
+  assert.match(answer.text, /Seafood.*40 kg/)
+  assert.match(answer.text, /units differ/)
+  assert.doesNotMatch(answer.text, /Eggs|20 pcs/)
+  assert.equal(answer.report.blocks[0].rows[1].label, 'Eggs')
+  const follow = farmQuestion('How much did it make?', [{ answer }], owner)
+  assert.deepEqual(follow, { sections: ['sales'], period: 'seven', product: 'fish' })
+  assert.match(farmAnswer(q, '', true, data).text, /৪০ কেজি/)
+  data.ranking.rows[1].value = 40
+  const tied = farmAnswer(q, '', false, data)
+  assert.match(tied.text, /tied/)
+  assert.equal(tied.winner, undefined)
+})
+
+test('missing sources never invent a winner and partial coverage is explicit', () => {
+  const q = ask('Which enclosure brought most sells?')
+  const data = { today: '2026-12-20', from: '2026-11-21', to: '2026-12-20', allBranches: true,
+    ranking: { rows: [], skipped: 2, skippedValue: 5180 } }
+  const empty = farmAnswer(q, '', false, data)
+  assert.match(empty.text, /৳5,180.*no reliable winner/)
+  data.ranking.rows.push({ name: 'Layer shed', value: 600 })
+  const partial = farmAnswer(q, '', false, data)
+  assert.match(partial.text, /Layer shed.*৳600/)
+  assert.match(partial.text, /৳5,180/)
+})
+
 test('every suggested prompt gives an accessible answer in both dashboard languages', () => {
   for (const user of [owner, supervisor, worker, { permissions: ['tracker', 'crops', 'complaints'] }]) {
     for (const bn of [true, false]) {

@@ -918,6 +918,10 @@
   },
   "errors.generic": "Something went wrong",
   "sales": {
+    "source": "Source enclosure (optional)",
+    "pooled": "Mixed or unknown source",
+    "sourceHint": "Choose a source only if the whole sale came from one enclosure. Chashi uses this link to compare enclosure sales.",
+    "sourceLimit": "This quantity exceeds the production available from the selected enclosure.",
     "subtitle": "Track revenue, payments and buyers.",
     "add": "Add sale",
     "edit": "Edit sale",

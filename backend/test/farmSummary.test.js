@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import mongoose from 'mongoose'
+import 'mingo/init/system'
+import { aggregate } from 'mingo'
+import { Production } from '../src/models/Production.js'
 import { farmSummary, periodDates } from '../src/chatbot/farmSummary.js'
 import { Branch } from '../src/models/Branch.js'
 import { Complaint } from '../src/models/Complaint.js'
@@ -32,6 +35,91 @@ function mockTotals(t, model, respond) {
     option: () => [respond($match, $group)],
   }))
 }
+
+// Execute the actual aggregation pipeline against synthetic documents. No live DB.
+function records(t, model, rows) {
+  const docs = rows.map(row => ({ farmId, branchId, date: '2024-03-01', ...row }))
+  t.mock.method(model, 'aggregate', pipeline => ({
+    option(options) {
+      assert.equal(options.maxTimeMS, 4000)
+      assert.equal(options.allowDiskUse, false)
+      return aggregate(JSON.parse(JSON.stringify(docs)), JSON.parse(JSON.stringify(pipeline)))
+    },
+  }))
+}
+
+const rank = (by, metric, extra) => ({
+  sections: ['sales'], period: { from: '2024-03-01', to: '2024-03-07' }, ranking: { by, metric, ...extra },
+})
+
+test('ranking tools reject arbitrary pipelines, unsupported combinations and missing permissions before querying', async t => {
+  const sales = t.mock.method(Sale, 'aggregate', () => { throw new Error('unexpected read') })
+  const request = rank('product', 'revenue')
+  for (const extra of [
+    { ranking: { by: '$buyer', metric: 'revenue' } }, { ranking: { by: 'day', metric: '$total' } },
+    { ranking: { ...request.ranking, pipeline: [{ $out: 'sales' }] } },
+    { ranking: { ...request.ranking, item: { $ne: null } } }, { sections: ['sales', 'production'] },
+    { sections: ['production'] }, { product: 'milk' }, { summary: true }, { farmId: String(id()) },
+  ]) assert.equal((await query(user('owner'), { ...request, ...extra })).status, 400)
+  assert.equal((await query(user('worker'), request)).status, 403)
+  assert.equal((await query(user('supervisor'), request)).status, 403)
+  assert.equal((await query(user('manager'), rank('branch', 'revenue'))).status, 403)
+  assert.equal((await query(user('manager'), { ...request, branchId: String(id()) })).status, 403)
+  assert.equal(sales.mock.callCount(), 0)
+})
+
+test('sales leaders are scoped by farm, branch and period, with separate quantity and money measures', async t => {
+  const product = { itemType: 'egg', quantity: 30, total: 300, buyer: 'private', notes: 'private' }
+  records(t, Sale, [product, { ...product, quantity: 20, total: 200 },
+    { itemType: 'fish', quantity: 10, total: 4680 },
+    { ...product, branchId: id(), total: 10000 }, { ...product, farmId: id(), total: 10000 },
+    { ...product, date: '2024-02-29', total: 5432 },
+  ])
+  const result = await query(user('manager'), { ...rank('product', 'revenue'), compareTo: 'previous' },
+    () => assert.fail('No ranking may reach the model'))
+  assert.equal(result.data.ranking.rows[0].item, 'fish')
+  assert.equal(result.data.ranking.rows[0].value, 4680)
+  assert.equal(result.data.comparison.ranking.rows[0].value, 5432)
+  assert.doesNotMatch(JSON.stringify(result.data), /private|buyer|farmId|branchId/)
+  const qty = await query(user('manager'), rank('product', 'quantity'))
+  assert.equal(qty.data.ranking.rows[0].item, 'egg')
+  assert.equal(qty.data.ranking.rows[0].value, 50)
+  assert.equal(qty.data.ranking.mixedUnits, true)
+  const kg = await query(user('manager'), rank('product', 'quantity', { unit: 'kg' }))
+  assert.equal(kg.data.ranking.groups, 1)
+  assert.equal(kg.data.ranking.rows[0].item, 'fish')
+})
+
+test('enclosure sales report unattributed revenue separately, look up labels in scope and omit IDs', async t => {
+  const pen = id()
+  records(t, Sale, [{ itemType: 'animal', quantity: 1, total: 400, enclosureId: pen },
+    { itemType: 'milk', quantity: 1, total: 50, enclosureId: pen },
+    { itemType: 'egg', quantity: 500, total: 5000 }])
+  t.mock.method(Enclosure, 'find', (filter, fields) => {
+    assert.equal(filter.farmId, farmId)
+    assert.equal(filter.branchId, branchId)
+    assert.equal(fields, 'name')
+    return { maxTimeMS() { return this }, lean: async () => [{ _id: pen, name: 'North shed' }] }
+  })
+  const { data } = await query(user('manager'), rank('enclosure', 'revenue'))
+  assert.equal(data.ranking.rows[0].name, 'North shed')
+  assert.equal(data.ranking.rows[0].value, 450)
+  assert.equal(data.ranking.skippedValue, 5000)
+  assert.ok(!JSON.stringify(data).includes(String(pen)))
+})
+
+test('production rankings use saleable output, group fish yields, and distinguish crops', async t => {
+  records(t, Production, [
+    { type: 'egg', quantity: 20 }, { type: 'weight', quantity: 300 }, { type: 'birth', quantity: 120 },
+    { type: 'harvest', meatType: 'fish', quantity: 30 },
+    { type: 'slaughter', meatType: 'fish', quantity: 3, meatYieldKg: 10 },
+    { type: 'harvest', cropName: 'Rice', cropKey: 'rice', quantity: 26 },
+    { type: 'harvest', cropName: 'Corn', cropKey: 'corn', quantity: 25 },
+  ])
+  const { data } = await query(user('supervisor'), { ...rank('product', 'quantity'), sections: ['production'] })
+  assert.deepEqual(data.ranking.rows.map(r => [r.name || r.item, r.value]), [['fish', 40], ['Rice', 26], ['Corn', 25], ['egg', 20]])
+  assert.equal(data.ranking.mixedUnits, true)
+})
 
 test('Dhaka date rollover, Sunday weeks, completed calendar months and rolling periods', () => {
   const now = new Date('2024-02-29T18:00:00Z')

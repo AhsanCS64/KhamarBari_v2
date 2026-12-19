@@ -30,6 +30,7 @@ const copy = {
     dashboard: 'I can check your farm records, compare dates or help you start a new entry.',
     staff: 'I can check your latest updates or help you find a page. Choose a question to get started.',
     otherPeriod: 'Last 7 days', compare: 'Compare', today: 'Today', average: 'Daily average',
+    thirty: 'Last 30 days', revenue: 'By revenue', quantity: 'By quantity', kg: 'In kg', entries: 'By entries',
     failure: 'I couldn’t load your farm records. Check your access and connection.',
   },
   bn: {
@@ -46,6 +47,7 @@ const copy = {
     dashboard: 'খামারের তথ্য দেখুন, বিভিন্ন সময়ের হিসাব তুলনা করুন বা নতুন রেকর্ড যোগ করা শুরু করুন।',
     staff: 'সর্বশেষ তথ্য দেখুন বা প্রয়োজনীয় পাতা খুঁজে নিন। শুরু করতে একটি প্রশ্ন বেছে নিন।',
     otherPeriod: 'গত ৭ দিন', compare: 'তুলনা করুন', today: 'আজ', average: 'দৈনিক গড়',
+    thirty: 'গত ৩০ দিন', revenue: 'আয় অনুযায়ী', quantity: 'পরিমাণ অনুযায়ী', kg: 'কেজি অনুযায়ী', entries: 'রেকর্ড অনুযায়ী',
     failure: 'তথ্য পাওয়া যায়নি। আপনার অনুমতি ও সংযোগ যাচাই করুন।',
   },
 }
@@ -238,8 +240,13 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
   const followUps = []
   if (query && query.sections.every(key => dated.has(key))) {
     const labels = copy[latest.language]
-    followUps.push(query.period === 'seven' ? labels.today : labels.otherPeriod)
-    if (!query.compareTo && !query.daily) {
+    followUps.push(query.period === 'seven' ? (query.ranking ? labels.thirty : labels.today) : labels.otherPeriod)
+    if (query.ranking) {
+      if (query.sections[0] === 'sales') followUps.push(query.ranking.metric === 'revenue' ? labels.quantity : labels.revenue)
+      else followUps.push(query.ranking.metric === 'entries' ? labels.quantity : labels.entries)
+      if (query.ranking.metric === 'quantity' && !query.ranking.unit && !query.ranking.item) followUps.push(labels.kg)
+      else if (!query.compareTo) followUps.push(labels.compare)
+    } else if (!query.compareTo && !query.daily) {
       followUps.push(labels.compare)
       if (query.period !== 'today' && query.period !== 'yesterday' && query.sections.length === 1 && query.sections[0] !== 'workers') {
         followUps.push(labels.average)

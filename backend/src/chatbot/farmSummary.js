@@ -22,6 +22,7 @@ import { Utility } from '../models/Utility.js'
 import { User } from '../models/User.js'
 import { env } from '../config/env.js'
 import { narrateFarmSummary } from './farmNarration.js'
+import { rankingInput, readRanking, validRanking } from './farmRankings.js'
 
 const day = 86400000
 const dayKey = ms => new Date(ms).toISOString().slice(0, 10)
@@ -183,6 +184,7 @@ const input = z.object({
   compareTo: z.union([z.literal('previous'), periodInput]).optional(),
   product: z.enum(['milk', 'egg', 'fish', 'harvest', 'beef', 'mutton', 'chicken_meat', 'animal']).optional(),
   species: z.enum(animalSpecies).optional(),
+  ranking: rankingInput.optional(),
   alerts: z.boolean().default(false),
   summary: z.boolean().default(false),
   // Clients that compose replies from the figures can skip the provider entirely.
@@ -195,9 +197,14 @@ export async function farmSummary(req, res, next, narrate = narrateFarmSummary) 
   if (!env.chatbot.enabled) return res.sendStatus(404)
   const parsed = input.safeParse(req.body)
   if (!parsed.success) return res.sendStatus(400)
-  const { branchId, period, compareTo, product, species } = parsed.data
+  const { branchId, period, compareTo, product, species, ranking } = parsed.data
   const selected = [...new Set(parsed.data.sections)]
   if (selected.some(key => !canAccess(req.user, key === 'reviews' ? 'production' : key))) return res.sendStatus(403)
+  if (ranking) {
+    if (!validRanking(parsed.data)) return res.sendStatus(400)
+    if (ranking.by === 'enclosure' && !canAccess(req.user, 'enclosures')) return res.sendStatus(403)
+    if (ranking.by === 'branch' && !canAccess(req.user, 'branches')) return res.sendStatus(403)
+  }
   if (selected.includes('expenses') && !canAccess(req.user, 'sales')) return res.sendStatus(403)
   if (product && (selected.length !== 1 || selected[0] !== 'sales')) return res.sendStatus(400)
   if (parsed.data.species && (selected.length !== 1 || selected[0] !== 'animals')) return res.sendStatus(400)
@@ -214,6 +221,13 @@ export async function farmSummary(req, res, next, narrate = narrateFarmSummary) 
     const range = periodDates(period, now)
     const other = compareTo === 'previous' ? previousPeriod(range) : compareTo && periodDates(compareTo, now)
     if (range.to > today || other?.to > today) return res.sendStatus(400)
+    if (ranking) {
+      const rank = ({ from, to }) => readRanking(scope, { $gte: from, $lte: to }, selected[0], ranking)
+      const current = await rank(range)
+      const comparison = other ? { ...other, ranking: await rank(other) } : undefined
+      // Labels and rankings stay on this authenticated path, outside model narration.
+      return res.json({ ...range, ranking: current, comparison, today, allBranches: !scope.branchId })
+    }
     async function read({ from, to }, comparison = false) {
       const context = { date: { $gte: from, $lte: to }, today, comparison, product, species, user: req.user }
       const rows = await Promise.all(selected.map(async key => [key, await sections[key](scope, context)]))

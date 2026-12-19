@@ -170,6 +170,11 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
 
   // Selected enclosure object
   const selectedEnclosure = enclosures.find((e) => e.id === selectedEnclosureId)
+  const linkSource = itemConfig?.fromProduction && itemType !== 'harvest'
+  const sources = new Map((currentStock?.sources || []).map(source => [
+    source.enclosureId, Math.min(effectiveAvailable, source.remaining + (editing?.enclosureId === source.enclosureId ? editingBack : 0)),
+  ]))
+  const sourceChoices = filteredEnclosures.filter(e => sources.get(e.id) > 0 || e.id === selectedEnclosureId)
 
   const historicalSource = editing?.itemType === 'animal' && (editing.branchId || '') === currentBranchId &&
     (editing.enclosureId || '') === selectedEnclosureId && (editing.animalId || '') === (animal?.id || '')
@@ -216,6 +221,9 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
       return setServerError(t('crops.chooseStock'))
     }
     if (typeDef?.fromProduction && effectiveAvailable !== null) {
+      if (linkSource && selectedEnclosureId && Number(values.quantity) - sources.get(selectedEnclosureId) > 1e-9) {
+        return setServerError(t('sales.sourceLimit'))
+      }
       if (Number(values.quantity) - effectiveAvailable > 1e-9 && editingBack !== Number(values.quantity)) {
         setServerError(
           `Only ${effectiveAvailable.toLocaleString()} ${currentStock?.unit || 'units'} of ${typeDef.label} available from production. Record more production or reduce quantity.`
@@ -233,7 +241,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
       farmId: farm.id,
       unit: values.itemType === 'other' ? values.unit : standardUnit,
       branchId: values.branchId || null,
-      enclosureId: values.itemType === 'animal' ? values.enclosureId || null : null,
+      enclosureId: values.itemType === 'animal' || linkSource ? values.enclosureId || null : null,
       animalId: values.itemType === 'animal' ? animal?.id || null : null,
       cropKey: values.itemType === 'harvest' ? selectedCropKey : null,
     }
@@ -336,6 +344,22 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
               </SelectContent>
             </Select>
           </div>
+
+          {linkSource && !editing?.buyerOrderId && (
+            <div>
+              <Label htmlFor="sale-source">{t('sales.source')}</Label>
+              <select id="sale-source" className="mt-1.5 h-10 w-full rounded-xl border border-forest-100 bg-white px-3 text-sm"
+                disabled={stockLoading} value={selectedEnclosureId || ''}
+                onChange={event => setValue('enclosureId', event.target.value)}>
+                <option value="">{t(stockLoading ? 'common.loading' : 'sales.pooled')}</option>
+                {selectedEnclosureId && !selectedEnclosure && <option value={selectedEnclosureId}>{editing?.enclosureName || t('sales.source')}</option>}
+                {sourceChoices.map(e => <option key={e.id} value={e.id}>
+                  {e.name}{sources.has(e.id) ? ` · ${sources.get(e.id).toLocaleString()} ${standardUnit}` : ''}
+                </option>)}
+              </select>
+              <p className="mt-1.5 text-xs text-forest-700">{t('sales.sourceHint')}</p>
+            </div>
+          )}
 
           {itemType === 'harvest' && (
             <Label className="block">{t('crops.cropStock')}

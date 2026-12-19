@@ -10,6 +10,15 @@ export const STOCK_UNITS = {
   chicken_meat: 'kg', fish: 'kg', meat: 'kg',
 }
 
+// Shared by stock checks, sale source selection and Chashi's product rankings.
+const slaughter = { $eq: ['$type', 'slaughter'] }
+export const outputItem = { $switch: { branches: [
+  { case: slaughter, then: '$meatType' },
+  { case: { $and: [{ $eq: ['$type', 'harvest'] }, { $eq: ['$meatType', 'fish'] }] }, then: 'fish' },
+], default: '$type' } }
+export const outputQuantity = { $cond: [slaughter, '$meatYieldKg', '$quantity'] }
+export const outputTypes = ['milk', 'egg', 'slaughter', 'harvest']
+
 export function productionOutput(record) {
   if (record.type === 'slaughter' && Object.hasOwn(STOCK_UNITS, record.meatType) && record.meatYieldKg > 0) {
     return { item: record.meatType, quantity: record.meatYieldKg, branchId: record.branchId }
@@ -26,24 +35,39 @@ export async function lockStock(farmId, session) {
   await Farm.updateOne({ _id: farmId }, { $inc: { __v: 1 } }, { session, timestamps: false })
 }
 
-export async function productionStock(scope, session) {
+async function stockTotals(scope, session, bySource = false) {
+  const group = item => bySource ? { item, enclosure: '$enclosureId' } : item
   const outputs = Production.aggregate([
-    { $match: { ...scope, date: { $lte: cropDate() }, type: { $in: ['milk', 'egg', 'slaughter', 'harvest'] } } },
-    { $group: {
-      _id: { $switch: { branches: [
-        { case: { $eq: ['$type', 'slaughter'] }, then: '$meatType' },
-        { case: { $and: [{ $eq: ['$type', 'harvest'] }, { $eq: ['$meatType', 'fish'] }] }, then: 'fish' },
-      ], default: '$type' } },
-      amount: { $sum: { $cond: [{ $eq: ['$type', 'slaughter'] }, '$meatYieldKg', '$quantity'] } },
-    } },
+    { $match: { ...scope, date: { $lte: cropDate() }, type: { $in: outputTypes } } },
+    { $group: { _id: group(outputItem), amount: { $sum: outputQuantity } } },
   ])
   const sold = Sale.aggregate([
     { $match: { ...scope, itemType: { $in: Object.keys(STOCK_UNITS) } } },
-    { $group: { _id: '$itemType', amount: { $sum: '$quantity' } } },
+    { $group: { _id: group('$itemType'), amount: { $sum: '$quantity' } } },
   ])
-  let result
-  if (session) result = [await outputs.session(session), await sold.session(session)]
-  else result = await Promise.all([outputs, sold])
+  if (session) return [await outputs.session(session), await sold.session(session)]
+  return Promise.all([outputs, sold])
+}
+
+export async function sourceStock(scope) {
+  const [produced, sold] = await stockTotals({ ...scope, enclosureId: { $ne: null } }, null, true)
+  const key = id => id.item + '/' + id.enclosure
+  const linked = new Map(sold.map(row => [key(row._id), row.amount]))
+  return produced.filter(row => Object.hasOwn(STOCK_UNITS, row._id.item) && row._id.item !== 'harvest')
+    .map(({ _id, amount }) => ({
+      item: _id.item, enclosureId: _id.enclosure, remaining: amount - (linked.get(key(_id)) || 0),
+    }))
+}
+
+export async function checkSourceStock(farmId, branchId, enclosureId, item, session) {
+  const stock = await productionStock({ farmId, branchId, enclosureId }, session)
+  if (stock[item].sold - stock[item].produced > 1e-9) {
+    reject(409, 'Sales linked to this enclosure cannot exceed its recorded production.')
+  }
+}
+
+export async function productionStock(scope, session) {
+  const result = await stockTotals(scope, session)
   const [producedByItem, soldByItem] = result.map(rows => new Map(rows.map(row => [row._id, row.amount])))
   return Object.fromEntries(Object.entries(STOCK_UNITS).map(([item, unit]) => {
     const produced = producedByItem.get(item) || 0

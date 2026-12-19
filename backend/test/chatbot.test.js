@@ -243,6 +243,9 @@ test('actual public mount does not replace existing health or protected routes',
   await withServer(app, async url => {
     assert.equal((await fetch(url + '/api/health')).status, 200)
     assert.equal((await fetch(url + '/api/dashboard/summary')).status, 401)
+    assert.equal((await fetch(url + '/api/dashboard/chashi', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sections: ['sales'], period: 'seven', ranking: { by: 'product', metric: 'revenue' } }),
+    })).status, 401)
     assert.ok([403, 404].includes((await fetch(url + '/api/chatbot/message', { method: 'POST' })).status))
   })
 })

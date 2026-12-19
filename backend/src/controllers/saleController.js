@@ -6,7 +6,7 @@ import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
 import { Production } from '../models/Production.js'
 import { adjustHabitat, checkBranch, reject, scoped, writeRecord } from './herdRecords.js'
-import { checkStock, cropStock, lockStock, productionStock, STOCK_UNITS } from './productionStock.js'
+import { checkStock, checkSourceStock, cropStock, lockStock, productionStock, sourceStock, STOCK_UNITS } from './productionStock.js'
 import { literalSearch, objectId, searchQuery } from './recordFilters.js'
 
 const createSchema = z.object({
@@ -37,7 +37,8 @@ export async function getSaleStock(req, res, next) {
     if (!scope.branchId && branchId && branchId !== 'all') {
       scope.branchId = branchId === 'unassigned' ? null : new mongoose.Types.ObjectId(branchId)
     }
-    const [stock, crops] = await Promise.all([productionStock(scope), cropStock(scope)])
+    const [stock, crops, sources] = await Promise.all([productionStock(scope), cropStock(scope), sourceStock(scope)])
+    for (const source of sources) (stock[source.item].sources ??= []).push({ enclosureId: source.enclosureId, remaining: source.remaining })
     stock.harvest.crops = crops.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
     stock.harvest.available = crops.reduce((available, crop) => available + crop.available, 0)
     res.json({ stock })
@@ -81,7 +82,11 @@ async function resolveSource(sale, user, session) {
   sale.enclosureName = ''
   if (sale.itemType !== 'animal') {
     sale.animalId = null
-    sale.enclosureId = null
+    if (!sale.enclosureId) return
+    if (!Object.hasOwn(STOCK_UNITS, sale.itemType) || sale.itemType === 'harvest') reject(400, 'This product does not use an enclosure')
+    const source = await Enclosure.findOne({ ...scoped(user), branchId: sale.branchId, _id: sale.enclosureId }).session(session)
+    if (!source) reject(409, 'Choose a source enclosure in this branch')
+    sale.enclosureName = source.name
     return
   }
 
@@ -121,6 +126,9 @@ async function writeSale(req, operation) {
     const oldId = oldType === 'animal' ? row.enclosureId : null
     const oldAnimal = oldType === 'animal' ? row.animalId : null
     if (input) row.set(input)
+    if (input && !row.isNew && (row.isModified('itemType') || row.isModified('branchId')) && !Object.hasOwn(input, 'enclosureId')) {
+      row.enclosureId = null
+    }
     if (row.buyerOrderId && ['itemType', 'cropKey', 'branchId', 'quantity', 'unit', 'unitPrice', 'animalId', 'enclosureId']
       .some(field => row.isModified(field))) reject(409, 'The products and prices of a fulfilled order cannot be changed')
     if (input && row.itemType !== 'harvest') row.cropKey = null
@@ -179,6 +187,9 @@ async function writeSale(req, operation) {
     else await row.deleteOne({ session })
     if (usesStock && (oldType !== row.itemType || oldCrop !== row.cropKey || String(oldBranch) !== String(row.branchId) ||
         row.quantity > oldQuantity)) await checkStock(row.farmId, row.branchId, row.itemType, session, row.cropKey)
+    if (usesStock && changesStock && row.enclosureId) {
+      await checkSourceStock(row.farmId, row.branchId, row.enclosureId, row.itemType, session)
+    }
     return row
   })
 }

@@ -1,11 +1,15 @@
 import { allowed, animalSpecies, attention, dated } from './farmQuestions.js'
 import { insight } from './farmInsights.js'
+import { rankingAnswer } from './rankingAnswer.js'
 
 const examples = [
   ['overview', 'What needs attention?', 'কোথায় নজর দিতে হবে?'],
   ['sales', 'Compare sales for the last 7 days', 'গত ৭ দিনের বিক্রির তুলনা'],
   ['production', 'Production today', 'আজকের উৎপাদন'],
   ['summary', 'Farm summary', 'খামারের সারাংশ'],
+  ['sales', 'Which product sold the most?', 'কোন পণ্য সবচেয়ে বেশি বিক্রি হয়েছে?'],
+  ['production', 'Which product did we produce most?', 'কোন পণ্য সবচেয়ে বেশি উৎপাদন হয়েছে?'],
+  ['sales', 'Which enclosure brought in the most sales?', 'কোন এনক্লোজারে সবচেয়ে বেশি বিক্রি হয়েছে?'],
   ['inventory', 'Low stock and expiry', 'কম মজুত ও মেয়াদ'],
   ['crops', 'Upcoming harvests', 'আসন্ন ফসল সংগ্রহ'],
   ['tracker', 'Order forecast', 'অর্ডারের পূর্বাভাস'],
@@ -33,6 +37,9 @@ export function dashboardHelp(user, bn) {
 }
 
 const messages = {
+  rankSource: ['Should I rank by quantity produced, quantity sold, or sales revenue?', 'উৎপাদনের পরিমাণ, বিক্রির পরিমাণ নাকি বিক্রয়মূল্য অনুযায়ী সাজাব?'],
+  rankUnsupported: ['I can rank enclosures by sales or production. Which would you like to see?', 'এনক্লোজার অনুযায়ী বিক্রি বা উৎপাদনের তুলনা করতে পারি। কোনটি দেখতে চান?'],
+  rankProfit: ['Expenses aren’t allocated to individual products or enclosures. I can rank sales revenue or show overall profit.', 'প্রতিটি পণ্য বা এনক্লোজারের খরচ আলাদা নেই। বিক্রয়মূল্য বা মোট লাভ দেখতে পারেন।'],
   access: ['Your role doesn’t have access to that view. Try one of the available questions.', 'আপনার এই তথ্য দেখার অনুমতি নেই। নিচের যেকোনো প্রশ্ন বেছে নিন।'],
   help: ['I can check your records or help you find a page. What would you like to look at?', 'খামারের হিসাব দেখতে বা কোনো পাতা খুঁজে পেতে সাহায্য করতে পারি। কী দেখতে চান?'],
   dates: ['Use a past date or a range of up to 366 days, like 2026-01-01 to 2026-01-31.', 'আজ পর্যন্ত সর্বোচ্চ ৩৬৬ দিনের তারিখ দিন। যেমন ২০২৬-০১-০১ থেকে ২০২৬-০১-৩১।'],
@@ -138,8 +145,9 @@ export function farmAnswer(question, message, bn, data) {
   const reply = { mode: 'farm', language: bangla ? 'bn' : 'en', links: [], topics: [] }
   if (question.kind) {
     return { ...reply, text: messages[question.kind][bangla ? 1 : 0], routes: question.routes,
-      form: question.form, clarifySales: question.clarifySales, help: ['access', 'help'].includes(question.kind) }
+      form: question.form, clarifySales: question.clarifySales, pendingRank: question.pendingRank, help: ['access', 'help'].includes(question.kind) }
   }
+  if (question.ranking) return { ...reply, question, ...rankingAnswer(question, data, bangla) }
   const species = animalSpecies[question.species]
   const count = question.species && data.results.animals?.['species_' + question.species]
   const countText = species && Number.isSafeInteger(count)

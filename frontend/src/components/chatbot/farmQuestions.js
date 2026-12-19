@@ -1,5 +1,6 @@
 import { canAccess } from '../../lib/access.js'
 import { farmDate } from '../../lib/farmDates.js'
+import { rankingQuestion } from './rankingQuestion.js'
 
 export const dated = new Set(['sales', 'expenses', 'workers', 'production'])
 const recordForms = { sales: 'sale', expenses: 'expense', production: 'production' }
@@ -33,7 +34,7 @@ export const animalSpecies = {
 }
 
 const topics = {
-  sales: /\b(sales?|sell|sold|revenue|income|receivables?|outstanding|invoices?|bikri|bikroy|ay)\b|বিক্র|বেচা|আয়|পাওনা/,
+  sales: /\b(sales?|sells?|selling|sold|revenue|income|receivables?|outstanding|invoices?|bikri|bikroy|ay)\b|বিক্র|বেচা|আয়|পাওনা/,
   expenses: /\b(expenses?|costs?|profit|loss|spend(?:ing)?|spent|khoroc[hj]?|khoros|labh|lav)\b|net income|খরচ|ব্যয়|লাভ|ক্ষতি/,
   production: /\b(production|produce[ds]?|output|milk|eggs?|births?|deaths?|meat|seafood|dudh|dim|utpadon)\b|দুধ|ডিম|উৎপাদন|জন্ম|মৃত্যু|মাংস/,
   animals: /\b(animals?|livestock|herd|sick|healthy|health|poshu)\b|পশু|প্রাণী|অসুস্থ|সুস্থ/,
@@ -150,6 +151,21 @@ export function farmQuestion(message, history, user) {
 
   const last = history.findLast(turn => turn.answer?.mode !== 'social')?.answer
   const previous = last?.question || last?.clarifySales
+  const times = readPeriods(q)
+  const productKeys = Object.keys(products).filter(key => products[key].test(q))
+  if (previous?.ranking?.by === 'product' && !productKeys.length && /\b(?:of (?:it|that|those|them)|did (?:it|that) (?:earn|make|bring)|its (?:sales|revenue)|for (?:it|that))\b/.test(q)) {
+    if (!last.winner) return { kind: 'whichProduct', clarifySales: { sections: ['sales'], period: previous.period } }
+    if (!times || times.length > 1) return { kind: 'dates' }
+    if (!allowed(user, 'sales')) return { kind: 'access' }
+    return { sections: ['sales'], period: times[0] || previous.period, product: last.winner }
+  }
+  const ranked = rankingQuestion(q, previous, times, compareWords.test(q), productKeys, last?.pendingRank)
+  if (ranked) {
+    if (ranked.kind) return ranked
+    const extra = { enclosure: 'enclosures', branch: 'branches' }[ranked.ranking.by]
+    if (!allowed(user, ranked.sections[0]) || (extra && !allowed(user, extra))) return { kind: 'access' }
+    return ranked
+  }
   const continuation = /^(?:and|what about|how about|also|just|only|আর|শুধু)(?:\s|$)|\b(?:of (?:that|it|those|them)|same (?:time|period|month|week)|that (?:month|week)|then)\b/.test(q)
   const explain = /^(?:why|why is that|how come|কেন|কেন এমন হলো)[?!.। ]*$/.test(q)
     || (compareWords.test(q) && /\bwhy\b|কেন/.test(q))
@@ -195,7 +211,6 @@ export function farmQuestion(message, history, user) {
     }
   }
 
-  const productKeys = Object.keys(products).filter(key => products[key].test(q))
   const clarified = last?.clarifySales && productKeys.length === 1 && !producing
   if (clarified) matched.add('sales')
   if (matched.has('sales') && !productKeys.length && /\bof (?:that|it|those|them)\b/.test(q)) {
@@ -217,7 +232,6 @@ export function farmQuestion(message, history, user) {
     matched.delete('animals')
     matched.delete('crops')
   }
-  const times = readPeriods(q)
   if (/net income/.test(q) && !/\bsales?\b/.test(q)) matched.delete('sales')
   const repeatComparison = previous?.compareTo && !matched.size && !times?.length &&
     (explain || /^(?:what changed|what['’]s the difference|difference|পার্থক্য)[?!.। ]*$/.test(q))

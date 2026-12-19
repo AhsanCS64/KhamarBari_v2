@@ -11,6 +11,7 @@ import { Enclosure } from '../src/models/Enclosure.js'
 import { Farm } from '../src/models/Farm.js'
 import { Production } from '../src/models/Production.js'
 import { Sale } from '../src/models/Sale.js'
+import { BuyerOrder } from '../src/models/BuyerOrder.js'
 
 const farmId = new mongoose.Types.ObjectId()
 const branchId = new mongoose.Types.ObjectId()
@@ -154,6 +155,38 @@ test('pond species cannot be used as a milk source', async t => {
     body: { type: 'milk', enclosureId: String(habitat._id), date, quantity: 2, unit: 'L' },
   }), { statusCode: 400, message: 'Species is incompatible with this activity' })
   assert.equal(habitat.occupied, 10)
+})
+
+test('product sales can link to recorded enclosure output without removing any animals', async t => {
+  const pen = new mongoose.Types.ObjectId()
+  const session = {}
+  const mockQuery = result => ({ session: async s => { assert.equal(s, session); return result } })
+  t.mock.method(mongoose.connection, 'transaction', work => work(session))
+  t.mock.method(Farm, 'updateOne', async () => ({ modifiedCount: 1 }))
+  t.mock.method(Enclosure, 'findOne', filter => {
+    assert.deepEqual(filter, { farmId, branchId, _id: filter._id })
+    return mockQuery(String(filter._id) === String(pen) ? { name: 'Layer shed' } : null)
+  })
+  t.mock.method(Sale.prototype, 'save', async function () { return this })
+  t.mock.method(BuyerOrder, 'aggregate', () => mockQuery([]))
+  t.mock.method(Production, 'aggregate', ([{ $match }]) => {
+    assert.equal($match.farmId, farmId)
+    assert.equal(String($match.branchId), String(branchId))
+    if ($match.enclosureId) assert.equal(String($match.enclosureId), String(pen))
+    return mockQuery([{ _id: 'egg', amount: $match.enclosureId ? 10 : 500 }])
+  })
+  let sold = 6
+  t.mock.method(Sale, 'aggregate', () => mockQuery([{ _id: 'egg', amount: sold }]))
+  const body = { itemType: 'egg', date, unit: 'pcs', quantity: 6, unitPrice: 10, buyer: 'Buyer', enclosureId: String(pen) }
+  const ok = await request(createSale, { body })
+  assert.equal(ok.body.sale.enclosureName, 'Layer shed')
+  assert.equal(String(ok.body.sale.enclosureId), String(pen))
+  assert.equal(ok.body.sale.animalId, null)
+  sold = 11
+  await assert.rejects(request(createSale, { body }), { statusCode: 409, message: /recorded production/ })
+  await assert.rejects(request(createSale, { body: { ...body, enclosureId: String(new mongoose.Types.ObjectId()) } }), { statusCode: 409 })
+  const pooled = await request(createSale, { body: { ...body, enclosureId: null } })
+  assert.equal(pooled.body.sale.enclosureId, null)
 })
 
 test('a group sale cannot consume animals already represented by tags', async t => {

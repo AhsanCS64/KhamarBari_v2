@@ -5,7 +5,7 @@ import { Production } from '../models/Production.js'
 import { Enclosure } from '../models/Enclosure.js'
 import { adjustHabitat, checkBranch, reject, scoped, writeRecord } from './herdRecords.js'
 import { ACTIVITY_SPECIES, FEMALE_ACTIVITIES, PRODUCTION_UNITS, headcountDelta, meatCategory } from './productionRules.js'
-import { checkStock, lockStock, productionOutput } from './productionStock.js'
+import { checkStock, checkSourceStock, lockStock, productionOutput } from './productionStock.js'
 import { limitQuery, literalSearch, objectId, pageQuery, searchQuery } from './recordFilters.js'
 import { cropDate, getCropCycle, touchCropCycle, validateCropEntry } from './cropRecords.js'
 
@@ -192,7 +192,8 @@ export async function writeProduction(req, operation, cropCycleId = null, curren
     const newOutput = input ? productionOutput(row) : null
     const sameStock = oldOutput && newOutput && oldOutput.item === newOutput.item && oldOutput.cropKey === newOutput.cropKey &&
       String(oldOutput.branchId) === String(newOutput.branchId)
-    if ((oldOutput || newOutput) && (!sameStock || oldOutput.quantity !== newOutput.quantity)) {
+    const sourceReduced = oldOutput && oldId && (!sameStock || String(oldId) !== String(newId) || oldOutput.quantity > newOutput.quantity)
+    if (sourceReduced || ((oldOutput || newOutput) && (!sameStock || oldOutput.quantity !== newOutput.quantity))) {
       await lockStock(row.farmId, session)
     }
     if (input) await row.save({ session })
@@ -200,6 +201,7 @@ export async function writeProduction(req, operation, cropCycleId = null, curren
     if (oldOutput && (!sameStock || oldOutput.quantity > newOutput.quantity)) {
       await checkStock(row.farmId, oldOutput.branchId, oldOutput.item, session, oldOutput.cropKey)
     }
+    if (sourceReduced) await checkSourceStock(row.farmId, oldOutput.branchId, oldId, oldOutput.item, session)
     return row
   }
   return currentSession ? write(currentSession) : writeRecord(write)
