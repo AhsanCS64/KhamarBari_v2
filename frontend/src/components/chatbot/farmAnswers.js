@@ -1,4 +1,4 @@
-import { allowed, attention, dated } from './farmQuestions.js'
+import { allowed, animalSpecies, attention, dated } from './farmQuestions.js'
 
 const examples = [
   ['overview', 'What needs attention?', 'কোথায় নজর দিতে হবে?'],
@@ -43,6 +43,11 @@ const messages = {
     'I understood your request, but couldn’t generate a conversational summary just now. The verified figures are below.',
     'আপনার প্রশ্নটি বুঝেছি, তবে এই মুহূর্তে কথোপকথনের সারাংশ তৈরি করা যায়নি। যাচাই করা হিসাব নিচে দেওয়া আছে।',
   ],
+  oneSpecies: ['I can count one animal species at a time. Which species would you like to check?', 'একবারে একটি প্রজাতির সংখ্যা দেখতে পারি। কোন প্রাণীর সংখ্যা জানতে চান?'],
+  speciesFilter: [
+    'I can show the total active count for one species, but can’t filter it by health, sex, or sales yet.',
+    'একটি প্রজাতির মোট সক্রিয় সংখ্যা দেখাতে পারি, তবে স্বাস্থ্য, লিঙ্গ বা বিক্রি অনুযায়ী এখনো আলাদা করে গুনতে পারি না।',
+  ],
 }
 
 const labels = {
@@ -72,6 +77,10 @@ const labels = {
   reviews: ['My submissions', 'আমার জমা দেওয়া রেকর্ড'], approved: ['Approved', 'অনুমোদিত'], returned: ['Returned', 'ফেরত এসেছে'],
   births: ['Births', 'জন্ম'], deaths: ['Deaths', 'মৃত্যু'], harvest: ['Field harvest (kg)', 'ফসল (কেজি)'],
   fish: ['Seafood (kg)', 'মাছ (কেজি)'], meat: ['Meat (kg)', 'মাংস (কেজি)'],
+  ...Object.fromEntries(Object.entries(animalSpecies).map(([id, species]) => [
+    'species_' + id,
+    [species.plural[0].toUpperCase() + species.plural.slice(1), species.bn],
+  ])),
 }
 const sold = {
   milk: ['Milk sold (L)', 'দুধ বিক্রি (লিটার)'], egg: ['Eggs sold', 'ডিম বিক্রি'], fish: ['Seafood sold (kg)', 'মাছ বিক্রি (কেজি)'],
@@ -127,9 +136,16 @@ export function farmAnswer(question, message, bn, data) {
     return { ...reply, text: messages[question.kind][bangla ? 1 : 0], routes: question.routes,
       form: question.form, help: ['access', 'help'].includes(question.kind) }
   }
+  const species = animalSpecies[question.species]
+  const count = question.species && data.results.animals?.['species_' + question.species]
+  const countText = species && Number.isSafeInteger(count)
+    ? bangla
+      ? `আপনার ${String(count).replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[digit])}টি ${species.bn} আছে।`
+      : `You have ${new Intl.NumberFormat('en-BD').format(count)} ${count === 1 ? species.en : species.plural}.`
+    : null
   return {
     ...reply,
-    text: data.answerText || messages.reportOnly[bangla ? 1 : 0],
+    text: countText || data.answerText || messages.reportOnly[bangla ? 1 : 0],
     question,
     report: report(data, question, bangla),
   }

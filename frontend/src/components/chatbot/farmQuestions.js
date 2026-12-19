@@ -10,6 +10,28 @@ export const attention = {
   enclosures: ['full'], complaints: ['submitted', 'returned', 'forwarded'], staff: ['pending'],
 }
 
+export const animalSpecies = {
+  cow: { pattern: /\b(?:cow|cows|cattle|goru)\b|গরু|গাভী/, en: 'cow', plural: 'cows', bn: 'গরু' },
+  goat: { pattern: /\bgoats?\b|ছাগল/, en: 'goat', plural: 'goats', bn: 'ছাগল' },
+  sheep: { pattern: /\b(?:sheep|lambs?)\b|ভেড়া|ভেড়া/, en: 'sheep', plural: 'sheep', bn: 'ভেড়া' },
+  chicken: { pattern: /\b(?:chickens?|hens?|roosters?)\b|মুরগি|মুরগী/, en: 'chicken', plural: 'chickens', bn: 'মুরগি' },
+  fish: { pattern: /\bfish\b|মাছ/, en: 'fish', plural: 'fish', bn: 'মাছ' },
+  shrimp: { pattern: /\bshrimps?\b|চিংড়ি|চিংড়ি/, en: 'shrimp', plural: 'shrimp', bn: 'চিংড়ি' },
+  rabbit: { pattern: /\brabbits?\b|খরগোশ/, en: 'rabbit', plural: 'rabbits', bn: 'খরগোশ' },
+  duck: { pattern: /\bducks?\b|হাঁস/, en: 'duck', plural: 'ducks', bn: 'হাঁস' },
+  buffalo: { pattern: /\bbuffalo(?:es)?\b|মহিষ/, en: 'buffalo', plural: 'buffaloes', bn: 'মহিষ' },
+  goose: { pattern: /\b(?:goose|geese)\b|রাজহাঁস/, en: 'goose', plural: 'geese', bn: 'রাজহাঁস' },
+  turkey: { pattern: /\bturkeys?\b|টার্কি/, en: 'turkey', plural: 'turkeys', bn: 'টার্কি' },
+  quail: { pattern: /\bquails?\b|কোয়েল|কোয়েল/, en: 'quail', plural: 'quail', bn: 'কোয়েল' },
+  pigeon: { pattern: /\bpigeons?\b|কবুতর|পায়রা|পায়রা/, en: 'pigeon', plural: 'pigeons', bn: 'কবুতর' },
+  pig: { pattern: /\bpigs?\b|শূকর|শুকর/, en: 'pig', plural: 'pigs', bn: 'শূকর' },
+  tilapia: { pattern: /\btilapia\b|তেলাপিয়া|তেলাপিয়া/, en: 'tilapia', plural: 'tilapia', bn: 'তেলাপিয়া' },
+  carp: { pattern: /\bcarp\b|রুই|কাতলা|কার্প/, en: 'carp', plural: 'carp', bn: 'কার্প' },
+  catfish: { pattern: /\bcatfish\b|পাঙ্গাস|শিং মাছ/, en: 'catfish', plural: 'catfish', bn: 'ক্যাটফিশ' },
+  prawn: { pattern: /\bprawns?\b|\bgolda\b|গলদা/, en: 'prawn', plural: 'prawns', bn: 'গলদা চিংড়ি' },
+  crab: { pattern: /\bcrabs?\b|কাঁকড়া|কাঁকড়া/, en: 'crab', plural: 'crabs', bn: 'কাঁকড়া' },
+}
+
 const topics = {
   sales: /\b(sales?|sell|sold|revenue|income|receivables?|outstanding|invoices?|bikri|bikroy|ay)\b|বিক্র|বেচা|আয়|পাওনা/,
   expenses: /\b(expenses?|costs?|profit|loss|spend(?:ing)?|spent|khoroc[hj]?|khoros|labh|lav)\b|net income|খরচ|ব্যয়|লাভ|ক্ষতি/,
@@ -92,6 +114,17 @@ export function farmQuestion(message, history, user) {
   const overview = /(?:farm|dashboard|daily) (?:summary|report|briefing)|overview|how is (?:my|our) farm|সারাংশ|এক নজরে|khamar summary/.test(q)
   const alerts = /needs? (?:my )?attention|\b(alerts?|priorities|urgent)\b|নজর দিতে|সতর্কতা|জরুরি/.test(q)
   const matched = new Set(Object.keys(topics).filter(key => topics[key].test(q)))
+  const countIntent = /\b(?:how man[iy]|number of|count|total)\b|কত|কটি|কয়টি|কয়টি|সংখ্যা|\b(?:koyta|koyti|koto)\b/.test(q)
+  const speciesMatches = countIntent || previous?.species
+    ? Object.entries(animalSpecies).filter(([, species]) => species.pattern.test(q)).map(([id]) => id)
+    : []
+  if (speciesMatches.length > 1) return { kind: 'oneSpecies' }
+  const unsupportedSpeciesFilter = /\b(?:sick|healthy|ill|male|female|bulls?|calves?|sold|dead)\b|অসুস্থ|সুস্থ|পুরুষ|মাদি|বিক্রি/u.test(q)
+  if (speciesMatches.length && ([...matched].some(key => key !== 'animals') || unsupportedSpeciesFilter)) {
+    return { kind: 'speciesFilter' }
+  }
+  let species = speciesMatches[0]
+  if (species) matched.add('animals')
   if (/finance|financial|আর্থিক/.test(q)) {
     matched.add('sales')
     matched.add('expenses')
@@ -133,6 +166,7 @@ export function farmQuestion(message, history, user) {
   const times = readPeriods(q)
   const compare = compareWords.test(q) || times?.length > 1
   const follow = !matched.size && !overview && !alerts && (!times || times.length > 0 || compare)
+  if (!species && follow) species = previous?.species
   const summary = overview || (follow && previous?.summary && !compare)
   let sections = [...matched]
   if (alerts) {
@@ -153,6 +187,7 @@ export function farmQuestion(message, history, user) {
   const compareWith = follow && previous && times.length === 1 && /^(?:compare (?:it )?(?:with|to)|vs\b|versus\b)/.test(q)
   const period = (!compareWith && times[0]) || ((follow || continuation) && previous?.period) || 'today'
   const question = { sections, period: currentOnly ? 'today' : period }
+  if (species) question.species = species
   if (alerts) question.alerts = true
   if (summary && !alerts) question.summary = true
   if (compare) question.compareTo = compareWith ? times[0] : times[1] || 'previous'

@@ -6,6 +6,8 @@ import { Branch } from '../src/models/Branch.js'
 import { Complaint } from '../src/models/Complaint.js'
 import { ProductionSubmission } from '../src/models/ProductionSubmission.js'
 import { Sale } from '../src/models/Sale.js'
+import { Animal } from '../src/models/Animal.js'
+import { Enclosure } from '../src/models/Enclosure.js'
 import { Worker } from '../src/models/Worker.js'
 import { WorkerAttendance } from '../src/models/WorkerAttendance.js'
 import { complaintScope } from '../src/controllers/complaintController.js'
@@ -58,7 +60,7 @@ test('invalid filters, dates, requests to compare snapshots and unexpected paylo
 
 test('a request cannot include a disallowed section or switch farms or assigned branches', async t => {
   for (const [role, sections] of [
-    ['worker', ['complaints', 'sales']], ['manager', ['branches']], ['admin', ['staff']],
+    ['worker', ['complaints', 'sales', 'animals']], ['manager', ['branches']], ['admin', ['staff']],
     ['crop_manager', ['reviews']], ['production_manager', ['orders']], ['supervisor', ['tracker']],
   ]) assert.equal((await query(user(role), { sections })).status, 403)
   const other = id()
@@ -152,7 +154,7 @@ test('Gemini receives only the validated question shape and role-filtered aggreg
   assert.equal(result.data.answerStatus, 'generated')
   assert.equal(result.data.answerText, 'You asked for today’s sales. The verified totals are below.')
   assert.deepEqual(Object.keys(prompt).sort(), [
-    'alerts', 'allBranches', 'comparisonPeriod', 'language', 'period', 'product', 'results', 'sections', 'summary',
+    'alerts', 'allBranches', 'comparisonPeriod', 'language', 'period', 'product', 'results', 'sections', 'species', 'summary',
   ])
   assert.deepEqual(prompt.results.current.sales, { count: 1, sales: 240, received: 200, due: 40 })
   assert.equal(JSON.stringify(prompt).includes(String(farmId)), false)
@@ -169,4 +171,36 @@ test('farm report remains available when Gemini narration fails', async t => {
   assert.equal(result.data.answerStatus, 'report_only')
   assert.equal(result.data.answerText, null)
   assert.equal(result.data.results.sales.sales, 20)
+})
+
+test('cow totals combine enclosure headcounts with active tags without double counting', async t => {
+  const occupied = id()
+  const tracked = id()
+  const unplaced = id()
+  const otherSpecies = id()
+  t.mock.method(Branch, 'exists', async () => true)
+  t.mock.method(Enclosure, 'find', (filter, fields) => {
+    assert.deepEqual(filter, { farmId, branchId, speciesId: 'cow' })
+    assert.equal(fields, '_id occupied')
+    return { lean: async () => [
+      { _id: occupied, occupied: 8 },
+      { _id: tracked, occupied: 2 },
+    ] }
+  })
+  t.mock.method(Animal, 'aggregate', pipeline => {
+    assert.deepEqual(pipeline[0].$match, { farmId, branchId, status: 'active', species: 'cow' })
+    return { option: async () => [
+      { _id: occupied, count: 6 },
+      { _id: tracked, count: 4 },
+      { _id: null, count: 2 },
+      { _id: otherSpecies, count: 1 },
+    ] }
+  })
+  const result = await query(user('manager'), {
+    sections: ['animals'], branchId: String(branchId), species: 'cow',
+  }, async () => { throw new Error('Species totals should not need Gemini') })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.results.animals.species_cow, 15)
+  assert.equal(result.data.answerStatus, 'deterministic')
+  assert.equal(result.data.answerText, null)
 })

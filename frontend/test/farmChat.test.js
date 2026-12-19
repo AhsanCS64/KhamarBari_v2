@@ -40,6 +40,17 @@ test('product sales, follow-ups, explicit periods and Bangla numerals retain the
   for (const text of ['Sales 2024-02-30', 'Attendance last 367 days', 'Sales on May 25']) assert.equal(ask(text).kind, 'dates')
 })
 
+test('species count questions route to live farm data, including common typos and Bangla', () => {
+  const expected = { sections: ['animals'], period: 'today', species: 'cow' }
+  for (const text of [
+    'How many cows do I have?', 'How mani cows do i have?', 'কতটি গরু আছে?', 'koyta goru ache?',
+  ]) assert.deepEqual(ask(text), expected, text)
+  assert.deepEqual(ask('and goats?', expected), { sections: ['animals'], period: 'today', species: 'goat' })
+  assert.equal(ask('How many cows and goats do I have?').kind, 'oneSpecies')
+  assert.equal(ask('How many sick cows do I have?').kind, 'speciesFilter')
+  assert.equal(ask('How many cows do I have?', null, worker).kind, 'access')
+})
+
 test('help, forms and navigation respect the dashboard routes and keep public FAQ questions separate', () => {
   assert.equal(ask('How do I record a sale?'), null)
   assert.equal(ask('Who created Chashi?'), null)
@@ -90,4 +101,17 @@ test('farm answers show generated wording and clearly identify the report-only f
     'You asked about today’s sales.')
   assert.match(farmAnswer(q, 'Sales today', false, data).text, /couldn’t generate a conversational summary/)
   assert.match(farmAnswer(q, 'Sales today', true, data).text, /কথোপকথনের সারাংশ তৈরি করা যায়নি/)
+})
+
+test('species count answers are exact and do not depend on Gemini narration', () => {
+  const question = { sections: ['animals'], period: 'today', species: 'cow' }
+  const data = {
+    from: '2024-03-01', to: '2024-03-01', today: '2024-03-01', results: { animals: { species_cow: 5 } },
+    answerText: 'An unrelated generated answer.',
+  }
+  assert.equal(farmAnswer(question, 'How many cows?', false, data).text, 'You have 5 cows.')
+  assert.equal(farmAnswer(question, 'কতটি গরু?', true, data).text, 'আপনার ৫টি গরু আছে।')
+  assert.deepEqual(farmAnswer(question, 'How many cows?', false, data).report.blocks[0].rows[0], {
+    key: 'species_cow', label: 'Cows', value: '5',
+  })
 })

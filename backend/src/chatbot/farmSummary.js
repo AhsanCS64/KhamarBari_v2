@@ -2,7 +2,7 @@ import mongoose from 'mongoose'
 import { z } from 'zod'
 import { scoped } from '../controllers/herdRecords.js'
 import { canAccess, STAFF_ROLES } from '../utils/access.js'
-import { dateKey, finances, livestock } from '../controllers/dashboardController.js'
+import { dateKey, finances, livestock, livestockSpeciesCount } from '../controllers/dashboardController.js'
 import { complaintScope, complaintStatuses } from '../controllers/complaintController.js'
 import { submissionScope } from '../controllers/productionReviewController.js'
 import { orderTracker } from '../controllers/buyerOrderController.js'
@@ -25,6 +25,10 @@ import { narrateFarmSummary } from './farmNarration.js'
 
 const day = 86400000
 const dayKey = ms => new Date(ms).toISOString().slice(0, 10)
+const animalSpecies = [
+  'cow', 'goat', 'sheep', 'chicken', 'fish', 'shrimp', 'rabbit', 'duck', 'buffalo',
+  'goose', 'turkey', 'quail', 'pigeon', 'pig', 'tilapia', 'carp', 'catfish', 'prawn', 'crab',
+]
 const periodInput = z.union([
   z.enum(['today', 'yesterday', 'week', 'lastWeek', 'seven', 'thirty', 'ninety', 'month', 'lastMonth', 'year', 'lastYear']),
   z.object({ days: z.number().int().min(1).max(366) }).strict(),
@@ -93,7 +97,8 @@ const snapshots = {
     capacity: '$capacity', occupied: '$occupied',
     full: counting({ $and: [{ $gt: ['$capacity', 0] }, { $gte: ['$occupied', '$capacity'] }] }),
   }),
-  animals: async scope => {
+  animals: async (scope, { species }) => {
+    if (species) return { ['species_' + species]: await livestockSpeciesCount(scope, species) }
     const { health } = await livestock(scope)
     return { animals: health.healthy + health.watch + health.affected, ...health }
   },
@@ -177,6 +182,7 @@ const input = z.object({
   period: periodInput,
   compareTo: z.union([z.literal('previous'), periodInput]).optional(),
   product: z.enum(['milk', 'egg', 'fish', 'harvest', 'beef', 'mutton', 'chicken_meat', 'animal']).optional(),
+  species: z.enum(animalSpecies).optional(),
   alerts: z.boolean().default(false),
   summary: z.boolean().default(false),
   language: z.enum(['en', 'bn']).default('en'),
@@ -187,11 +193,12 @@ export async function farmSummary(req, res, next, narrate = narrateFarmSummary) 
   if (!env.chatbot.enabled) return res.sendStatus(404)
   const parsed = input.safeParse(req.body)
   if (!parsed.success) return res.sendStatus(400)
-  const { branchId, period, compareTo, product } = parsed.data
+  const { branchId, period, compareTo, product, species } = parsed.data
   const selected = [...new Set(parsed.data.sections)]
   if (selected.some(key => !canAccess(req.user, key === 'reviews' ? 'production' : key))) return res.sendStatus(403)
   if (selected.includes('expenses') && !canAccess(req.user, 'sales')) return res.sendStatus(403)
   if (product && (selected.length !== 1 || selected[0] !== 'sales')) return res.sendStatus(400)
+  if (parsed.data.species && (selected.length !== 1 || selected[0] !== 'animals')) return res.sendStatus(400)
   if (compareTo && selected.some(key => !Object.hasOwn(dated, key))) return res.sendStatus(400)
   try {
     const scope = scoped(req.user)
@@ -206,7 +213,7 @@ export async function farmSummary(req, res, next, narrate = narrateFarmSummary) 
     const other = compareTo === 'previous' ? previousPeriod(range) : compareTo && periodDates(compareTo, now)
     if (range.to > today || other?.to > today) return res.sendStatus(400)
     async function read({ from, to }, comparison = false) {
-      const context = { date: { $gte: from, $lte: to }, today, comparison, product, user: req.user }
+      const context = { date: { $gte: from, $lte: to }, today, comparison, product, species, user: req.user }
       const rows = await Promise.all(selected.map(async key => [key, await sections[key](scope, context)]))
       return { from, to, results: Object.fromEntries(rows) }
     }
@@ -215,23 +222,25 @@ export async function farmSummary(req, res, next, narrate = narrateFarmSummary) 
     const comparison = other ? await read(other, true) : undefined
     const data = { ...current, comparison, today, allBranches: !scope.branchId }
     let answerText = null
-    let answerStatus = 'report_only'
-    try {
-      answerText = await narrate({
-        language: parsed.data.language,
-        sections: selected,
-        period: range,
-        comparisonPeriod: other || null,
-        product: product || null,
-        alerts: Boolean(parsed.data.alerts),
-        summary: Boolean(parsed.data.summary),
-        allBranches: data.allBranches,
-        results: { current: current.results, comparison: comparison?.results || null },
-      }, req.user._id)
-      if (answerText) answerStatus = 'generated'
-    } catch {
-      console.error('Chashi farm narration unavailable')
-      answerStatus = 'report_only'
+    let answerStatus = parsed.data.species ? 'deterministic' : 'report_only'
+    if (!parsed.data.species) {
+      try {
+        answerText = await narrate({
+          language: parsed.data.language,
+          sections: selected,
+          period: range,
+          comparisonPeriod: other || null,
+          product: product || null,
+          species: parsed.data.species || null,
+          alerts: Boolean(parsed.data.alerts),
+          summary: Boolean(parsed.data.summary),
+          allBranches: data.allBranches,
+          results: { current: current.results, comparison: comparison?.results || null },
+        }, req.user._id)
+        if (answerText) answerStatus = 'generated'
+      } catch {
+        console.error('Chashi farm narration unavailable')
+      }
     }
     res.json({ ...data, answerText, answerStatus })
   } catch (error) {

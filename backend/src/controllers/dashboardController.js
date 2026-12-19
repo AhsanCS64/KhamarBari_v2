@@ -135,6 +135,26 @@ export async function livestock(scope) {
   return { health, occupied, capacity, alertCount, alerts }
 }
 
+export async function livestockSpeciesCount(scope, species) {
+  const [enclosures, groups] = await Promise.all([
+    Enclosure.find({ ...scope, speciesId: species }, '_id occupied').lean(),
+    Animal.aggregate([
+      { $match: { ...scope, status: 'active', species } },
+      { $group: { _id: '$enclosureId', count: { $sum: 1 } } },
+    ]).option({ maxTimeMS: 4000 }),
+  ])
+  const enclosed = new Map(enclosures.map(enclosure => [String(enclosure._id), enclosure]))
+  const tagged = new Map()
+  let individual = 0
+  for (const { _id, count } of groups) {
+    const key = _id == null ? null : String(_id)
+    if (key && enclosed.has(key)) tagged.set(key, count)
+    else individual += count
+  }
+  return individual + enclosures.reduce((sum, enclosure) =>
+    sum + Math.max(enclosure.occupied || 0, tagged.get(String(enclosure._id)) || 0), 0)
+}
+
 async function stockAndBills(scope) {
   const [[inventory], [bills]] = await Promise.all([
     Inventory.aggregate([
