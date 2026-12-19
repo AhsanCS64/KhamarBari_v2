@@ -50,9 +50,9 @@
   },
   "tech": {
     "keywords": "technology|technologies|stack|mern|react|প্রযুক্তি|backend|frontend",
-    "en": "The web app uses React, Vite and Tailwind CSS. An Express API runs on Node.js with MongoDB and Mongoose. The frontend and backend run on Vercel. This assistant uses Google Gemini to select reviewed answers.",
-    "bn": "ওয়েব অ্যাপে React, Vite ও Tailwind CSS আছে। সার্ভারে Node.js, Express, MongoDB ও Mongoose ব্যবহৃত হয়। দুই অংশই Vercel-এ চলে। এই সহকারী যাচাই করা উত্তর বাছতে Google Gemini ব্যবহার করে।",
-    "latin": "Web app-e React, Vite ar Tailwind CSS ache. Backend-e Node.js, Express, MongoDB ar Mongoose. Duita part Vercel-e chole. Ei assistant Google Gemini diye verified answer beche ney.",
+    "en": "The web app uses React, Vite and Tailwind CSS. An Express API runs on Node.js with MongoDB and Mongoose. The frontend and backend run on Vercel. Chashi uses Google Gemini to choose approved topics and phrase answers from reviewed content.",
+    "bn": "ওয়েব অ্যাপে React, Vite ও Tailwind CSS আছে। সার্ভারে Node.js, Express, MongoDB ও Mongoose ব্যবহৃত হয়। দুই অংশই Vercel-এ চলে। চাষি Google Gemini দিয়ে অনুমোদিত বিষয় বেছে নিয়ে যাচাই করা তথ্য থেকে উত্তর সাজায়।",
+    "latin": "Web app-e React, Vite ar Tailwind CSS ache. Backend-e Node.js, Express, MongoDB ar Mongoose. Duita part Vercel-e chole. Chashi Google Gemini diye approved topic beche reviewed content theke answer toiri kore.",
     "links": []
   },
   "signup": {

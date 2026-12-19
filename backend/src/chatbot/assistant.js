@@ -26,16 +26,21 @@ const reply = z.object({
   language: lang,
   mode: z.enum(['faq', 'assistant', 'stats', 'refusal']),
 }).strict()
-const choice = z.object({ language: lang, topics: z.array(topic).min(1).max(2) }).strict()
+const choice = z.object({
+  language: lang,
+  topics: z.array(topic).min(1).max(2),
+  text: z.string().min(1).max(1600),
+}).strict()
 const routeName = 'select_answer'
 
 const route = {
-  name: routeName, description: 'Select reviewed answers and language. ' +
+  name: routeName, description: 'Select reviewed topics, answer language and a concise grounded reply. ' +
     topics.map(key => key + '=' + kb[key].keywords.split('|').slice(0, 3).join('/')).join(', '),
   parameters: { type: 'OBJECT', properties: {
     language: { type: 'STRING', enum: languages },
     topics: { type: 'ARRAY', items: { type: 'STRING', enum: topics }, minItems: 1, maxItems: 2 },
-  }, required: ['language', 'topics'] },
+    text: { type: 'STRING', description: 'A natural, concise answer using only the supplied approved answer text.' },
+  }, required: ['language', 'topics', 'text'] },
 }
 
 async function generate(input) {
@@ -45,7 +50,14 @@ async function generate(input) {
   const ai = new GoogleGenAI({ apiKey: env.chatbot.key, httpOptions: { timeout, retryOptions: { attempts: 1 } } })
   const response = await ai.models.generateContent({
     model: env.chatbot.model,
-    contents: JSON.stringify({ question: input.message, recentTopics: input.previous, priorLanguage: input.language }),
+    contents: JSON.stringify({
+      question: input.message,
+      recentTopics: input.previous,
+      priorLanguage: input.language,
+      approvedAnswers: Object.fromEntries(topics.map(id => [id, {
+        en: kb[id].en, bn: kb[id].bn, latin: kb[id].latin,
+      }])),
+    }),
     config: {
       systemInstruction, maxOutputTokens: 256, abortSignal: AbortSignal.timeout(timeout + 500),
       tools: [{ functionDeclarations: [route] }],
@@ -55,10 +67,10 @@ async function generate(input) {
   return response.functionCalls
 }
 
-function render(ids, language, mode) {
+function render(ids, language, mode, text) {
   const rows = ids.map(id => kb[id])
   return reply.parse({
-    text: rows.map(row => row[language]).join('\n\n'),
+    text: text || rows.map(row => row[language]).join('\n\n'),
     links: [...new Set(rows.flatMap(row => row.links))],
     topics: ids, language, mode,
   })
@@ -88,7 +100,7 @@ export async function answer(input, invoke = generate, read = readPublicTotal) {
     if (call.name !== routeName) return fallback(input)
     const result = choice.parse(call.args)
     if (result.topics.includes('decline')) return render(['decline'], locale, 'refusal')
-    return render([...new Set(result.topics)], /[\u0980-\u09ff]/u.test(input.message) ? 'bn' : result.language, 'assistant')
+    return render([...new Set(result.topics)], /[\u0980-\u09ff]/u.test(input.message) ? 'bn' : result.language, 'assistant', result.text)
   } catch {
     return fallback(input)
   }

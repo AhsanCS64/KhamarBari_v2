@@ -9,6 +9,7 @@ import { createReader } from '../src/chatbot/statistics.js'
 import { requestedMetric, restricted, publishable } from '../src/chatbot/policy.js'
 import app from '../src/app.js'
 import { GoogleGenAI } from '@google/genai'
+import kb from '../src/chatbot/knowledge.json' with { type: 'json' }
 
 test('installed SDK exposes native function calling client', () => {
   const client = new GoogleGenAI({ apiKey: 'unit-test-only' })
@@ -16,7 +17,16 @@ test('installed SDK exposes native function calling client', () => {
 })
 
 const input = (message, previous = []) => request.parse({ message, previous })
-const route = (id, language = 'en') => async () => [{ name: 'select_answer', args: { language, topics: [id] } }]
+const route = (...ids) => {
+  const language = typeof ids.at(-1) === 'string' && ['en', 'bn', 'latin'].includes(ids.at(-1)) ? ids.pop() : 'en'
+  return async data => {
+    const answerLanguage = /[\u0980-\u09ff]/u.test(data?.message || '') ? 'bn' : language
+    return [{
+      name: 'select_answer',
+      args: { language: answerLanguage, topics: ids, text: ids.map(id => kb[id][answerLanguage]).join('\n\n') },
+    }]
+  }
+}
 const count = async () => [{ name: 'public_farm_total', args: {} }]
 
 test('FAQ, languages, common product questions and developer links', () => {
@@ -79,10 +89,30 @@ test('Chashi credits the full development team across languages and answer modes
 
 test('team profiles and links from a second answer fit in one response', async () => {
   const result = await answer(input('Who developed KhamarBari and how do I register?'), async () => [
-    { name: 'select_answer', args: { language: 'en', topics: ['developer', 'signup'] } },
+    { name: 'select_answer', args: {
+      language: 'en', topics: ['developer', 'signup'],
+      text: [kb.developer.en, kb.signup.en].join('\n\n'),
+    } },
   ])
   assert.equal(result.mode, 'assistant')
   assert.deepEqual(result.links, [...fallback(input('Who developed KhamarBari?')).links, 'signup', 'login'])
+})
+
+test('natural Gemini wording is returned only with a valid topic selection', async () => {
+  const natural = await answer(input('How do I keep track of stock?'), async () => [{
+    name: 'select_answer',
+    args: { language: 'en', topics: ['inventory'], text: 'You want to track supplies. Chashi can help you use Inventory.' },
+  }])
+  assert.equal(natural.text, 'You want to track supplies. Chashi can help you use Inventory.')
+  assert.equal(natural.mode, 'assistant')
+  assert.deepEqual(natural.topics, ['inventory'])
+
+  const invalid = await answer(input('How do I keep track of stock?'), async () => [{
+    name: 'select_answer',
+    args: { language: 'en', topics: ['inventory'], text: '' },
+  }])
+  assert.equal(invalid.mode, 'faq')
+  assert.notEqual(invalid.text, '')
 })
 
 test('only prior topic labels enter a new turn and independent sessions have no history', async () => {

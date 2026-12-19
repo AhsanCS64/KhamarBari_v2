@@ -79,3 +79,15 @@ test('alerts hide zero values and unrelated totals, including the all-clear case
   data.results.complaints.returned = 1
   assert.deepEqual(farmAnswer(q, 'Alerts', false, data).report.blocks[0].rows.map(row => row.key), ['returned'])
 })
+
+test('farm answers show generated wording and clearly identify the report-only fallback', () => {
+  const q = ask('Sales today')
+  const data = {
+    from: '2024-03-01', to: '2024-03-01', today: '2024-03-01',
+    results: { sales: { count: 1, sales: 20, received: 20, due: 0 } },
+  }
+  assert.equal(farmAnswer(q, 'Sales today', false, { ...data, answerText: 'You asked about today’s sales.' }).text,
+    'You asked about today’s sales.')
+  assert.match(farmAnswer(q, 'Sales today', false, data).text, /couldn’t generate a conversational summary/)
+  assert.match(farmAnswer(q, 'Sales today', true, data).text, /কথোপকথনের সারাংশ তৈরি করা যায়নি/)
+})

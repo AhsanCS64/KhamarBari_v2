@@ -21,6 +21,7 @@ import { BuyerOrder } from '../models/BuyerOrder.js'
 import { Utility } from '../models/Utility.js'
 import { User } from '../models/User.js'
 import { env } from '../config/env.js'
+import { narrateFarmSummary } from './farmNarration.js'
 
 const day = 86400000
 const dayKey = ms => new Date(ms).toISOString().slice(0, 10)
@@ -176,9 +177,12 @@ const input = z.object({
   period: periodInput,
   compareTo: z.union([z.literal('previous'), periodInput]).optional(),
   product: z.enum(['milk', 'egg', 'fish', 'harvest', 'beef', 'mutton', 'chicken_meat', 'animal']).optional(),
+  alerts: z.boolean().default(false),
+  summary: z.boolean().default(false),
+  language: z.enum(['en', 'bn']).default('en'),
 }).strict()
 
-export async function farmSummary(req, res, next) {
+export async function farmSummary(req, res, next, narrate = narrateFarmSummary) {
   res.set('Cache-Control', 'private, no-store')
   if (!env.chatbot.enabled) return res.sendStatus(404)
   const parsed = input.safeParse(req.body)
@@ -209,7 +213,27 @@ export async function farmSummary(req, res, next) {
     // Return only fixed numeric aggregates. Keep account and record details on the server.
     const current = await read(range)
     const comparison = other ? await read(other, true) : undefined
-    res.json({ ...current, comparison, today, allBranches: !scope.branchId })
+    const data = { ...current, comparison, today, allBranches: !scope.branchId }
+    let answerText = null
+    let answerStatus = 'report_only'
+    try {
+      answerText = await narrate({
+        language: parsed.data.language,
+        sections: selected,
+        period: range,
+        comparisonPeriod: other || null,
+        product: product || null,
+        alerts: Boolean(parsed.data.alerts),
+        summary: Boolean(parsed.data.summary),
+        allBranches: data.allBranches,
+        results: { current: current.results, comparison: comparison?.results || null },
+      }, req.user._id)
+      if (answerText) answerStatus = 'generated'
+    } catch {
+      console.error('Chashi farm narration unavailable')
+      answerStatus = 'report_only'
+    }
+    res.json({ ...data, answerText, answerStatus })
   } catch (error) {
     next(error)
   }

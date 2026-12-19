@@ -15,13 +15,13 @@ const farmId = id()
 const branchId = id()
 const user = role => ({ role, _id: id(), farmId, branchId })
 
-async function query(account, body) {
+async function query(account, body, narrate = async () => null) {
   const res = {
     set(key, value) { assert.equal(key, 'Cache-Control'); assert.equal(value, 'private, no-store') },
     sendStatus(code) { this.status = code },
     json(data) { this.status = 200; this.data = data },
   }
-  await farmSummary({ user: account, body: { period: 'today', ...body } }, res, error => { throw error })
+  await farmSummary({ user: account, body: { period: 'today', ...body } }, res, error => { throw error }, narrate)
   return res
 }
 
@@ -132,4 +132,41 @@ test('only dated attendance is repeated for a comparison, not current headcount'
   assert.equal(data.comparison.results.workers.present, 6)
   assert.equal('workers' in data.comparison.results.workers, false)
   assert.equal(count.mock.callCount(), 1)
+})
+
+test('Gemini receives only the validated question shape and role-filtered aggregates', async t => {
+  t.mock.method(Branch, 'exists', async () => true)
+  mockTotals(t, Sale, filter => {
+    assert.deepEqual(filter, { farmId, branchId, date: { $gte: '2024-03-01', $lte: '2024-03-01' } })
+    return { count: 1, sales: 240, received: 200, due: 40 }
+  })
+  let prompt
+  const result = await query(user('manager'), {
+    sections: ['sales'], branchId: String(branchId), language: 'en',
+    period: { from: '2024-03-01', to: '2024-03-01' },
+  }, async input => {
+    prompt = input
+    return 'You asked for today’s sales. The verified totals are below.'
+  })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.answerStatus, 'generated')
+  assert.equal(result.data.answerText, 'You asked for today’s sales. The verified totals are below.')
+  assert.deepEqual(Object.keys(prompt).sort(), [
+    'alerts', 'allBranches', 'comparisonPeriod', 'language', 'period', 'product', 'results', 'sections', 'summary',
+  ])
+  assert.deepEqual(prompt.results.current.sales, { count: 1, sales: 240, received: 200, due: 40 })
+  assert.equal(JSON.stringify(prompt).includes(String(farmId)), false)
+  assert.equal(JSON.stringify(prompt).includes(String(branchId)), false)
+})
+
+test('farm report remains available when Gemini narration fails', async t => {
+  mockTotals(t, Sale, () => ({ count: 1, sales: 20, received: 20, due: 0 }))
+  t.mock.method(console, 'error', () => {})
+  const result = await query(user('manager'), { sections: ['sales'] }, async () => {
+    throw new Error('Gemini unavailable')
+  })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.answerStatus, 'report_only')
+  assert.equal(result.data.answerText, null)
+  assert.equal(result.data.results.sales.sales, 20)
 })

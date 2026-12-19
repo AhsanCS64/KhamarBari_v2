@@ -39,6 +39,10 @@ const messages = {
   oneProduct: ['Ask about one sales category at a time, like “Milk sales this month”.', 'একবারে এক ধরনের পণ্যের বিক্রি জানতে চান। যেমন “এই মাসে দুধ বিক্রি”।'],
   navigate: ['Continue on the dashboard using the link below.', 'নিচের লিংক থেকে ড্যাশবোর্ডে যান।'],
   form: ['Open the form to enter and review the details before saving.', 'ফর্ম খুলে তথ্য দিন ও যাচাই করে সংরক্ষণ করুন।'],
+  reportOnly: [
+    'I understood your request, but couldn’t generate a conversational summary just now. The verified figures are below.',
+    'আপনার প্রশ্নটি বুঝেছি, তবে এই মুহূর্তে কথোপকথনের সারাংশ তৈরি করা যায়নি। যাচাই করা হিসাব নিচে দেওয়া আছে।',
+  ],
 }
 
 const labels = {
@@ -123,5 +127,10 @@ export function farmAnswer(question, message, bn, data) {
     return { ...reply, text: messages[question.kind][bangla ? 1 : 0], routes: question.routes,
       form: question.form, help: ['access', 'help'].includes(question.kind) }
   }
-  return { ...reply, question, report: report(data, question, bangla) }
+  return {
+    ...reply,
+    text: data.answerText || messages.reportOnly[bangla ? 1 : 0],
+    question,
+    report: report(data, question, bangla),
+  }
 }

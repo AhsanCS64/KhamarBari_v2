@@ -36,10 +36,10 @@ const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://loc
 // Farm requests never include the user's free text or the conversation.
 export async function askFarm(question, branchId, message, bn, signal) {
   if (question.kind) return farmAnswer(question, message, bn)
-  const { sections, period, compareTo, product } = question
+  const { sections, period, compareTo, product, alerts, summary } = question
   const data = await apiFetch('/dashboard/chashi', {
     method: 'POST', signal, cache: 'no-store',
-    body: JSON.stringify({ sections, period, branchId, compareTo, product }),
+    body: JSON.stringify({ sections, period, branchId, compareTo, product, alerts, summary, language: bn ? 'bn' : 'en' }),
   })
   return farmAnswer(question, message, bn, data)
 }
