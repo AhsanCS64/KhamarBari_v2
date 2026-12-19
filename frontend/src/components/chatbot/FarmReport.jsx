@@ -19,7 +19,6 @@ function Figures({ rows, bn }) {
 export default function FarmReport({ answer, user, onClose }) {
   const { t } = useTranslation()
   const { blocks, date, comparison, today, allBranches } = answer.report
-  const { summary, alerts } = answer.question
   const bn = answer.language === 'bn'
   const current = bn ? 'বর্তমান' : 'Current'
   const hasDated = blocks.some(block => block.dated)
@@ -37,26 +36,27 @@ export default function FarmReport({ answer, user, onClose }) {
         {hasDated ? date : current + ' · ' + today}
       </span>
     </div>
-    {alerts && !blocks.length && <p>{bn ? 'আপনার দেখা তথ্যের মধ্যে কোনো সতর্কতা নেই।' : 'No alerts in the records you can access.'}</p>}
     {blocks.map(({ section, rows, dated }) => {
       const page = destination(user, section)
       const title = titles[section] || t('sidebar.' + section, { lng: answer.language })
-      const body = <>
-        <Figures rows={rows} bn={bn} />
-        {page && <Link className="kb-open" to={'/dashboard/' + page} onClick={onClose}>
-          {t('sidebar.' + page, { lng: answer.language })}<ArrowUpRight size={15} aria-hidden="true" />
-        </Link>}
-      </>
-      if (summary) return <details key={section}>
-        <summary>
-          <span>{title}<small>{!dated && hasDated && current + ' · '}{rows[0].label}</small></span>
-          <strong>{rows[0].value}</strong><ChevronDown size={16} aria-hidden="true" />
-        </summary>
-        {body}
-      </details>
+      const single = blocks.length === 1
+      const showDetails = !single || rows.length > 1 || comparison
+      const pageTitle = page && t('sidebar.' + page, { lng: answer.language })
+      const link = page && <Link className="kb-open" to={'/dashboard/' + page} onClick={onClose}>
+        {bn ? pageTitle + ' খুলুন' : 'Open ' + pageTitle}<ArrowUpRight size={15} aria-hidden="true" />
+      </Link>
+      if (!showDetails && !link) return null
       return <div className="kb-block" key={section}>
-        <h3>{title}{!dated && hasDated && ' · ' + current}</h3>
-        {body}
+        {showDetails ? <details>
+          <summary>
+            <span>{single ? (bn ? 'বিস্তারিত হিসাব' : 'View breakdown') : title}
+              {!single && <small>{!dated && hasDated && current + ' · '}{rows[0].label}</small>}
+            </span>
+            {!single && <strong>{rows[0].value}</strong>}<ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <Figures rows={rows} bn={bn} />
+          {link}
+        </details> : link}
       </div>
     })}
   </div>

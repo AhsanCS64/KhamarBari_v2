@@ -59,7 +59,7 @@ async function generate(input) {
       }])),
     }),
     config: {
-      systemInstruction, maxOutputTokens: 256, abortSignal: AbortSignal.timeout(timeout + 500),
+      systemInstruction, maxOutputTokens: 768, abortSignal: AbortSignal.timeout(timeout + 500),
       tools: [{ functionDeclarations: [route] }],
       toolConfig: { functionCallingConfig: { mode: 'ANY', allowedFunctionNames: [routeName] } },
     },
@@ -87,6 +87,7 @@ export async function answer(input, invoke = generate, read = readPublicTotal) {
   if (restricted(input.message) || asksAboutCreator(input.message)) return fallback(input)
   const metric = requestedMetric(input.message, input.previous)
   const locale = language(input.message, input.language)
+  if (['greeting', 'thanks', 'identity'].includes(matchFaq(kb, input.message, input.previous))) return fallback(input)
   try {
     if (metric) {
       const value = await read(metric)

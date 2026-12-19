@@ -185,6 +185,8 @@ const input = z.object({
   species: z.enum(animalSpecies).optional(),
   alerts: z.boolean().default(false),
   summary: z.boolean().default(false),
+  // Clients that compose replies from the figures can skip the provider entirely.
+  localSummary: z.boolean().default(false),
   language: z.enum(['en', 'bn']).default('en'),
 }).strict()
 
@@ -222,8 +224,9 @@ export async function farmSummary(req, res, next, narrate = narrateFarmSummary) 
     const comparison = other ? await read(other, true) : undefined
     const data = { ...current, comparison, today, allBranches: !scope.branchId }
     let answerText = null
-    let answerStatus = parsed.data.species ? 'deterministic' : 'report_only'
-    if (!parsed.data.species) {
+    const local = parsed.data.species || parsed.data.localSummary
+    let answerStatus = local ? 'deterministic' : 'report_only'
+    if (!local) {
       try {
         answerText = await narrate({
           language: parsed.data.language,

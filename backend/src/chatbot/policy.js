@@ -70,7 +70,14 @@ export function matchFaq(kb, text, previous) {
   if (/how much does|pricing|subscription|ফ্রি/.test(q)) return 'pricing'
   if (/how many|কয়টি|কতটি|koyta|koto/i.test(q) && /users?|farm|companies|company|খামার|ইউজার/i.test(q)) return 'unavailable'
   if (/(?:অ্যাকাউন্ট|একাউন্ট|খামার) (?:তৈরি|খুল)/u.test(q)) return 'signup'
-  const order = [...Object.keys(kb).filter(k => k !== 'intro'), 'intro']
+  const short = q.replace(/[?!.।,]+/gu, ' ').trim().replace(/^(?:chashi|চাষি)\s+|\s+(?:chashi|চাষি)$/gu, '').trim()
+  if (/^(?:hi+|hey+|hello+|good (?:morning|evening|afternoon)|হাই|হ্যালো|সালাম|assalamu alaikum|আসসালামু আলাইকুম)$/u.test(short)) return 'greeting'
+  if (/^(?:thanks(?: a lot)?|thank you(?: so much)?|ধন্যবাদ|dhonnobad)$/u.test(short)) return 'thanks'
+  if (/^(?:and then|what next|what['’]s next|then what|এরপর|তারপর|tarpor)$/u.test(short)) {
+    const next = { signup: 'branch', branch: 'animals', orders: 'sales', production: 'sales', login: 'branch' }
+    if (next[previous.at(-1)]) return next[previous.at(-1)]
+  }
+  const order = [...Object.keys(kb).filter(k => !['intro', 'greeting', 'thanks'].includes(k)), 'intro']
   return order.find(id => kb[id].keywords.split('|').some(k => {
     if (!k) return false
     const key = normalize(k)

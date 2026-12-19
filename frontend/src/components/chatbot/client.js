@@ -39,7 +39,7 @@ export async function askFarm(question, branchId, message, bn, signal) {
   const { sections, period, compareTo, product, species, alerts, summary } = question
   const data = await apiFetch('/dashboard/chashi', {
     method: 'POST', signal, cache: 'no-store',
-    body: JSON.stringify({ sections, period, branchId, compareTo, product, species, alerts, summary, language: bn ? 'bn' : 'en' }),
+    body: JSON.stringify({ sections, period, branchId, compareTo, product, species, alerts, summary, localSummary: true, language: bn ? 'bn' : 'en' }),
   })
   return farmAnswer(question, message, bn, data)
 }

@@ -1,4 +1,5 @@
 import { allowed, animalSpecies, attention, dated } from './farmQuestions.js'
+import { insight } from './farmInsights.js'
 
 const examples = [
   ['overview', 'What needs attention?', 'কোথায় নজর দিতে হবে?'],
@@ -33,16 +34,13 @@ export function dashboardHelp(user, bn) {
 
 const messages = {
   access: ['Your role doesn’t have access to that view. Try one of the available questions.', 'আপনার এই তথ্য দেখার অনুমতি নেই। নিচের যেকোনো প্রশ্ন বেছে নিন।'],
-  help: ['Choose a question or ask me to open a dashboard page.', 'একটি প্রশ্ন বাছুন বা আমাকে ড্যাশবোর্ডের কোনো পাতা খুলতে বলুন।'],
+  help: ['I can check your records or help you find a page. What would you like to look at?', 'খামারের হিসাব দেখতে বা কোনো পাতা খুঁজে পেতে সাহায্য করতে পারি। কী দেখতে চান?'],
   dates: ['Use a past date or a range of up to 366 days, like 2026-01-01 to 2026-01-31.', 'আজ পর্যন্ত সর্বোচ্চ ৩৬৬ দিনের তারিখ দিন। যেমন ২০২৬-০১-০১ থেকে ২০২৬-০১-৩১।'],
   snapshot: ['I only have current figures for that. I can compare sales, expenses, production and attendance.', 'এখানে শুধু বর্তমান তথ্য আছে। বিক্রি, খরচ, উৎপাদন ও হাজিরা তুলনা করতে পারি।'],
   oneProduct: ['Ask about one sales category at a time, like “Milk sales this month”.', 'একবারে এক ধরনের পণ্যের বিক্রি জানতে চান। যেমন “এই মাসে দুধ বিক্রি”।'],
   navigate: ['Continue on the dashboard using the link below.', 'নিচের লিংক থেকে ড্যাশবোর্ডে যান।'],
   form: ['Open the form to enter and review the details before saving.', 'ফর্ম খুলে তথ্য দিন ও যাচাই করে সংরক্ষণ করুন।'],
-  reportOnly: [
-    'I understood your request, but couldn’t generate a conversational summary just now. The verified figures are below.',
-    'আপনার প্রশ্নটি বুঝেছি, তবে এই মুহূর্তে কথোপকথনের সারাংশ তৈরি করা যায়নি। যাচাই করা হিসাব নিচে দেওয়া আছে।',
-  ],
+  average: ['Which daily average do you want? Try “Milk per day last month” or “Average sales per day this week”.', 'কোন দৈনিক গড় দেখতে চান? যেমন “গত মাসে দুধের দৈনিক গড়”।'],
   oneSpecies: ['I can count one animal species at a time. Which species would you like to check?', 'একবারে একটি প্রজাতির সংখ্যা দেখতে পারি। কোন প্রাণীর সংখ্যা জানতে চান?'],
   speciesFilter: [
     'I can show the total active count for one species, but can’t filter it by health, sex, or sales yet.',
@@ -93,10 +91,8 @@ const headlines = {
   animals: 'animals', workers: 'workers', sales: 'sales', expenses: 'expenses', reviews: 'pending', branches: 'branches',
 }
 
-function report(data, question, bn) {
+function report(data, question, bn, format) {
   const lang = bn ? 1 : 0
-  const number = new Intl.NumberFormat(bn ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 2 })
-  const format = (id, n) => (n < 0 ? '−' : '') + (currency.has(id) ? '৳' : '') + number.format(Math.abs(n))
   const localDate = date => bn ? date.replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[digit]) : date
   const range = ({ from, to }) => localDate(from === to ? from : from + ' – ' + to)
   const blocks = []
@@ -119,7 +115,7 @@ function report(data, question, bn) {
       rows.push(row)
     }
     if (!rows.length) continue
-    const primary = question.product ? 'sold' : prior && section === 'workers' ? 'count' : headlines[section] || 'count'
+    const primary = question.focus || (question.product ? 'sold' : prior && section === 'workers' ? 'count' : headlines[section] || 'count')
     rows.sort((a, b) => Number(b.key === primary) - Number(a.key === primary))
     blocks.push({ section, rows, dated: dated.has(section) })
   }
@@ -143,10 +139,9 @@ export function farmAnswer(question, message, bn, data) {
       ? `আপনার ${String(count).replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[digit])}টি ${species.bn} আছে।`
       : `You have ${new Intl.NumberFormat('en-BD').format(count)} ${count === 1 ? species.en : species.plural}.`
     : null
-  return {
-    ...reply,
-    text: countText || data.answerText || messages.reportOnly[bangla ? 1 : 0],
-    question,
-    report: report(data, question, bangla),
-  }
+  const number = new Intl.NumberFormat(bangla ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 2 })
+  const format = (id, n) => (n < 0 ? '−' : '') + (currency.has(id) ? '৳' : '') + number.format(Math.abs(n))
+  const figures = report(data, question, bangla, format)
+  const text = countText || insight(question, data, figures.blocks, bangla, format)
+  return { ...reply, text, question, report: figures }
 }

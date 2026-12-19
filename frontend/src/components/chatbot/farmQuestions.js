@@ -35,7 +35,7 @@ export const animalSpecies = {
 const topics = {
   sales: /\b(sales?|sell|sold|revenue|income|receivables?|outstanding|invoices?|bikri|bikroy|ay)\b|বিক্র|বেচা|আয়|পাওনা/,
   expenses: /\b(expenses?|costs?|profit|loss|spend(?:ing)?|spent|khoroc[hj]?|khoros|labh|lav)\b|net income|খরচ|ব্যয়|লাভ|ক্ষতি/,
-  production: /\b(production|produced|output|milk|eggs?|births?|deaths?|meat|dudh|dim|utpadon)\b|দুধ|ডিম|উৎপাদন|জন্ম|মৃত্যু|মাংস/,
+  production: /\b(production|produce[ds]?|output|milk|eggs?|births?|deaths?|meat|seafood|dudh|dim|utpadon)\b|দুধ|ডিম|উৎপাদন|জন্ম|মৃত্যু|মাংস/,
   animals: /\b(animals?|livestock|herd|sick|healthy|health|poshu)\b|পশু|প্রাণী|অসুস্থ|সুস্থ/,
   inventory: /\b(inventory|stock|supplies|restock|expiry|expired|expiring|mojut|mojud)\b|মজু[দত]|স্টক|ইনভেন্টরি|মেয়াদ(?!োত্তীর্ণ বিল)/,
   workers: /\b(workers?|employees?|attendance|present|absent|hajira|kormi)\b|শ্রমিক|কর্মী|হাজিরা|উপস্থিত/,
@@ -65,7 +65,25 @@ const periods = [
   ['year', /this year|year to date|\bytd\b|এ(ই)? বছর/],
   ['today', /\b(today|ajke|aj|aaj)\b|আজ/],
 ]
-const compareWords = /\b(compar\w*|vs|versus|change|difference|trend)\b|তুলনা|পার্থক্য/
+const compareWords = /\b(compar\w*|vs|versus|changed?|difference|trend|increase[ds]?|decrease[ds]?|went up|went down|higher|lower|more than|less than)\b|তুলনা|পার্থক্য|বেড়েছে|কমেছে/
+const outputTypes = {
+  milk: products.milk, eggs: products.egg, fish: products.fish, harvest: /\bharvest(?:ed)?\b|ফসল/,
+  births: /\bbirths?\b|জন্ম/, deaths: /\bdeaths?\b|মৃত্যু/, meat: /\bmeat\b|মাংস/,
+}
+
+// Local presentation hints only. The server still receives the fixed section/filter schema.
+function focusFor(section, q) {
+  if (section === 'production') {
+    const keys = Object.keys(outputTypes).filter(key => outputTypes[key].test(q))
+    if (keys.includes('fish') && /fish harvest|মাছ আহরণ/.test(q)) return 'fish'
+    if (keys.length === 1) return keys[0]
+  }
+  if (section === 'expenses' && /\b(profit|loss|net|labh|lav)\b|লাভ|ক্ষতি/.test(q)) return 'net'
+  if (section === 'sales' && /outstanding|receivable|unpaid|পাওনা/.test(q)) return 'due'
+  if (section === 'workers' && /attendance|hajira|হাজিরা/.test(q)) return 'count'
+  if (section === 'workers' && /absent|অনুপস্থিত/.test(q)) return 'absent'
+  if (section === 'workers' && /present|উপস্থিত/.test(q)) return 'present'
+}
 const datePattern = /\b\d{4}-\d{1,2}-\d{1,2}\b/g
 
 function readPeriods(q) {
@@ -105,19 +123,27 @@ export function destination(user, key) {
 }
 
 export function farmQuestion(message, history, user) {
-  const q = message.normalize('NFC').toLowerCase().replace(/[০-৯]/g, digit => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
-    .replace(/^(?:chashi|চাষি|চাষী)[,\s]+/, '')
+  const q = message.normalize('NFC').toLowerCase().trim().replace(/[০-৯]/g, digit => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
+    .replace(/^(?:(?:hi|hey|hello|হাই|হ্যালো)[,\s]+)?(?:chashi|চাষি|চাষী)[,\s]+/, '')
+    .replace(/\b(?:prodution|prodction|produciton|producton|producion)\b/g, 'production')
+    .replace(/\b(?:lst|las)\s+(?=month|week|year)/g, 'last ').replace(/\b(?:mnth|mont|monht)\b/g, 'month')
+    .replace(/\s+/g, ' ')
   if (/^(?:help|examples|ideas|what can you do|সাহায্য|কী করতে পারো)[?!.। ]*$/.test(q)) return { kind: 'help' }
-  if (/how (?:do|can|should) (?:i|we)\b|how to|কীভাবে|কিভাবে|kivabe|kibhabe|who (made|created|developed)|registered farms/.test(q)) return null
+  if (/how (?:do|can|should) (?:i|we)\b|how to|কীভাবে|কিভাবে|kivabe|kibhabe|who (made|created|developed)|registered farms|^what (?:is|are) (?:inventory|production|sales|expenses|a branch|buyer orders|livestock)[?!. ]*$/.test(q)) return null
 
-  const previous = history.at(-1)?.answer?.question
+  const previous = history.findLast(turn => turn.answer?.mode !== 'social')?.answer?.question
+  const continuation = /^(?:and|what about|how about|also|just|only|আর|শুধু)(?:\s|$)/.test(q)
+  const explain = /^(?:why|why is that|how come|কেন|কেন এমন হলো)[?!.। ]*$/.test(q)
+  const daily = /\b(?:daily average|average per day|per day|on average)\b|দৈনিক গড়|প্রতিদিন গড়/.test(q)
   const overview = /(?:farm|dashboard|daily) (?:summary|report|briefing)|overview|how is (?:my|our) farm|সারাংশ|এক নজরে|khamar summary/.test(q)
   const alerts = /needs? (?:my )?attention|\b(alerts?|priorities|urgent)\b|নজর দিতে|সতর্কতা|জরুরি/.test(q)
   const matched = new Set(Object.keys(topics).filter(key => topics[key].test(q)))
   const countIntent = /\b(?:how man[iy]|number of|count|total)\b|কত|কটি|কয়টি|কয়টি|সংখ্যা|\b(?:koyta|koyti|koto)\b/.test(q)
-  const speciesMatches = countIntent || previous?.species
+  const producing = /\b(?:production|produce[ds]?|output|harvest(?:ed)?)\b|উৎপাদন|আহরণ/.test(q)
+  const speciesMatches = (countIntent || previous?.species || /^(?:and |what about |how about )?(?:cows?|goats?|chickens?|ducks?|sheep)[?!. ]*$/.test(q)) && !producing
     ? Object.entries(animalSpecies).filter(([, species]) => species.pattern.test(q)).map(([id]) => id)
     : []
+  if (matched.has('sales') && speciesMatches.length && (products.fish.test(q) || products.chicken_meat.test(q) || products.beef.test(q))) speciesMatches.length = 0
   if (speciesMatches.length > 1) return { kind: 'oneSpecies' }
   const unsupportedSpeciesFilter = /\b(?:sick|healthy|ill|male|female|bulls?|calves?|sold|dead)\b|অসুস্থ|সুস্থ|পুরুষ|মাদি|বিক্রি/u.test(q)
   if (speciesMatches.length && ([...matched].some(key => key !== 'animals') || unsupportedSpeciesFilter)) {
@@ -150,22 +176,25 @@ export function farmQuestion(message, history, user) {
   }
 
   const productKeys = Object.keys(products).filter(key => products[key].test(q))
-  const continuation = /^(and |what about |how about |আর )/.test(q)
-  if (continuation && previous?.product && productKeys.length === 1 && !/production|produced|output|উৎপাদন/.test(q)) {
+  if (continuation && previous?.sections.includes('sales') && productKeys.length === 1 && !producing && !species) {
     matched.add('sales')
   }
-  if (!matched.has('sales') && /\bfish harvest\b|মাছ আহরণ/.test(q)) {
+  if (!matched.has('sales') && (/\bfish harvest\b|মাছ আহরণ|\bharvested\b/.test(q)
+    || (matched.has('production') && products.harvest.test(q))
+    || (!species && products.fish.test(q) && (previous?.sections.includes('production') || producing)))) {
     matched.delete('crops')
     matched.add('production')
   }
   if (matched.has('sales') && productKeys.length) {
-    if (!/production|produced|output|উৎপাদন/.test(q)) matched.delete('production')
+    if (!/\b(?:production|produce[ds]?|output)\b|উৎপাদন/.test(q)) matched.delete('production')
     matched.delete('animals')
     matched.delete('crops')
   }
   const times = readPeriods(q)
-  const compare = compareWords.test(q) || times?.length > 1
-  const follow = !matched.size && !overview && !alerts && (!times || times.length > 0 || compare)
+  if (/net income/.test(q) && !/\bsales?\b/.test(q)) matched.delete('sales')
+  const repeatComparison = previous?.compareTo && (explain || /^(?:what changed|what['’]s the difference|difference|পার্থক্য)[?!.। ]*$/.test(q))
+  const compare = compareWords.test(q) || times?.length > 1 || repeatComparison
+  const follow = !matched.size && !overview && !alerts && (!times || times.length > 0 || compare || daily || explain)
   if (!species && follow) species = previous?.species
   const summary = overview || (follow && previous?.summary && !compare)
   let sections = [...matched]
@@ -178,19 +207,28 @@ export function farmQuestion(message, history, user) {
     sections = previous.sections
     if (previous.summary && compare) sections = sections.filter(key => dated.has(key))
   }
-  if (!sections.length) return alerts || summary || compare ? { kind: 'help' } : null
+  if (!sections.length) return alerts || summary || compare || daily || times?.length ? { kind: 'help' } : null
   if (sections.some(key => !allowed(user, key))) return { kind: 'access' }
   if (!times || times.length > 2) return { kind: 'dates' }
   const currentOnly = sections.every(key => !dated.has(key))
   if (compare && sections.some(key => !dated.has(key))) return { kind: 'snapshot' }
   if (currentOnly && times.length && times[0] !== 'today' && !alerts && !summary) return { kind: 'snapshot' }
-  const compareWith = follow && previous && times.length === 1 && /^(?:compare (?:it )?(?:with|to)|vs\b|versus\b)/.test(q)
+  const compareWith = follow && previous && times.length === 1 && /\b(?:compare (?:it |that |this )?(?:with|to)|vs|versus|(?:more|less|higher|lower) than)\b/.test(q)
   const period = (!compareWith && times[0]) || ((follow || continuation) && previous?.period) || 'today'
   const question = { sections, period: currentOnly ? 'today' : period }
   if (species) question.species = species
   if (alerts) question.alerts = true
   if (summary && !alerts) question.summary = true
-  if (compare) question.compareTo = compareWith ? times[0] : times[1] || 'previous'
+  if (compare) question.compareTo = repeatComparison ? previous.compareTo : compareWith ? times[0] : times[1] || 'previous'
+  if (explain) question.explain = true
+  if (sections.length === 1 && !summary && !alerts) {
+    const focus = focusFor(sections[0], q) || (follow && previous?.focus)
+    if (focus) question.focus = focus
+  }
+  if (daily || (follow && previous?.daily && !compare)) {
+    if (sections.length !== 1 || !['production', 'sales', 'expenses'].includes(sections[0]) || compare) return { kind: 'average' }
+    question.daily = true
+  }
   if (sections.includes('sales') && !summary && !alerts) {
     if (productKeys.length > 1 || (productKeys.length && sections.length > 1)) return { kind: 'oneProduct' }
     if (sections.length === 1 && (productKeys[0] || (follow && previous?.product))) {

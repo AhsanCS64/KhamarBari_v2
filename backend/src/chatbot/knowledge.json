@@ -6,15 +6,29 @@
     "latin": "**H. M. Ahsan Habib Kushal** ekai Chashi toiri korechen.",
     "links": ["portfolio", "github", "linkedin"]
   },
+  "greeting": {
+    "keywords": "hello|hi|hey|হ্যালো|হাই|সালাম",
+    "en": "Hi! I’m **Chashi**, KhamarBari’s farm assistant. What are you working on today?",
+    "bn": "হ্যালো! আমি **চাষি**, খামারবাড়ির সহকারী। আজ খামারের কোন কাজে সাহায্য করতে পারি?",
+    "latin": "Hello! Ami **Chashi**, KhamarBari-r farm assistant. Aj ki niye shahajjo korte pari?",
+    "links": []
+  },
+  "thanks": {
+    "keywords": "thanks|thank you|ধন্যবাদ|dhonnobad",
+    "en": "You’re welcome! Glad I could help.",
+    "bn": "স্বাগতম! কাজে লেগেছে জেনে ভালো লাগল।",
+    "latin": "Shagotom! Kaje legeche jene bhalo laglo.",
+    "links": []
+  },
   "identity": {
     "keywords": "who are you|your name|who is chashi|what is chashi|introduce yourself|তুমি কে|আপনি কে|তোমার নাম|আপনার নাম|চাষি কে|tumi ke|apni ke|tomar nam|apnar nam",
-    "en": "I’m **Chashi**, KhamarBari’s assistant. I can help you set up your farm and find tools for livestock, crops, inventory and sales.",
+    "en": "I’m **Chashi**, KhamarBari’s AI farm assistant. I can walk you through setup, help you find a record, or compare your farm’s figures when you’re signed in.",
     "bn": "আমি **চাষি**, খামারবাড়ির সহকারী। খামারের অ্যাকাউন্ট খোলা থেকে শুরু করে পশুপাখি, ফসল, মজুত ও বিক্রির হিসাব রাখার উপায় দেখাতে পারি।",
     "latin": "Ami **Chashi**, KhamarBari-r assistant. Farm account khola ar poshupakhi, foshol, stock o bikrir hisab rakhte shahajjo korte pari.",
-    "links": ["features"]
+    "links": []
   },
   "intro": {
-    "keywords": "what is|khamarbari|খামারবাড়ি|ki kaj|features|সুবিধা|benefit|hello|hi|useful|advantages",
+    "keywords": "what is|khamarbari|খামারবাড়ি|ki kaj|features|সুবিধা|benefit|useful|advantages",
     "en": "**KhamarBari** brings livestock, crops, stock, staff and finances together across branches. For example, a poultry owner can compare daily egg production with sales and feed expenses. What do you raise or grow?",
     "bn": "**খামারবাড়ি** দিয়ে একাধিক শাখার পশুপাখি, ফসল, মজুত, কর্মী ও হিসাব এক জায়গায় রাখতে পারেন। যেমন, প্রতিদিনের ডিম উৎপাদনের সঙ্গে বিক্রি ও খাবারের খরচ মিলিয়ে দেখতে পারেন। আপনার খামারে কী উৎপাদন হয়?",
     "latin": "**KhamarBari** diye ekadhik branch er poshupakhi, foshol, stock, kormi ar hisab ek jaygay rakhte parben. Jemon, dimer utpadon er sathe bikri ar khabarer khoroch miliye dekhte parben. Apnar khamare ki utpadon hoy?",
