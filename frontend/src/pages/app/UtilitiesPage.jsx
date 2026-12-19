@@ -56,7 +56,6 @@ export default function UtilitiesPage() {
 
   useEffect(() => {
     refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [farm.id, selectedBranchId, search, type, status, month])
 
   useEffect(() => { setPage(1) }, [search, type, status, month, selectedBranchId])

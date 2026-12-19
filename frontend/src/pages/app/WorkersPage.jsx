@@ -58,7 +58,6 @@ export default function WorkersPage() {
 
   useEffect(() => {
     refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [farm.id, selectedBranchId, search, role, status])
 
   useEffect(() => { setPage(1) }, [search, role, status, selectedBranchId])

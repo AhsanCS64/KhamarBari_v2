@@ -73,7 +73,6 @@ export default function SalesPage() {
 
   useEffect(() => {
     refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [farm.id, selectedBranchId, search, itemType, paymentStatus, dateFrom, dateTo])
 
   useEffect(() => {

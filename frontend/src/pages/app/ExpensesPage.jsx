@@ -58,7 +58,6 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [farm?.id, selectedBranchId, search, category, dateFrom, dateTo])
   useEffect(() => { setPage(1) }, [search, category, dateFrom, dateTo, selectedBranchId])
 
