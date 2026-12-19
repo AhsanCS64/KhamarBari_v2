@@ -13,10 +13,11 @@ export const attention = {
 
 export function isApplicationQuestion(message) {
   const q = message.normalize('NFC').toLowerCase()
-  const topic = /\b(?:app|website|platform|software|feature|page|screen|menu|module|branch(?:es)?|account|register|signup|login|inventory|sales?|expenses?|productions?|livestock|animals?|workers?|staff|orders?|reports?|dashboard|crops?|complaints?|settings|cows?|goats?|chickens?|ducks?|sheep)\b|অ্যাপ|ওয়েবসাইট|ওয়েবসাইট|পেজ|পাতা|স্ক্রিন|মেনু|ফিচার|শাখা|অ্যাকাউন্ট|নিবন্ধন|বিক্রি|খরচ|উৎপাদন|পশু|ফসল|মজুত/
-  const intent = /\b(?:app|website|platform|software)\b|\b(?:dedicated|which|what|where|page|screen|menu|module|feature)\b|\b(?:how do i|how can i|how to|can i|can we|is there|does (?:this|the) app)\b|কোথায়|কোথায়|কোন|কীভাবে|কিভাবে|আছে কি|পারি কি|অ্যাপ|পেজ|ফিচার/
+  const topic = /\b(?:app|website|platform|software|khamarbari|chashi|feature|page|screen|menu|module|branch(?:es)?|account|profile|avatar|picture|photo|image|logo|register|signup|login|password|language|preferences|backup|export|mobile|phone|desktop|browser|offline|privacy|support|contact|role|permission|enclosure|habitat|shed|pen|pond|inventory|sales?|expenses?|productions?|livestock|animals?|workers?|staff|orders?|reports?|dashboard|crops?|complaints?|settings|cows?|goats?|chickens?|ducks?|sheep)\b|অ্যাপ|ওয়েবসাইট|ওয়েবসাইট|পেজ|পাতা|স্ক্রিন|মেনু|ফিচার|প্রোফাইল|ছবি|অবতার|লোগো|অ্যাকাউন্ট|নিবন্ধন|বিক্রি|খরচ|উৎপাদন|পশু|ফসল|মজুত|সেটিংস|ভাষা|মোবাইল|গোপনীয়তা|সহায়তা|শাখা/
+  const intent = /\b(?:app|website|platform|software)\b|\b(?:dedicated|which|what|where|page|screen|menu|module|feature)\b|\b(?:how (?:do|does|can)|how to|can i|could i|can we|is there|is it possible to|does (?:this|the) app|what does (?:this|the) app|tell me about|explain|describe)\b|কোথায়|কোথায়|কোন|কীভাবে|কিভাবে|আছে কি|পারি কি|পারব কি|বলুন|ব্যাখ্যা|অ্যাপ|পেজ|ফিচার|kivabe|kibhabe|kothay|kothai/
+  const capability = /\b(?:can i|could i|how do i|how can i|how to|where do i|where can i)\b/
   const liveData = /\b(?:how man[iy]|how much|number of|count|total|today|yesterday|last (?:\d+|week|month|year)|this (?:week|month|year)|compare|most|least|highest|lowest|top|best|worst|show me my|my (?:sales|income|expenses?|profit|cows?|goats?|animals?|branches?))\b|কত|কয়টি|কয়টি|মোট|আজ|গত সপ্তাহ|গত মাস|সর্বোচ্চ|সর্বনিম্ন|সবচেয়ে বেশি|সবচেয়ে বেশি/
-  return topic.test(q) && intent.test(q) && !liveData.test(q)
+  return (topic.test(q) && intent.test(q) || capability.test(q)) && !liveData.test(q)
 }
 
 export const animalSpecies = {
@@ -145,6 +146,7 @@ export const allowed = (user, key) => canAccess(user, service(key)) && (key !== 
 
 // Only keys with a real dashboard route and an accessible page can become links.
 export function destination(user, key) {
+  if (key === 'profile') return user ? 'profile' : null
   const page = ({ enclosures: 'animals', branch: 'branches', poultry: 'animals', fish: 'animals' })[key] || service(key)
   return canAccess(user, page) && page !== 'overview' ? page : null
 }

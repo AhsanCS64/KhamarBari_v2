@@ -36,11 +36,6 @@ const response = z.object({
 const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api')).replace(/\/+$/, '')
 
 export async function askDashboard(message, history, user, branchId, bn, signal) {
-  if (isApplicationQuestion(message)) {
-    const answer = await ask(message, history, bn ? 'bn' : 'en', signal)
-    const routes = [...new Set(answer.topics.map(topic => destination(user, topic)).filter(Boolean))]
-    return routes.length ? { ...answer, routes } : answer
-  }
   const enclosureName = enclosureLookupName(message)
   if (enclosureName) {
     if (!allowed(user, 'enclosures')) return farmAnswer({ kind: 'access' }, message, bn)
@@ -81,6 +76,11 @@ export async function askDashboard(message, history, user, branchId, bn, signal)
         `Health: ${enclosure.health || 'unknown'}`, `Sick animals: ${number.format(Number(enclosure.sickCount) || 0)}`,
         enclosure.lastCheck && `Last checked: ${enclosure.lastCheck}`]
     return { ...reply, text: details.filter(Boolean).join('\n') }
+  }
+  if (isApplicationQuestion(message)) {
+    const answer = await ask(message, history, bn ? 'bn' : 'en', signal)
+    const routes = [...new Set(answer.topics.map(topic => destination(user, topic)).filter(Boolean))]
+    return routes.length ? { ...answer, routes } : answer
   }
   const question = farmQuestion(message, history, user)
   if (question?.species || question?.focus) return askFarm(question, branchId, message, bn, signal)

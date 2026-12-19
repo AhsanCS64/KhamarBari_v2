@@ -47,6 +47,8 @@ test('FAQ, languages, common product questions and developer links', () => {
     ['What is your name?', 'identity', 'en'], ['তুমি কে?', 'identity', 'bn'], ['tumi ke?', 'identity', 'latin'],
     ['Can I manage multiple employees?', 'workers', 'en'], ['Can I track my business expenses?', 'expenses', 'en'],
     ['How much does it cost?', 'pricing', 'en'], ['How do I register my company?', 'signup', 'en'],
+    ['Can I change my profile picture?', 'profile', 'en'],
+    ['How do I change the farm logo?', 'settings', 'en'],
     ['কীভাবে নিবন্ধন করব?', 'signup', 'bn'], ['ami poultry farm kori', 'poultry', 'latin'],
     ['আমার inventory কীভাবে দেখব?', 'inventory', 'bn'], ['How does inventry work?', 'inventory', 'en'],
     ['How do I reset my password?', 'login', 'en'], ['I forgot my password', 'login', 'en'],

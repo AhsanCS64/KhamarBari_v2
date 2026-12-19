@@ -130,10 +130,14 @@ test('production counts and specific output questions stay focused', () => {
 test('help, forms and navigation respect the dashboard routes and keep public FAQ questions separate', () => {
   const pageQuestion = 'Does this app has a dedicated page for seeing branches?'
   assert.equal(isApplicationQuestion(pageQuestion), true)
+  assert.equal(isApplicationQuestion('Can I change my profile picture?'), true)
+  assert.equal(isApplicationQuestion('How does the app handle farm logos?'), true)
+  assert.equal(isApplicationQuestion('Can I add a custom dashboard filter?'), true)
   assert.equal(isApplicationQuestion('এই অ্যাপে শাখা দেখার জন্য আলাদা পেজ আছে কি?'), true)
   assert.equal(ask(pageQuestion), null)
   assert.equal(destination(owner, 'branch'), 'branches')
   assert.equal(destination(worker, 'branch'), null)
+  assert.equal(destination(worker, 'profile'), 'profile')
   assert.equal(isApplicationQuestion('How many branches do I have?'), false)
   assert.ok(ask('How many branches do I have?')?.sections.includes('branches'))
   assert.equal(enclosureLookupName('Tell me about shikdar bari shed enclosure.'), 'shikdar bari shed')

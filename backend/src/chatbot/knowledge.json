@@ -96,6 +96,20 @@
       "recovery"
     ]
   },
+  "profile": {
+    "keywords": "profile|avatar|profile picture|profile photo|profile image|picture|photo|upload custom image|change picture|প্রোফাইল|প্রোফাইল ছবি|ছবি|অবতার|chobi|chhobi",
+    "en": "Yes. Open Profile from your avatar or initials in the sidebar or account menu. In Profile Photo, upload an image under 1 MB or choose a preset avatar, then select Save Profile Changes. Removing a photo also needs to be saved. Farm logos are changed separately in Settings.",
+    "bn": "হ্যাঁ। সাইডবার বা অ্যাকাউন্ট মেনুতে আপনার ছবি বা আদ্যক্ষরে চাপ দিয়ে Profile খুলুন। Profile Photo অংশে ১ এমবির কম ছবি আপলোড করুন বা একটি নির্ধারিত অবতার বেছে নিয়ে Save Profile Changes চাপুন। ছবি সরালেও পরিবর্তন সংরক্ষণ করতে হবে। খামারের লোগো Settings-এ আলাদাভাবে বদলায়।",
+    "latin": "Hya. Sidebar ba account menu-te nijer chobi ba initials-e click kore Profile khulun. Profile Photo-te 1 MB-er choto image upload korun ba preset avatar beche Save Profile Changes chapun. Photo remove korleo save korte hobe. Farm logo Settings-e alada kore bodlano jay.",
+    "links": []
+  },
+  "settings": {
+    "keywords": "settings|farm settings|farm logo|farm profile|preferences|dashboard timeframe|alerts|backup|export preferences|সেটিংস|খামারের লোগো|পছন্দ|ভাষা|সেটিং",
+    "en": "Farm Settings is available to users with Settings access. It covers the farm name, logo, contact and location, plus interface language, the default dashboard period and alert preferences. Save farm edits with Save Farm Information. Exporting preferences downloads browser settings only, not farm records. Your personal photo is managed in Profile.",
+    "bn": "Settings অ্যাক্সেস আছে এমন ব্যবহারকারীরা Farm Settings-এ খামারের নাম, লোগো, যোগাযোগ ও অবস্থান বদলাতে পারেন। এখানে ইন্টারফেসের ভাষা, ড্যাশবোর্ডের ডিফল্ট সময়সীমা ও সতর্কতার পছন্দও আছে। খামারের পরিবর্তন Save Farm Information দিয়ে সংরক্ষণ করুন। Preferences export করলে শুধু ব্রাউজারের সেটিংস নামে, খামারের রেকর্ড নয়। ব্যক্তিগত ছবি Profile-এ বদলান।",
+    "latin": "Settings access thakle Farm Settings-e farm-er naam, logo, contact ar location bodlate parben. Interface language, default dashboard period ar alert preference-o ache. Farm edit Save Farm Information diye save korun. Preferences export-e sudhu browser settings thake, farm records na. Personal photo Profile-e bodlan.",
+    "links": []
+  },
   "staff": {
     "keywords": "staff|permissions|role|access|অনুমতি|স্টাফ|ভূমিকা",
     "en": "Only the owner manages staff sign-ins. Choose an active branch and role, then share the one-time setup link privately. It expires in 24 hours. The owner can suspend access or issue a new link. Payroll records are separate.",
