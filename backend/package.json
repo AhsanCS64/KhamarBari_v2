@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test:chatbot": "node --test test/chatbot.test.js test/farmSummary.test.js",
+    "test:chatbot": "node --test test/chatbot.test.js test/farmSummary.test.js test/farmAgent.test.js",
     "check:chatbot": "node --check src/chatbot/assistant.js && node --input-type=module -e \"import app from './src/app.js'; if (!app.listen) process.exit(1)\""
   },
   "dependencies": {
