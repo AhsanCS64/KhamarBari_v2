@@ -111,7 +111,16 @@ export function insight(question, data, blocks, bn, format) {
     if (prior) return compare(section, v, rows, prior)
     const row = rows.find(r => r.key === focus) || rows[0]
     if (section === 'production') {
-      if (v.count === 0) return bn ? `${when} উৎপাদনের কোনো রেকর্ড নেই।` : `I found no production entries ${when.toLowerCase()}.`
+      if (v.count === 0) {
+        if (focus && focus !== 'count') return bn
+          ? `${when} ${outputs[focus][1]} উৎপাদনের কোনো রেকর্ড নেই।`
+          : `I found no ${outputs[focus][0]} in the production records ${when.toLowerCase()}.`
+        return bn ? `${when} উৎপাদনের কোনো রেকর্ড নেই।` : `I found no production entries ${when.toLowerCase()}.`
+      }
+      if (focus === 'count') {
+        return bn ? `${when} ${number(v.count)}টি উৎপাদন রেকর্ড আছে।`
+          : `I found **${number(v.count)}** production ${v.count === 1 ? 'entry' : 'entries'} ${when.toLowerCase()}.`
+      }
       if (focus && !v[focus]) return bn ? `${when} ${outputs[focus][1]} উৎপাদনের মোট পরিমাণ শূন্য।` : `I found no ${outputs[focus][0]} in the production totals ${when.toLowerCase()}.`
       const keys = focus ? [focus] : Object.keys(outputs).filter(key => v[key] > 0)
       if (keys.length === 0) return bn ? 'উৎপাদনের রেকর্ড আছে, তবে কোনো পরিমাণ দেখানো নেই।' : 'I found production entries, but no positive quantities were recorded.'

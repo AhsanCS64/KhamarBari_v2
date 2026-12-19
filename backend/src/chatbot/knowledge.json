@@ -81,9 +81,9 @@
   },
   "branch": {
     "keywords": "branch|শাখা|shakha|farm settings|company management|branches",
-    "en": "A farm account represents the business. Owners and admins can edit the farm profile, create branches for different sites and archive old branches. Select a branch to keep its work separate. A new site within one business usually needs a branch.",
-    "bn": "একটি খামার অ্যাকাউন্ট একটি ব্যবসা বোঝায়। মালিক ও অ্যাডমিন প্রোফাইল বদলাতে, আলাদা স্থানের জন্য শাখা খুলতে ও পুরোনো শাখা আর্কাইভ করতে পারেন। কাজের আগে সংশ্লিষ্ট শাখা বেছে নিন।",
-    "latin": "Ekta farm account ekta business-er jonno. Owner ar admin profile edit, alada site-er jonno branch create ar purono branch archive korte paren. Kajer age thik branch select korun.",
+    "en": "Yes. The Branches page lets owners and admins view and manage farm locations. They can edit the farm profile, create branches for different sites and archive old branches. Select a branch to keep its work separate. A new site within one business usually needs a branch.",
+    "bn": "হ্যাঁ। মালিক ও অ্যাডমিনরা খামারের বিভিন্ন শাখা দেখতে ও পরিচালনা করতে Branches পেজ ব্যবহার করতে পারেন। তারা প্রোফাইল বদলাতে, আলাদা স্থানের জন্য শাখা খুলতে ও পুরোনো শাখা আর্কাইভ করতে পারেন। কাজের আগে সংশ্লিষ্ট শাখা বেছে নিন।",
+    "latin": "Hya. Owner ar admin-ra farm-er branch dekhte o manage korte Branches page use korte paren. Tara profile edit, alada site-er jonno branch create ar purono branch archive korte paren. Kajer age thik branch select korun.",
     "links": []
   },
   "login": {

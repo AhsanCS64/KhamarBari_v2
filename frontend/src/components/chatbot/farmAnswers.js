@@ -117,6 +117,7 @@ function report(data, question, bn, format) {
     const countLabel = { sales: 'invoices', workers: 'attendance' }[section] || section
     const rows = []
     for (const [key, value] of Object.entries(values)) {
+      if (section === 'production' && question.focus && key !== question.focus) continue
       if (question.alerts && (!attention[section].includes(key) || !value)) continue
       const id = key === 'count' ? countLabel : key
       const caption = key === 'sold' ? sold[question.product] : labels[id]

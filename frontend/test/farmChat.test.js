@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { farmQuestion, destination } from '../src/components/chatbot/farmQuestions.js'
+import { farmQuestion, destination, enclosureLookupName, isApplicationQuestion } from '../src/components/chatbot/farmQuestions.js'
 import { farmAnswer, dashboardHelp } from '../src/components/chatbot/farmAnswers.js'
 import { smallTalk } from '../src/components/chatbot/conversation.js'
 
@@ -112,7 +112,32 @@ test('species count questions route to live farm data, including common typos an
   assert.equal(ask('How many cows do I have?', null, worker).kind, 'access')
 })
 
+test('production counts and specific output questions stay focused', () => {
+  const count = ask('How mani productions?')
+  assert.deepEqual(count, { sections: ['production'], period: 'today', focus: 'count' })
+  const meat = ask('How much meat is available?')
+  assert.deepEqual(meat, { sections: ['production'], period: 'today', focus: 'meat' })
+  assert.deepEqual(ask('meat field from production'), meat)
+  const data = { ...production, results: { production: { ...production.results.production, count: 4, meat: 12 } } }
+  const countAnswer = farmAnswer(count, 'How mani productions?', false, data)
+  assert.match(countAnswer.text, /4.*production entries/)
+  assert.deepEqual(countAnswer.report.blocks[0].rows.map(row => row.key), ['count'])
+  const meatAnswer = farmAnswer(meat, 'How much meat is available?', false, data)
+  assert.match(meatAnswer.text, /12 kg of meat/)
+  assert.deepEqual(meatAnswer.report.blocks[0].rows.map(row => row.key), ['meat'])
+})
+
 test('help, forms and navigation respect the dashboard routes and keep public FAQ questions separate', () => {
+  const pageQuestion = 'Does this app has a dedicated page for seeing branches?'
+  assert.equal(isApplicationQuestion(pageQuestion), true)
+  assert.equal(isApplicationQuestion('এই অ্যাপে শাখা দেখার জন্য আলাদা পেজ আছে কি?'), true)
+  assert.equal(ask(pageQuestion), null)
+  assert.equal(destination(owner, 'branch'), 'branches')
+  assert.equal(destination(worker, 'branch'), null)
+  assert.equal(isApplicationQuestion('How many branches do I have?'), false)
+  assert.ok(ask('How many branches do I have?')?.sections.includes('branches'))
+  assert.equal(enclosureLookupName('Tell me about shikdar bari shed enclosure.'), 'shikdar bari shed')
+  assert.equal(enclosureLookupName('Tell me about production.'), null)
   assert.equal(ask('How do I record a sale?'), null)
   assert.equal(ask('Who created Chashi?'), null)
   assert.equal(ask('Chashi, record a sale').form, 'sale')

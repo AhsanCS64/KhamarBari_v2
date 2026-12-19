@@ -11,6 +11,14 @@ export const attention = {
   enclosures: ['full'], complaints: ['submitted', 'returned', 'forwarded'], staff: ['pending'],
 }
 
+export function isApplicationQuestion(message) {
+  const q = message.normalize('NFC').toLowerCase()
+  const topic = /\b(?:app|website|platform|software|feature|page|screen|menu|module|branch(?:es)?|account|register|signup|login|inventory|sales?|expenses?|productions?|livestock|animals?|workers?|staff|orders?|reports?|dashboard|crops?|complaints?|settings|cows?|goats?|chickens?|ducks?|sheep)\b|অ্যাপ|ওয়েবসাইট|ওয়েবসাইট|পেজ|পাতা|স্ক্রিন|মেনু|ফিচার|শাখা|অ্যাকাউন্ট|নিবন্ধন|বিক্রি|খরচ|উৎপাদন|পশু|ফসল|মজুত/
+  const intent = /\b(?:app|website|platform|software)\b|\b(?:dedicated|which|what|where|page|screen|menu|module|feature)\b|\b(?:how do i|how can i|how to|can i|can we|is there|does (?:this|the) app)\b|কোথায়|কোথায়|কোন|কীভাবে|কিভাবে|আছে কি|পারি কি|অ্যাপ|পেজ|ফিচার/
+  const liveData = /\b(?:how man[iy]|how much|number of|count|total|today|yesterday|last (?:\d+|week|month|year)|this (?:week|month|year)|compare|most|least|highest|lowest|top|best|worst|show me my|my (?:sales|income|expenses?|profit|cows?|goats?|animals?|branches?))\b|কত|কয়টি|কয়টি|মোট|আজ|গত সপ্তাহ|গত মাস|সর্বোচ্চ|সর্বনিম্ন|সবচেয়ে বেশি|সবচেয়ে বেশি/
+  return topic.test(q) && intent.test(q) && !liveData.test(q)
+}
+
 export const animalSpecies = {
   cow: { pattern: /\b(?:cow|cows|cattle|goru)\b|গরু|গাভী/, en: 'cow', plural: 'cows', bn: 'গরু' },
   goat: { pattern: /\bgoats?\b|ছাগল/, en: 'goat', plural: 'goats', bn: 'ছাগল' },
@@ -36,7 +44,7 @@ export const animalSpecies = {
 const topics = {
   sales: /\b(sales?|sells?|selling|sold|revenue|income|receivables?|outstanding|invoices?|bikri|bikroy|ay)\b|বিক্র|বেচা|আয়|পাওনা/,
   expenses: /\b(expenses?|costs?|profit|loss|spend(?:ing)?|spent|khoroc[hj]?|khoros|labh|lav)\b|net income|খরচ|ব্যয়|লাভ|ক্ষতি/,
-  production: /\b(production|produce[ds]?|output|milk|eggs?|births?|deaths?|meat|seafood|dudh|dim|utpadon)\b|দুধ|ডিম|উৎপাদন|জন্ম|মৃত্যু|মাংস/,
+  production: /\b(productions?|produce[ds]?|output|milk|eggs?|births?|deaths?|meat|seafood|dudh|dim|utpadon)\b|দুধ|ডিম|উৎপাদন|জন্ম|মৃত্যু|মাংস/,
   animals: /\b(animals?|livestock|herd|sick|healthy|health|poshu)\b|পশু|প্রাণী|অসুস্থ|সুস্থ/,
   inventory: /\b(inventory|stock|supplies|restock|expiry|expired|expiring|mojut|mojud)\b|মজু[দত]|স্টক|ইনভেন্টরি|মেয়াদ(?!োত্তীর্ণ বিল)/,
   workers: /\b(workers?|employees?|attendance|present|absent|hajira|kormi)\b|শ্রমিক|কর্মী|হাজিরা|উপস্থিত/,
@@ -75,6 +83,7 @@ const outputTypes = {
 // Local presentation hints only. The server still receives the fixed section/filter schema.
 function focusFor(section, q) {
   if (section === 'production') {
+    if (/\b(?:how man[iy]|number of|count(?: of)?|production (?:entries|records))\b/.test(q)) return 'count'
     const keys = Object.keys(outputTypes).filter(key => outputTypes[key].test(q))
     if (keys.includes('fish') && /fish harvest|মাছ আহরণ/.test(q)) return 'fish'
     if (keys.length === 1) return keys[0]
@@ -140,12 +149,20 @@ export function destination(user, key) {
   return canAccess(user, page) && page !== 'overview' ? page : null
 }
 
+export function enclosureLookupName(message) {
+  const match = message.normalize('NFC').trim().match(/^(?:tell me about|describe|details? (?:of|for))\s+(.+?)[?.!]*$/i)
+  if (!match || !/\b(?:enclosure|habitat|shed|pen|pond)\b/i.test(match[1])) return null
+  const name = match[1].replace(/\s+(?:enclosure|habitat)$/i, '').trim()
+  return name || null
+}
+
 export function farmQuestion(message, history, user) {
   const q = message.normalize('NFC').toLowerCase().trim().replace(/[০-৯]/g, digit => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
     .replace(/^(?:(?:hi|hey|hello|হাই|হ্যালো)[,\s]+)?(?:chashi|চাষি|চাষী)[,\s]+/, '')
     .replace(/\b(?:prodution|prodction|produciton|producton|producion)\b/g, 'production')
     .replace(/\b(?:mnth|mont|monht)\b/g, 'month').replace(/\b(?:lst|las)\s+(?=month|week|year)/g, 'last ')
     .replace(/\s+/g, ' ')
+  if (isApplicationQuestion(q)) return null
   if (/^(?:help|examples|ideas|what can you do|সাহায্য|কী করতে পারো)[?!.। ]*$/.test(q)) return { kind: 'help' }
   if (/how (?:do|can|should) (?:i|we)\b|how to|কীভাবে|কিভাবে|kivabe|kibhabe|who (made|created|developed)|registered farms|^what (?:is|are) (?:inventory|production|sales|expenses|a branch|buyer orders|livestock)[?!. ]*$/.test(q)) return null
 
@@ -174,7 +191,7 @@ export function farmQuestion(message, history, user) {
   const alerts = /needs? (?:my )?attention|\b(alerts?|priorities|urgent)\b|নজর দিতে|সতর্কতা|জরুরি/.test(q)
   const matched = new Set(Object.keys(topics).filter(key => topics[key].test(q)))
   const countIntent = /\b(?:how man[iy]|number of|count|total)\b|কত|কটি|কয়টি|কয়টি|সংখ্যা|\b(?:koyta|koyti|koto)\b/.test(q)
-  const producing = /\b(?:production|produce[ds]?|output|harvest(?:ed)?)\b|উৎপাদন|আহরণ/.test(q)
+  const producing = /\b(?:productions?|produce[ds]?|output|harvest(?:ed)?)\b|উৎপাদন|আহরণ/.test(q)
   const saleCategory = matched.has('sales') && (products.fish.test(q) || products.chicken_meat.test(q) || products.beef.test(q))
   const countSpecies = countIntent || previous?.species || matched.has('sales') || /^(?:and |what about |how about )?(?:cows?|goats?|chickens?|ducks?|sheep)[?!. ]*$/.test(q)
   const speciesMatches = countSpecies && !producing && !saleCategory
@@ -198,6 +215,7 @@ export function farmQuestion(message, history, user) {
   }
   if (matched.has('reviews')) matched.delete('production')
   if (matched.size > 1 && /all branches|সব শাখা/.test(q)) matched.delete('branches')
+  if (producing && matched.has('production') && Object.values(outputTypes).some(pattern => pattern.test(q))) matched.delete('crops')
 
   // Open the appropriate workspace for actions. Chat never writes or submits a record.
   const page = /report|export|csv|রিপোর্ট/.test(q) ? 'reports' : /settings|সেটিংস/.test(q) ? 'settings' : null

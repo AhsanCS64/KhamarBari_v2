@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { apiFetch } from '@/lib/api'
+import { apiFetch, queryString } from '@/lib/api'
 import { farmAnswer } from './farmAnswers'
-import { farmQuestion } from './farmQuestions'
+import { allowed, destination, enclosureLookupName, farmQuestion, isApplicationQuestion } from './farmQuestions'
 import { agentAnswer, agentRequest } from './agentAnswer'
 import { teamProfiles } from '@/lib/teamProfiles'
 import en from '@/i18n/en.json'
@@ -36,6 +36,54 @@ const response = z.object({
 const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api')).replace(/\/+$/, '')
 
 export async function askDashboard(message, history, user, branchId, bn, signal) {
+  if (isApplicationQuestion(message)) {
+    const answer = await ask(message, history, bn ? 'bn' : 'en', signal)
+    const routes = [...new Set(answer.topics.map(topic => destination(user, topic)).filter(Boolean))]
+    return routes.length ? { ...answer, routes } : answer
+  }
+  const enclosureName = enclosureLookupName(message)
+  if (enclosureName) {
+    if (!allowed(user, 'enclosures')) return farmAnswer({ kind: 'access' }, message, bn)
+    const search = enclosureName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const query = queryString({ branchId, search, includeCounts: true })
+    const { enclosures = [] } = await apiFetch('/enclosures' + query, { signal, cache: 'no-store' })
+    const normalize = value => value.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')
+    const matches = enclosures.filter(enclosure => normalize(enclosure.name) === normalize(enclosureName))
+    const routes = [destination(user, 'enclosures')].filter(Boolean)
+    const bangla = /[\u0980-\u09ff]/.test(message) || bn
+    const reply = { mode: 'farm', language: bangla ? 'bn' : 'en', links: [], topics: ['enclosures'], routes }
+    if (!matches.length) return {
+      ...reply, text: bangla ? `“${enclosureName}” নামে কোনো এনক্লোজার পাইনি।`
+        : `I couldn't find an accessible enclosure named “${enclosureName}”.`,
+    }
+    if (matches.length > 1) return {
+      ...reply, text: bangla ? `“${enclosureName}” নামে একাধিক এনক্লোজার আছে। নির্দিষ্ট শাখা বেছে নিয়ে আবার জিজ্ঞাসা করুন।`
+        : `I found more than one enclosure named “${enclosureName}”. Select a branch and ask again.`,
+    }
+    const enclosure = matches[0]
+    const number = new Intl.NumberFormat(bangla ? 'bn-BD' : 'en-BD')
+    const capacity = Number(enclosure.capacity) || 0
+    const occupied = Math.max(Number(enclosure.occupied) || 0, Number(enclosure.taggedCount) || 0)
+    const percent = capacity ? Math.round(occupied * 100 / capacity) : 0
+    const details = bangla
+      ? [`**${enclosure.name}**`, `প্রজাতি: ${enclosure.speciesId}`,
+        enclosure.speciesNote && `জাত/বিবরণ: ${enclosure.speciesNote}`,
+        enclosure.type && `ধরন: ${enclosure.type}`,
+        enclosure.barnId && `অবস্থান: ${enclosure.barnId}`,
+        `দখল: ${number.format(occupied)} / ${number.format(capacity)} (${number.format(percent)}%)`,
+        `স্বাস্থ্য: ${enclosure.health || 'unknown'}`, `অসুস্থ পশু: ${number.format(Number(enclosure.sickCount) || 0)}`,
+        enclosure.lastCheck && `সর্বশেষ পরীক্ষা: ${enclosure.lastCheck}`]
+      : [`**${enclosure.name}**`, `Species: ${enclosure.speciesId}`,
+        enclosure.speciesNote && `Breed/details: ${enclosure.speciesNote}`,
+        enclosure.type && `Type: ${enclosure.type}`,
+        enclosure.barnId && `Location: ${enclosure.barnId}`,
+        `Occupied: ${number.format(occupied)} / ${number.format(capacity)} (${number.format(percent)}%)`,
+        `Health: ${enclosure.health || 'unknown'}`, `Sick animals: ${number.format(Number(enclosure.sickCount) || 0)}`,
+        enclosure.lastCheck && `Last checked: ${enclosure.lastCheck}`]
+    return { ...reply, text: details.filter(Boolean).join('\n') }
+  }
+  const question = farmQuestion(message, history, user)
+  if (question?.species || question?.focus) return askFarm(question, branchId, message, bn, signal)
   const result = await apiFetch('/dashboard/chashi/ask', {
     method: 'POST', signal, cache: 'no-store',
     body: JSON.stringify(agentRequest(message, history, branchId, bn)),
@@ -49,7 +97,6 @@ export async function askDashboard(message, history, user, branchId, bn, signal)
 
   // Only fall back to local interpretation if the provider did not return evidence.
   // Never retry a private question on the public FAQ endpoint.
-  const question = farmQuestion(message, history, user)
   if (question) return { ...await askFarm(question, branchId, message, bn, signal), partial: true }
   if (asksAboutCreator(message)) return offline(message, bn)
   return {
