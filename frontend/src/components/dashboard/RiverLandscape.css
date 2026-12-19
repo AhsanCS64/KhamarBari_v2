@@ -1,71 +1,139 @@
 .river-scene {
   --sun: #ffbe45;
-  --river-top: #a4e0cc;
-  --river-bottom: #368f92;
-  --reflection: #fff2b3;
+  --sun-halo: rgba(255, 211, 113, 0.34);
+  --river-top: #9de0ca;
+  --river-bottom: #26787d;
+  --reflection: #fff3bd;
+  --hero-ink: #0d3226;
+  --hero-ink-soft: rgba(13, 50, 38, 0.92);
+  --hero-ink-mid: rgba(13, 50, 38, 0.54);
+  --sky: linear-gradient(175deg, #8ed5d8 0%, #d4efde 40%, #ffefc2 64%, #5da699 100%);
   position: absolute;
   inset: 0;
-  --sky: linear-gradient(#a5dedf, #fff0c6 52%, #69aca0);
   overflow: hidden;
+  pointer-events: none;
 }
 .river-scene[data-light="sunrise"] {
-  --sun: #fff5c1;
-  --river-top: #ffdcaf;
-  --river-bottom: #639bb3;
-  --sky: linear-gradient(#a8bce6, #ffdab4 48%, #ffedc3);
+  --sun: #fff4c2;
+  --sun-halo: rgba(255, 224, 178, 0.42);
+  --river-top: #ffd6aa;
+  --river-bottom: #4f86a3;
+  --reflection: #ffeec7;
+  --hero-ink: #122d2a;
+  --hero-ink-soft: rgba(18, 45, 42, 0.9);
+  --hero-ink-mid: rgba(18, 45, 42, 0.5);
+  --sky: linear-gradient(175deg, #8fa8db 0%, #dfb9ca 34%, #ffd8b2 60%, #ffeec4 100%);
 }
-.river-scene[data-light="sunrise"] .river-sun { transform: translate(-20px, 28px); }
+.river-scene[data-light="sunrise"] .river-sun { transform: translate(-22px, 28px); }
 .river-scene[data-light="sunset"] {
-  --sun: #fff2ac;
-  --river-top: #ffd291;
-  --river-bottom: #a45a6a;
-  --reflection: #ffefb2;
-  --sky: linear-gradient(#e88881, #ffda94 52%, #ac6d63);
+  --sun: #fff0a8;
+  --sun-halo: rgba(255, 191, 110, 0.42);
+  --river-top: #ffc886;
+  --river-bottom: #8e4c5e;
+  --reflection: #ffe8a3;
+  --hero-ink: #1a2824;
+  --hero-ink-soft: rgba(26, 40, 36, 0.92);
+  --hero-ink-mid: rgba(26, 40, 36, 0.5);
+  --sky: linear-gradient(175deg, #c9686f 0%, #ec947a 36%, #ffd593 64%, #9e635b 100%);
 }
 .river-scene[data-light="night"] {
-  --river-top: #447798;
-  --river-bottom: #102d4f;
-  --reflection: #b1daea;
-  --sky: linear-gradient(#102042, #44688c 52%, #143858);
+  --sun-halo: rgba(190, 224, 255, 0.14);
+  --river-top: #3e7091;
+  --river-bottom: #0d2544;
+  --reflection: #b8dfee;
+  --hero-ink: #0a201c;
+  --hero-ink-soft: rgba(10, 32, 28, 0.9);
+  --hero-ink-mid: rgba(10, 32, 28, 0.5);
+  --sky: linear-gradient(175deg, #0b1833 0%, #1d365c 42%, #3a5d82 68%, #102e4b 100%);
+}
+.river-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--sky);
+  opacity: 0.95;
+  transition: background 0.75s ease;
 }
 .river-scene > svg {
-  position: absolute; height: 100%; width: auto; max-width: none; right: 0; bottom: 0;
-  background: var(--sky);
-  mask-image: linear-gradient(90deg, transparent, #0004 15%, #000 47%);
+  position: absolute;
+  height: 100%;
+  width: auto;
+  min-width: 72%;
+  max-width: none;
+  right: 0;
+  bottom: 0;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.25) 14%, rgba(0, 0, 0, 0.85) 36%, #000 54%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.25) 14%, rgba(0, 0, 0, 0.85) 36%, #000 54%);
 }
 .river-scene::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, #10372d 10%, #10372df0 30%, transparent 63%);
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 90% at 0% 50%, var(--hero-ink) 0%, var(--hero-ink-soft) 36%, transparent 78%),
+    linear-gradient(95deg, var(--hero-ink) 6%, var(--hero-ink-soft) 24%, var(--hero-ink-mid) 44%, transparent 70%),
+    linear-gradient(0deg, rgba(8, 30, 22, 0.34) 0%, transparent 28%);
 }
-.river-scene[data-light="sunset"] .river-sun { transform: translateY(35px); }
-.river-scene[data-light="sunset"] .river-banks { filter: sepia(.45) saturate(1.4) brightness(.82); }
+.river-scene[data-light="sunset"] .river-sun { transform: translateY(34px); }
+.river-scene[data-light="sunset"] .river-banks { filter: sepia(.38) saturate(1.35) brightness(.84); }
 .river-scene[data-light="night"] :is(.river-banks, .river-boat) { filter: url(#delta-twilight); }
 .river-controls {
-  position: absolute; bottom: 12px; right: 12px; display: flex; gap: 3px; z-index: 1;
-  border-radius: 24px; padding: 3px; background: #113d37c9; color: #fff9db;
-  box-shadow: 0 2px 6px #112b2426;
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  gap: 3px;
+  z-index: 2;
+  pointer-events: auto;
+  border-radius: 999px;
+  padding: 4px;
+  background: rgba(11, 42, 34, 0.56);
+  border: 1px solid rgba(255, 250, 220, 0.22);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  color: #fff9db;
+  box-shadow: 0 6px 18px rgba(5, 22, 16, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
-.river-controls button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; }
-.river-controls button:is(:hover, :focus-visible) { background: #ffffff30; }
-.river-controls button:focus-visible { outline: 2px solid white; }
+.river-controls button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+.river-controls button:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(1.06);
+}
+.river-controls button:focus-visible { outline: 2px solid #f7f9e8; outline-offset: 1px; }
 @media (prefers-reduced-motion: no-preference) {
-  .river-clouds { animation: river-drift 25s ease-in-out infinite alternate; }
-  .river-boat { animation: river-float 6s ease-in-out infinite alternate; transform-origin: 640px 210px; }
-  .river-sun { transition: transform .75s ease; }
-  .river-scene[data-paused="true"] :is(.river-clouds, .river-boat) { animation-play-state: paused; }
-  @keyframes river-drift { to { transform: translateX(38px); } }
-  @keyframes river-float { to { transform: translate(-12px, 2px) rotate(-1deg); } }
+  .river-clouds { animation: river-drift 28s ease-in-out infinite alternate; }
+  .river-boat { animation: river-float 6.5s ease-in-out infinite alternate; transform-origin: 640px 210px; }
+  .river-glint { animation: river-shimmer 4.8s ease-in-out infinite alternate; }
+  .river-birds { animation: river-glide 16s ease-in-out infinite alternate; }
+  .river-sun { transition: transform .8s cubic-bezier(0.22, 1, 0.36, 1); }
+  .river-scene[data-paused="true"] :is(.river-clouds, .river-boat, .river-glint, .river-birds) { animation-play-state: paused; }
+  @keyframes river-drift { to { transform: translateX(36px); } }
+  @keyframes river-float { to { transform: translate(-11px, 2px) rotate(-1.1deg); } }
+  @keyframes river-shimmer { from { opacity: 0.72; } to { opacity: 1; } }
+  @keyframes river-glide { to { transform: translate(18px, -6px); } }
 }
 @media (prefers-reduced-motion: reduce) {
   .river-controls button:last-child { display: none; }
 }
-@container farm-content (max-width: 900px) {
-  .river-scene::after { background: linear-gradient(90deg, #10372d 16%, #10372def 40%, transparent 67%); }
+@container farm-content (max-width: 920px) {
+  .river-scene::after {
+    background:
+      linear-gradient(95deg, var(--hero-ink) 14%, var(--hero-ink-soft) 36%, var(--hero-ink-mid) 56%, transparent 78%),
+      linear-gradient(0deg, rgba(8, 30, 22, 0.28) 0%, transparent 25%);
+  }
 }
 @container farm-content (max-width: 710px) {
-  .farm-dashboard .farm-hero { --scene-height: min(47cqw, 232px); padding-bottom: var(--scene-height); }
+  .farm-dashboard .farm-hero { --scene-height: min(46cqw, 220px); padding-bottom: var(--scene-height); }
   .river-scene { top: auto; height: var(--scene-height); }
-  .river-scene > svg { mask-image: none; }
-  .river-scene::after { background: linear-gradient(#10372d, transparent 22%); }
+  .river-scene > svg { min-width: 100%; mask-image: none; -webkit-mask-image: none; }
+  .river-scene::after { background: linear-gradient(180deg, var(--hero-ink) 0%, rgba(13, 50, 38, 0.55) 16%, transparent 46%); }
   .river-controls { bottom: 10px; right: 10px; }
 }

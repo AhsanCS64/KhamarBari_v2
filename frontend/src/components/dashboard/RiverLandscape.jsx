@@ -51,7 +51,7 @@ function RiverScene({ light }) {
       <g className="river-clouds" fill="#fffcee" opacity={night ? .1 : .87}>
         <path d="M235 62q36-13 66-9 39-54 81-8 31-6 65 17ZM587 91q41-9 61-8 26-33 61-7 31-6 74 15ZM705 34q27-9 41-7 25-30 50-6 30-2 47 13Z" />
       </g>
-      <path fill="none" stroke={night ? '#abc3d5' : '#355c50'} strokeWidth="3" strokeLinecap="round" d="M417 69q12-3 19 7 2-11 14-14m-63 23q9-2 14 5 2-8 11-10m28-35q8 0 12 5 2-7 10-9" />
+      <path className="river-birds" fill="none" stroke={night ? '#abc3d5' : '#355c50'} strokeWidth="2.8" strokeLinecap="round" d="M417 69q12-3 19 7 2-11 14-14m-63 23q9-2 14 5 2-8 11-10m28-35q8 0 12 5 2-7 10-9" />
       <g className="river-banks">
         <path fill="#9bc4a3" d="M0 134Q181 41 356 103T670 111Q792 69 900 93V180H0Z" />
         <path fill="#629869" d="M0 105Q138 163 341 122T644 126Q764 153 900 97V179H0Z" />
@@ -62,7 +62,7 @@ function RiverScene({ light }) {
         <path fill="url(#delta-rice)" d="M0 117Q250 155 568 149L900 137V193H0Z" />
       </g>
       <path fill="url(#delta-water)" d="M0 156H900V300H0Z" />
-      <g fill="none" stroke="var(--reflection)" strokeLinecap="round" strokeWidth="3">
+      <g className="river-glint" fill="none" stroke="var(--reflection)" strokeLinecap="round" strokeWidth="3">
         <path d="M500 160h81m-63 6h43m-68 7h65m-43 9h69m-75 9h41m-65 11h84m-42 13h28m-61 14h63m-46 17h23" />
         <path opacity=".65" d="M368 175h68m-16 14h39m-80 12h23m301-28h65m-28 9h46m-35 38h71m-112 14h38m-148 33h87m-38 11h32" />
       </g>
