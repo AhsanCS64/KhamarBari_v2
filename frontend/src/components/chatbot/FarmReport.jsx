@@ -16,7 +16,7 @@ function Figures({ rows, bn }) {
   </dl>
 }
 
-export default function FarmReport({ answer, user, onClose }) {
+export default function FarmReport({ answer, user, onClose, grouped }) {
   const { t } = useTranslation()
   const { blocks, date, comparison, today, allBranches, rankLabel } = answer.report
   const bn = answer.language === 'bn'
@@ -40,7 +40,7 @@ export default function FarmReport({ answer, user, onClose }) {
       const page = destination(user, section)
       const title = titles[section] || t('sidebar.' + section, { lng: answer.language })
       const single = blocks.length === 1
-      const showDetails = !single || rows.length > 1 || (comparison && !rankLabel)
+      const showDetails = grouped || !single || rows.length > 1 || (comparison && !rankLabel)
       const pageTitle = page && t('sidebar.' + page, { lng: answer.language })
       const link = page && <Link className="kb-open" to={'/dashboard/' + page} onClick={onClose}>
         {bn ? pageTitle + ' খুলুন' : 'Open ' + pageTitle}<ArrowUpRight size={15} aria-hidden="true" />
@@ -49,12 +49,12 @@ export default function FarmReport({ answer, user, onClose }) {
       return <div className="kb-block" key={section}>
         {showDetails ? <details>
           <summary>
-            <span>{rankLabel || (single ? (bn ? 'বিস্তারিত হিসাব' : 'View breakdown') : title)}
+            <span>{rankLabel || (single && !grouped ? (bn ? 'বিস্তারিত হিসাব' : 'View breakdown') : title)}
               {!single && <small>{!dated && hasDated && current + ' · '}{rows[0].label}</small>}
             </span>
             {!single && <strong>{rows[0].value}</strong>}<ChevronDown size={16} aria-hidden="true" />
           </summary>
-          <Figures rows={rows} bn={bn} />
+          {rows.length ? <Figures rows={rows} bn={bn} /> : <small>{bn ? 'মিল পাওয়া যায়নি' : 'No matching rows'}</small>}
           {link}
         </details> : link}
       </div>

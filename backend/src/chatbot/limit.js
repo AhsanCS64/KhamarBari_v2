@@ -50,7 +50,7 @@ export async function allowRequest(address) {
     && await take(counters, 'platform', 86400000, env.chatbot.dailyLimit, now)
 }
 
-export async function allowFarmNarration(userId) {
+export async function allowFarmNarration(userId, continuation = false) {
   if (!env.jwtSecret) throw new Error('Limiter unavailable')
   if (!userId) throw new Error('Authenticated farm narration requires a user id')
   await connectDB()
@@ -59,7 +59,7 @@ export async function allowFarmNarration(userId) {
     .catch(error => { indexReady = undefined; throw error })
   await indexReady
   const now = Date.now()
-  return await take(counters, 'farm-narration:' + userId, 60000, 8, now)
-    && await take(counters, 'farm-narration:' + userId, 86400000, 80, now)
+  return (continuation || await take(counters, 'farm-narration:' + userId, 60000, 8, now)
+    && await take(counters, 'farm-narration:' + userId, 86400000, 80, now))
     && await take(counters, 'platform', 86400000, env.chatbot.dailyLimit, now)
 }

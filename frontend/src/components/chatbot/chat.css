@@ -207,6 +207,14 @@
 .kb-results { width: 100%; max-width: 100%; padding: .85rem .95rem 0; overflow-wrap: anywhere; }
 .kb-results > p { line-height: 1.6; }
 .kb-results > p strong { color: #15462b; font-weight: 700; }
+.kb-results > .kb-options { padding-bottom: .75rem; }
+.kb-sources > summary {
+  display: flex; align-items: center; justify-content: space-between; min-height: 44px;
+  color: #23543b; font-size: .87rem; font-weight: 650; list-style: none;
+}
+.kb-sources > summary::-webkit-details-marker { display: none; }
+.kb-sources[open] > summary svg { transform: rotate(180deg); }
+.kb-sources > .kb-report { border-top: 1px solid #dce6d8; }
 .kb-report { font-size: .87rem; }
 .kb-report-meta {
   display: flex; flex-wrap: wrap; gap: .25rem .9rem; padding: .55rem 0 .75rem;

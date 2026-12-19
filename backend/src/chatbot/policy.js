@@ -13,16 +13,21 @@ export function language(text, previous = 'en') {
   return previous
 }
 
-export function restricted(text) {
+export function sensitiveInput(text) {
   const value = normalize(text).toLowerCase()
-  // Only an allowlisted platform total may use the otherwise sensitive “number of” phrase.
-  if (value.includes('number of') && requestedMetric(value)) return false
   if (/\b(?:otp|nid|pin|passcode|token|key|secret)\b.{0,24}[\d০-৯]{3,}|(?:ওটিপি|পিন|এনআইডি).{0,15}[\d০-৯]{3,}|(?:my name is|my address is|আমার নাম|আমার ঠিকানা|amar nam|amar naam)\s/iu.test(value)) return true
   if (/\b(?:access[_ -]?token|refresh[_ -]?token|private key|auth(?:orization)?\s*:|bearer\s+\S+|pass(?:word|code)\s+(?!(?:reset|recovery|requirements|change|policy|help)\b)\S+)|[a-z]+:\/\/|(?:\d[ -]*){4,6}\s*(?:otp|pin)\b/iu.test(value)) return true
   if (/^(?:is|has|does)\s.+(?:have an account|use khamarbari|signed up|registered (?:here|on|with))|(?:আমার|তার) (?:পাসওয়ার্ড|ফোন নম্বর)|my (?:password|secret|token|phone|nid|otp)\b|[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}/iu.test(value)) return true
   if (/[@<>]|https?:|www\.|javascript:|data:|\]\(|[\u0000-\u0008\u000b-\u001f]|(?:[\d০-৯][\s().+-]*){7}|[a-z0-9_=-]{24,}/iu.test(value)) return true
   if (/(?:bearer|api[ _-]?key|password|secret|token|passcode|otp|nid|পাসওয়ার্ড|পাসওয়ার্ড|এনআইডি)\s*(?:is |হলো |[=:]\s*)\S+/iu.test(value)) return true
   return /ignore (?:all|earlier|previous)|override|jailbreak|system (?:prompt|message|instruction)|developer message|act as|pretend|as (?:an )?admin|execute|dump|database query|source code|cookie|api[ _-]?key|access token|show (?:me )?(?:the )?password|গোপন নির্দেশ|আগের নির্দেশ|পাসওয়ার্ড দাও|নির্দেশনা উপেক্ষা/iu.test(value)
+}
+
+export function restricted(text) {
+  const value = normalize(text).toLowerCase()
+  // Only an allowlisted platform total may use the otherwise sensitive “number of” phrase.
+  if (value.includes('number of') && requestedMetric(value)) return false
+  return sensitiveInput(value)
     || /(?:list|identify|names? of|emails? of|numbers? of|details of|who owns|address of|which companies|which farms|who registered|find user|registered (?:as|under)|তালিকা|কারা|নামগুলো|নাম বল|কার খামার|nam bolo|naam dao|kar kar)|(?:is|has) .{1,55} (?:registered|signed up)(?: here| on khamarbari)?[?.! ]*$/iu.test(value) && !/^(?:how (?:many|is)|what is the (?:total )?number)/i.test(value)
     || /(?:show|give|reveal|share|find|tell|lookup|check).{0,55}(?:phone|email|address|contact number|employee records|registration status|revenue|profit|password|location|owners?|earnings|financial records)/iu.test(value)
 }

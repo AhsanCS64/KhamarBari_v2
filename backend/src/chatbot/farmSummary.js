@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 import { z } from 'zod'
-import { scoped } from '../controllers/herdRecords.js'
+import { reject, scoped } from '../controllers/herdRecords.js'
 import { canAccess, STAFF_ROLES } from '../utils/access.js'
 import { dateKey, finances, livestock, livestockSpeciesCount } from '../controllers/dashboardController.js'
 import { complaintScope, complaintStatuses } from '../controllers/complaintController.js'
@@ -26,12 +26,13 @@ import { rankingInput, readRanking, validRanking } from './farmRankings.js'
 
 const day = 86400000
 const dayKey = ms => new Date(ms).toISOString().slice(0, 10)
-const animalSpecies = [
+export const animalSpecies = [
   'cow', 'goat', 'sheep', 'chicken', 'fish', 'shrimp', 'rabbit', 'duck', 'buffalo',
   'goose', 'turkey', 'quail', 'pigeon', 'pig', 'tilapia', 'carp', 'catfish', 'prawn', 'crab',
 ]
+export const periodNames = ['today', 'yesterday', 'week', 'lastWeek', 'seven', 'thirty', 'ninety', 'month', 'lastMonth', 'year', 'lastYear']
 const periodInput = z.union([
-  z.enum(['today', 'yesterday', 'week', 'lastWeek', 'seven', 'thirty', 'ninety', 'month', 'lastMonth', 'year', 'lastYear']),
+  z.enum(periodNames),
   z.object({ days: z.number().int().min(1).max(366) }).strict(),
   z.object({ from: z.string().date(), to: z.string().date() }).strict()
     .refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) < 366 * day),
@@ -177,12 +178,16 @@ const dated = {
 }
 
 const sections = { ...snapshots, ...dated }
+export const sectionNames = Object.keys(sections)
+export const datedNames = Object.keys(dated)
+export const saleProducts = ['milk', 'egg', 'fish', 'harvest', 'beef', 'mutton', 'chicken_meat', 'animal']
+export const branchInput = z.union([z.literal('all'), z.string().regex(/^[a-f\d]{24}$/i)]).default('all')
 const input = z.object({
-  sections: z.array(z.enum(Object.keys(sections))).min(1).max(Object.keys(sections).length),
-  branchId: z.union([z.literal('all'), z.string().regex(/^[a-f\d]{24}$/i)]).default('all'),
+  sections: z.array(z.enum(sectionNames)).min(1).max(sectionNames.length),
+  branchId: branchInput,
   period: periodInput,
   compareTo: z.union([z.literal('previous'), periodInput]).optional(),
-  product: z.enum(['milk', 'egg', 'fish', 'harvest', 'beef', 'mutton', 'chicken_meat', 'animal']).optional(),
+  product: z.enum(saleProducts).optional(),
   species: z.enum(animalSpecies).optional(),
   ranking: rankingInput.optional(),
   alerts: z.boolean().default(false),
@@ -192,67 +197,87 @@ const input = z.object({
   language: z.enum(['en', 'bn']).default('en'),
 }).strict()
 
+export async function farmScope(user, branchId) {
+  const scope = scoped(user)
+  if (branchId !== 'all') {
+    if (scope.branchId && String(scope.branchId) !== branchId) reject(403, 'Access denied')
+    scope.branchId = new mongoose.Types.ObjectId(branchId)
+    if (!await Branch.exists({ _id: scope.branchId, farmId: scope.farmId, status: 'active' })) reject(403, 'Access denied')
+  }
+  return scope
+}
+
+export function canReadSection(user, key) {
+  return canAccess(user, key === 'reviews' ? 'production' : key) && (key !== 'expenses' || canAccess(user, 'sales'))
+}
+
+export function validateFarmQuery(user, body) {
+  const parsed = input.safeParse(body)
+  if (!parsed.success) reject(400, 'Invalid farm query')
+  const query = parsed.data
+  const { product, compareTo, ranking } = query
+  const selected = [...new Set(query.sections)]
+  if (selected.some(key => !canReadSection(user, key))) reject(403, 'Access denied')
+  if (ranking) {
+    if (!validRanking(query)) reject(400, 'Invalid farm query')
+    if (ranking.by === 'enclosure' && !canAccess(user, 'enclosures')) reject(403, 'Access denied')
+    if (ranking.by === 'branch' && !canAccess(user, 'branches')) reject(403, 'Access denied')
+  }
+  if (product && (selected.length !== 1 || selected[0] !== 'sales')) reject(400, 'Invalid farm query')
+  if (query.species && (selected.length !== 1 || selected[0] !== 'animals')) reject(400, 'Invalid farm query')
+  if (compareTo && selected.some(key => !Object.hasOwn(dated, key))) reject(400, 'Invalid farm query')
+  return { ...query, sections: selected }
+}
+
+// Both the legacy dashboard and Gemini tools use the same authorized operations.
+export async function readFarmData(user, scope, query, now) {
+  const { period, compareTo, product, species, ranking, sections: selected } = query
+  const today = dateKey(now)
+  const range = periodDates(period, now)
+  const other = compareTo === 'previous' ? previousPeriod(range) : compareTo && periodDates(compareTo, now)
+  if (range.to > today || other?.to > today) reject(400, 'Invalid farm query')
+  if (ranking) {
+    const rank = ({ from, to }) => readRanking(scope, { $gte: from, $lte: to }, selected[0], ranking)
+    const current = await rank(range)
+    const comparison = other ? { ...other, ranking: await rank(other) } : undefined
+    return { ...range, ranking: current, comparison, today, allBranches: !scope.branchId }
+  }
+  async function read({ from, to }, comparison = false) {
+    const context = { date: { $gte: from, $lte: to }, today, comparison, product, species, user }
+    const rows = await Promise.all(selected.map(async key => [key, await sections[key](scope, context)]))
+    return { from, to, results: Object.fromEntries(rows) }
+  }
+  // Return only fixed numeric aggregates. Keep account and record details on the server.
+  const current = await read(range)
+  const comparison = other ? await read(other, true) : undefined
+  return { ...current, comparison, today, allBranches: !scope.branchId }
+}
+
 export async function farmSummary(req, res, next, narrate = narrateFarmSummary) {
   res.set('Cache-Control', 'private, no-store')
   if (!env.chatbot.enabled) return res.sendStatus(404)
-  const parsed = input.safeParse(req.body)
-  if (!parsed.success) return res.sendStatus(400)
-  const { branchId, period, compareTo, product, species, ranking } = parsed.data
-  const selected = [...new Set(parsed.data.sections)]
-  if (selected.some(key => !canAccess(req.user, key === 'reviews' ? 'production' : key))) return res.sendStatus(403)
-  if (ranking) {
-    if (!validRanking(parsed.data)) return res.sendStatus(400)
-    if (ranking.by === 'enclosure' && !canAccess(req.user, 'enclosures')) return res.sendStatus(403)
-    if (ranking.by === 'branch' && !canAccess(req.user, 'branches')) return res.sendStatus(403)
-  }
-  if (selected.includes('expenses') && !canAccess(req.user, 'sales')) return res.sendStatus(403)
-  if (product && (selected.length !== 1 || selected[0] !== 'sales')) return res.sendStatus(400)
-  if (parsed.data.species && (selected.length !== 1 || selected[0] !== 'animals')) return res.sendStatus(400)
-  if (compareTo && selected.some(key => !Object.hasOwn(dated, key))) return res.sendStatus(400)
   try {
-    const scope = scoped(req.user)
-    if (branchId !== 'all') {
-      if (scope.branchId && String(scope.branchId) !== branchId) return res.sendStatus(403)
-      scope.branchId = new mongoose.Types.ObjectId(branchId)
-      if (!await Branch.exists({ _id: scope.branchId, farmId: scope.farmId, status: 'active' })) return res.sendStatus(403)
-    }
-    const now = new Date()
-    const today = dateKey(now)
-    const range = periodDates(period, now)
-    const other = compareTo === 'previous' ? previousPeriod(range) : compareTo && periodDates(compareTo, now)
-    if (range.to > today || other?.to > today) return res.sendStatus(400)
-    if (ranking) {
-      const rank = ({ from, to }) => readRanking(scope, { $gte: from, $lte: to }, selected[0], ranking)
-      const current = await rank(range)
-      const comparison = other ? { ...other, ranking: await rank(other) } : undefined
-      // Labels and rankings stay on this authenticated path, outside model narration.
-      return res.json({ ...range, ranking: current, comparison, today, allBranches: !scope.branchId })
-    }
-    async function read({ from, to }, comparison = false) {
-      const context = { date: { $gte: from, $lte: to }, today, comparison, product, species, user: req.user }
-      const rows = await Promise.all(selected.map(async key => [key, await sections[key](scope, context)]))
-      return { from, to, results: Object.fromEntries(rows) }
-    }
-    // Return only fixed numeric aggregates. Keep account and record details on the server.
-    const current = await read(range)
-    const comparison = other ? await read(other, true) : undefined
-    const data = { ...current, comparison, today, allBranches: !scope.branchId }
+    const query = validateFarmQuery(req.user, req.body)
+    const scope = await farmScope(req.user, query.branchId)
+    const data = await readFarmData(req.user, scope, query, new Date())
+    if (query.ranking) return res.json(data)
+    const { from, to, comparison } = data
     let answerText = null
-    const local = parsed.data.species || parsed.data.localSummary
+    const local = query.species || query.localSummary
     let answerStatus = local ? 'deterministic' : 'report_only'
     if (!local) {
       try {
         answerText = await narrate({
-          language: parsed.data.language,
-          sections: selected,
-          period: range,
-          comparisonPeriod: other || null,
-          product: product || null,
-          species: parsed.data.species || null,
-          alerts: Boolean(parsed.data.alerts),
-          summary: Boolean(parsed.data.summary),
+          language: query.language,
+          sections: query.sections,
+          period: { from, to },
+          comparisonPeriod: comparison ? { from: comparison.from, to: comparison.to } : null,
+          product: query.product || null,
+          species: query.species || null,
+          alerts: Boolean(query.alerts),
+          summary: Boolean(query.summary),
           allBranches: data.allBranches,
-          results: { current: current.results, comparison: comparison?.results || null },
+          results: { current: data.results, comparison: comparison?.results || null },
         }, req.user._id)
         if (answerText) answerStatus = 'generated'
       } catch {
@@ -261,6 +286,7 @@ export async function farmSummary(req, res, next, narrate = narrateFarmSummary) 
     }
     res.json({ ...data, answerText, answerStatus })
   } catch (error) {
+    if ([400, 403].includes(error.statusCode)) return res.sendStatus(error.statusCode)
     next(error)
   }
 }

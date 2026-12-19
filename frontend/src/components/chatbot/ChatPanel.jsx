@@ -8,10 +8,10 @@ import {
   Lightbulb, Maximize2, MessageCircle, Milk, Minimize2, Minus, RotateCcw, Sprout, UserPlus, Users,
 } from 'lucide-react'
 import chashi from './chashi.webp'
-import { ask, askFarm, links, offline } from './client'
+import { ask, askDashboard, links, offline } from './client'
 import { smallTalk } from './conversation'
 import { dashboardHelp } from './farmAnswers'
-import { dated, destination, farmQuestion } from './farmQuestions'
+import { dated, destination } from './farmQuestions'
 import FarmReport from './FarmReport'
 import DailyBrief from '@/components/dashboard/DailyBrief'
 
@@ -22,12 +22,14 @@ const copy = {
     farmTitle: 'What’s happening on the farm?',
     welcome: 'Tell me what you raise or grow, and I’ll help you get started.',
     notice: 'General questions may go to Gemini. Leave out private details.',
+    farmNotice: 'Gemini may see your current and last question, filters and permitted farm summaries. Leave out private details.',
+    sources: 'Check the figures', partial: 'Report only · Analysis unavailable',
     suggestions: ['How do I register?', 'I run a poultry farm', 'How many farms are registered?', 'Who developed KhamarBari?'],
     loading: 'Looking that up…', retry: 'Try again', input: 'Ask Chashi…',
     offline: 'Offline help', limit: 'Request limit reached. Try later.', clearDone: 'Chat cleared',
     assistant: 'Farm assistant', ideas: 'Suggested questions', more: 'More questions',
     expand: 'Expand chat', shrink: 'Restore chat size', views: 'Chashi views', chat: 'Chat',
-    dashboard: 'I can check your farm records, compare dates or help you start a new entry.',
+    dashboard: 'Ask me to connect sales, production and costs, compare periods or spot what needs attention.',
     staff: 'I can check your latest updates or help you find a page. Choose a question to get started.',
     otherPeriod: 'Last 7 days', compare: 'Compare', today: 'Today', average: 'Daily average',
     thirty: 'Last 30 days', revenue: 'By revenue', quantity: 'By quantity', kg: 'In kg', entries: 'By entries',
@@ -39,6 +41,8 @@ const copy = {
     farmTitle: 'খামারের কী জানতে চান?',
     welcome: 'খামারবাড়ির সুবিধাগুলো জানুন বা খামার সেটআপে সাহায্য নিন।',
     notice: 'সাধারণ প্রশ্ন Gemini-তে যেতে পারে। ব্যক্তিগত তথ্য দেবেন না।',
+    farmNotice: 'বর্তমান ও আগের প্রশ্ন, ফিল্টার এবং অনুমোদিত খামারের সারাংশ Gemini-তে যেতে পারে। ব্যক্তিগত তথ্য দেবেন না।',
+    sources: 'হিসাব যাচাই করুন', partial: 'শুধু রিপোর্ট · বিশ্লেষণ পাওয়া যায়নি',
     suggestions: ['কীভাবে নিবন্ধন করব?', 'আমার মুরগির খামার আছে', 'কতটি খামার নিবন্ধিত আছে?', 'কে তৈরি করেছেন?'],
     loading: 'খুঁজছি…', retry: 'আবার চেষ্টা করুন', input: 'চাষিকে জিজ্ঞেস করুন…',
     offline: 'অফলাইন সহায়তা', limit: 'অনুরোধের সীমা শেষ। পরে চেষ্টা করুন।', clearDone: 'চ্যাট মুছে ফেলা হয়েছে',
@@ -88,10 +92,15 @@ const Turn = memo(function Turn({ turn, ui, inDashboard, onClose }) {
     : []
   return <div className="kb-turn">
     <p className="kb-question" dir="auto">{turn.message}</p>
-    {a && <div className={a.report ? 'kb-answer kb-results' : 'kb-answer'} lang={a.language === 'bn' ? 'bn' : a.language === 'latin' ? 'bn-Latn' : 'en'}>
+    {a && <div className={a.report || a.reports?.length ? 'kb-answer kb-results' : 'kb-answer'} lang={a.language === 'bn' ? 'bn' : a.language === 'latin' ? 'bn-Latn' : 'en'}>
       {a.mode === 'offline' && <small>{ui.offline}</small>}
+      {a.partial && <small>{ui.partial}</small>}
       {a.text && <Markdown text={a.text} />}
       {a.report && <FarmReport answer={a} user={inDashboard ? user : null} onClose={onClose} />}
+      {!!a.reports?.length && <details className="kb-sources">
+        <summary>{ui.sources} ({a.reports.length})<ChevronDown size={16} aria-hidden="true" /></summary>
+        {a.reports.map((report, i) => <FarmReport key={i} answer={report} grouped user={inDashboard ? user : null} onClose={onClose} />)}
+      </details>}
       {destinations.length > 0 && <div className="kb-options">
         {a.form && <Link to="/dashboard" state={{ chashiRecord: a.form }} onClick={onClose}>{t('overview.actions.' + a.form)}</Link>}
         {destinations.map(service => (
@@ -194,7 +203,6 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
     }
     const history = retry ? turns.slice(0, -1) : turns.slice(-11)
     const social = smallTalk(message, bn, Boolean(user), history.length > 0)
-    const question = !social && user && farmQuestion(message, history, user)
     const turn = { message, id: ++counter.current }
     if (social) {
       setTurns([...history, { ...turn, answer: social }])
@@ -205,8 +213,7 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
     }
     const request = new AbortController()
     active.current = request
-    // Allow time for the limiter, Gemini request and optional aggregate.
-    const timeout = setTimeout(() => request.abort(), 20000)
+    const timeout = setTimeout(() => request.abort(), user ? 42000 : 20000)
     setTurns([...history, turn])
     if (!retry) setDraft('')
     setStatus('')
@@ -216,15 +223,15 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
       log.current?.focus({ preventScroll: true })
     } else input.current?.focus({ preventScroll: true })
     try {
-      const answer = question
-        ? await askFarm(question, branchId, message, bn, request.signal)
+      const answer = user
+        ? await askDashboard(message, history, user, branchId, bn, request.signal)
         : await ask(message, history, bn ? 'bn' : 'en', request.signal)
       if (active.current === request) setTurns([...history, { ...turn, answer }])
     } catch (error) {
       if (active.current !== request) return
-      const answer = question ? { mode: 'error', text: ui.failure, language: bn ? 'bn' : 'en', links: [], topics: [] } : offline(message, bn)
+      const answer = user ? { mode: 'error', text: ui.failure, language: bn ? 'bn' : 'en', links: [], topics: [] } : offline(message, bn)
       setTurns([...history, { ...turn, answer }])
-      setStatus(question ? 'farmRetry' : error.message === '429' ? 'limit' : 'retry')
+      setStatus(user ? 'farmRetry' : error.message === '429' ? 'limit' : 'retry')
     } finally {
       clearTimeout(timeout)
       if (active.current === request) {
@@ -239,7 +246,7 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
   const query = latest?.question
   const followUps = []
   if (query && query.sections.every(key => dated.has(key))) {
-    const labels = copy[latest.language]
+    const labels = copy[latest.language] || ui
     followUps.push(query.period === 'seven' ? (query.ranking ? labels.thirty : labels.today) : labels.otherPeriod)
     if (query.ranking) {
       if (query.sections[0] === 'sales') followUps.push(query.ranking.metric === 'revenue' ? labels.quantity : labels.revenue)
@@ -306,7 +313,7 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
             }} />
           <button type="submit" disabled={busy || !draft.trim()} aria-label={ui.send} title={ui.send}><ArrowUp size={20} /></button>
         </form>
-        <p id="kb-notice"><Info size={13} aria-hidden="true" />{ui.notice}</p>
+        <p id="kb-notice"><Info size={13} aria-hidden="true" />{user ? ui.farmNotice : ui.notice}</p>
       </footer>
     </div>
   </section>
