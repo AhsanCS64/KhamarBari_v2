@@ -62,6 +62,29 @@ test('FAQ, languages, common product questions and developer links', () => {
   assert.ok(fallback(input('who built this?')).links.includes('linkedin'))
 })
 
+test('farm name and image capability questions get specific, reviewed instructions', async () => {
+  const farmName = await answer(input('Can I update farm name?'), async () => {
+    assert.fail('A direct feature question should not need model routing')
+  })
+  assert.deepEqual(farmName.topics, ['settings'])
+  assert.match(farmName.text, /Farm Name & Branding/)
+  assert.match(farmName.text, /Save Farm Information/)
+
+  const farmLogo = fallback(input('Can I upload image?', ['settings']))
+  assert.deepEqual(farmLogo.topics, ['settings'])
+  assert.match(farmLogo.text, /Upload Logo Image/)
+  assert.match(farmLogo.text, /under 1 MB/)
+
+  const profileImage = fallback(input('Can I upload image?'))
+  assert.deepEqual(profileImage.topics, ['profile'])
+  assert.match(profileImage.text, /Profile Photo/)
+
+  const unknown = fallback(input('Can I add a custom dark theme?'))
+  assert.deepEqual(unknown.topics, ['unknown'])
+  assert.match(unknown.text, /Which page or task/)
+  assert.deepEqual(unknown.links, [])
+})
+
 test('Chashi credits Kushal alone for the chatbot and the full team for the platform', async () => {
   for (const message of ['Who created Chashi?', 'Who made you?', 'Who built the KhamarBari chatbot?',
     'তোমাকে কে তৈরি করেছেন?', 'চাষির নির্মাতা কে?', 'Chashi ke banaise?', 'Tomake ke banaise?']) {

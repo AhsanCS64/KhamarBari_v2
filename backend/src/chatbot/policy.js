@@ -62,6 +62,10 @@ export function asksAboutCreator(text) {
     || (creation && /\b(?:tomake|tomar|apnake|apnar)\b|তোমাকে|তোমার|আপনাকে|আপনার/iu.test(text))
 }
 
+export function capabilityQuestion(text) {
+  return /\b(?:can i|could i|can we|could we|is it possible to)\b/iu.test(normalize(text))
+}
+
 export function matchFaq(kb, text, previous) {
   const q = normalize(text).toLowerCase()
   // Only these public team questions may match before the private directory filter.
@@ -75,6 +79,10 @@ export function matchFaq(kb, text, previous) {
   if (/how much does|pricing|subscription|ফ্রি/.test(q)) return 'pricing'
   if (/how many|কয়টি|কতটি|koyta|koto/i.test(q) && /users?|farm|companies|company|খামার|ইউজার/i.test(q)) return 'unavailable'
   if (/(?:অ্যাকাউন্ট|একাউন্ট|খামার) (?:তৈরি|খুল)/u.test(q)) return 'signup'
+  const imageAction = /\b(?:upload|add|change|update|edit|remove|replace)\b.{0,32}\b(?:image|picture|photo|logo)\b|\b(?:image|picture|photo|logo)\b.{0,32}\b(?:upload|add|change|update|edit|remove|replace)\b/iu.test(q)
+  if (imageAction && previous.includes('settings')) return 'settings'
+  if (imageAction && previous.includes('profile')) return 'profile'
+  if (/\b(?:farm|company|business)\s+(?:name|logo|image|picture|photo)\b|\b(?:name|logo|image|picture|photo)\s+(?:of|for)\s+(?:the\s+)?(?:farm|company|business)\b/iu.test(q)) return 'settings'
   const short = q.replace(/[?!.।,]+/gu, ' ').trim().replace(/^(?:chashi|চাষি)\s+|\s+(?:chashi|চাষি)$/gu, '').trim()
   if (/^(?:hi+|hey+|hello+|good (?:morning|evening|afternoon)|হাই|হ্যালো|সালাম|assalamu alaikum|আসসালামু আলাইকুম)$/u.test(short)) return 'greeting'
   if (/^(?:thanks(?: a lot)?|thank you(?: so much)?|ধন্যবাদ|dhonnobad)$/u.test(short)) return 'thanks'
@@ -83,11 +91,12 @@ export function matchFaq(kb, text, previous) {
     if (next[previous.at(-1)]) return next[previous.at(-1)]
   }
   const order = [...Object.keys(kb).filter(k => !['intro', 'greeting', 'thanks'].includes(k)), 'intro']
-  return order.find(id => kb[id].keywords.split('|').some(k => {
+  const matched = order.find(id => kb[id].keywords.split('|').some(k => {
     if (!k) return false
     const key = normalize(k)
     return /^[a-z]+$/.test(key) ? new RegExp('\\b' + key + '\\b').test(q) : q.includes(key)
-  })) || 'unknown'
+  }))
+  return capabilityQuestion(q) && matched === 'intro' ? 'unknown' : matched || 'unknown'
 }
 
 export function publishable(count, metric) {

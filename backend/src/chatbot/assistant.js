@@ -2,7 +2,7 @@ import kb from './knowledge.json' with { type: 'json' }
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import { systemInstruction } from './prompt.js'
-import { normalize, restricted, languages, language, requestedMetric, metrics, matchFaq, countText, asksAboutCreator } from './policy.js'
+import { normalize, restricted, languages, language, requestedMetric, metrics, matchFaq, countText, asksAboutCreator, capabilityQuestion } from './policy.js'
 import { readPublicTotal } from './statistics.js'
 
 const topics = Object.keys(kb)
@@ -87,7 +87,8 @@ export async function answer(input, invoke = generate, read = readPublicTotal) {
   if (restricted(input.message) || asksAboutCreator(input.message)) return fallback(input)
   const metric = requestedMetric(input.message, input.previous)
   const locale = language(input.message, input.language)
-  if (['greeting', 'thanks', 'identity'].includes(matchFaq(kb, input.message, input.previous))) return fallback(input)
+  const faq = matchFaq(kb, input.message, input.previous)
+  if (['greeting', 'thanks', 'identity'].includes(faq) || capabilityQuestion(input.message)) return fallback(input)
   try {
     if (metric) {
       const value = await read(metric)

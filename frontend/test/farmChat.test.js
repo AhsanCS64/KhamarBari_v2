@@ -131,6 +131,8 @@ test('help, forms and navigation respect the dashboard routes and keep public FA
   const pageQuestion = 'Does this app has a dedicated page for seeing branches?'
   assert.equal(isApplicationQuestion(pageQuestion), true)
   assert.equal(isApplicationQuestion('Can I change my profile picture?'), true)
+  assert.equal(isApplicationQuestion('Can I update farm name?'), true)
+  assert.equal(isApplicationQuestion('Can I upload image?'), true)
   assert.equal(isApplicationQuestion('How does the app handle farm logos?'), true)
   assert.equal(isApplicationQuestion('Can I add a custom dashboard filter?'), true)
   assert.equal(isApplicationQuestion('এই অ্যাপে শাখা দেখার জন্য আলাদা পেজ আছে কি?'), true)
