@@ -161,6 +161,15 @@ test('Gemini receives only the validated question shape and role-filtered aggreg
   assert.equal(JSON.stringify(prompt).includes(String(branchId)), false)
 })
 
+test('dashboard summaries skip the provider and return scoped figures immediately', async t => {
+  mockTotals(t, Sale, () => ({ count: 1, sales: 20, received: 20, due: 0 }))
+  let calls = 0
+  const result = await query(user('manager'), { sections: ['sales'], localSummary: true }, () => calls++)
+  assert.equal(calls, 0)
+  assert.equal(result.data.answerStatus, 'deterministic')
+  assert.equal(result.data.results.sales.sales, 20)
+})
+
 test('farm report remains available when Gemini narration fails', async t => {
   mockTotals(t, Sale, () => ({ count: 1, sales: 20, received: 20, due: 0 }))
   t.mock.method(console, 'error', () => {})

@@ -74,7 +74,7 @@ export function matchFaq(kb, text, previous) {
   if (/^(?:hi+|hey+|hello+|good (?:morning|evening|afternoon)|হাই|হ্যালো|সালাম|assalamu alaikum|আসসালামু আলাইকুম)$/u.test(short)) return 'greeting'
   if (/^(?:thanks(?: a lot)?|thank you(?: so much)?|ধন্যবাদ|dhonnobad)$/u.test(short)) return 'thanks'
   if (/^(?:and then|what next|what['’]s next|then what|এরপর|তারপর|tarpor)$/u.test(short)) {
-    const next = { signup: 'branch', branch: 'animals', orders: 'sales', production: 'sales', login: 'branch' }
+    const next = { signup: 'branch', orders: 'sales', production: 'sales', login: 'branch' }
     if (next[previous.at(-1)]) return next[previous.at(-1)]
   }
   const order = [...Object.keys(kb).filter(k => !['intro', 'greeting', 'thanks'].includes(k)), 'intro']

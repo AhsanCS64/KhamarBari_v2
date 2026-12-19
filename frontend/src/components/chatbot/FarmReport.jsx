@@ -10,7 +10,7 @@ function Figures({ rows, bn }) {
       <dd>
         {row.before && <span>{row.before} → </span>}
         <strong>{row.value}</strong>
-        {row.change && <span className="kb-change">{bn ? 'পার্থক্য ' : 'Change '}{row.change}</span>}
+        {/^[+−]/.test(row.change) && <span className="kb-change">{bn ? 'পার্থক্য ' : 'Change '}{row.change}</span>}
       </dd>
     </div>)}
   </dl>

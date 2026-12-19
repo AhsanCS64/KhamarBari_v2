@@ -29,7 +29,7 @@ const copy = {
     expand: 'Expand chat', shrink: 'Restore chat size', views: 'Chashi views', chat: 'Chat',
     dashboard: 'I can check your farm records, compare dates or help you start a new entry.',
     staff: 'I can check your latest updates or help you find a page. Choose a question to get started.',
-    otherPeriod: 'Last 7 days', compare: 'Compare with previous period', today: 'Today', average: 'Daily average',
+    otherPeriod: 'Last 7 days', compare: 'Compare', today: 'Today', average: 'Daily average',
     failure: 'I couldn’t load your farm records. Check your access and connection.',
   },
   bn: {
@@ -45,7 +45,7 @@ const copy = {
     expand: 'চ্যাট বড় করুন', shrink: 'আগের আকারে ফিরুন', views: 'চাষির বিভাগ', chat: 'চ্যাট',
     dashboard: 'খামারের তথ্য দেখুন, বিভিন্ন সময়ের হিসাব তুলনা করুন বা নতুন রেকর্ড যোগ করা শুরু করুন।',
     staff: 'সর্বশেষ তথ্য দেখুন বা প্রয়োজনীয় পাতা খুঁজে নিন। শুরু করতে একটি প্রশ্ন বেছে নিন।',
-    otherPeriod: 'গত ৭ দিন', compare: 'আগের সময়ের সঙ্গে তুলনা', today: 'আজ', average: 'দৈনিক গড়',
+    otherPeriod: 'গত ৭ দিন', compare: 'তুলনা করুন', today: 'আজ', average: 'দৈনিক গড়',
     failure: 'তথ্য পাওয়া যায়নি। আপনার অনুমতি ও সংযোগ যাচাই করুন।',
   },
 }
@@ -239,9 +239,9 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
   if (query && query.sections.every(key => dated.has(key))) {
     const labels = copy[latest.language]
     followUps.push(query.period === 'seven' ? labels.today : labels.otherPeriod)
-    if (!query.compareTo) {
+    if (!query.compareTo && !query.daily) {
       followUps.push(labels.compare)
-      if (!query.daily && query.period !== 'today' && query.period !== 'yesterday' && query.sections.length === 1 && query.sections[0] !== 'workers') {
+      if (query.period !== 'today' && query.period !== 'yesterday' && query.sections.length === 1 && query.sections[0] !== 'workers') {
         followUps.push(labels.average)
       }
     }

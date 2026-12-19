@@ -29,6 +29,18 @@ const route = (...ids) => {
 }
 const count = async () => [{ name: 'public_farm_total', args: {} }]
 
+test('social turns are short, link-free, and independent of the model', async () => {
+  let calls = 0
+  for (const message of ['Hi', 'Hey, Chashi!', 'ধন্যবাদ', 'Who are you?']) {
+    const reply = await answer(input(message), () => calls++)
+    assert.deepEqual(reply.links, [])
+    assert.doesNotMatch(reply.text, /brings livestock/)
+  }
+  assert.equal(calls, 0)
+  assert.equal(fallback(input('Hi! How do I register?')).topics[0], 'signup')
+  assert.equal(fallback(input('What next?', ['signup'])).topics[0], 'branch')
+})
+
 test('FAQ, languages, common product questions and developer links', () => {
   for (const [q, topic, language] of [
     ['What is KhamarBari?', 'intro', 'en'], ['Who developed this software?', 'developer', 'en'],

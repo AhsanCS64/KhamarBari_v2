@@ -65,7 +65,7 @@ const periods = [
   ['year', /this year|year to date|\bytd\b|এ(ই)? বছর/],
   ['today', /\b(today|ajke|aj|aaj)\b|আজ/],
 ]
-const compareWords = /\b(compar\w*|vs|versus|changed?|difference|trend|increase[ds]?|decrease[ds]?|went up|went down|higher|lower|more than|less than)\b|তুলনা|পার্থক্য|বেড়েছে|কমেছে/
+const compareWords = /\b(compar\w*|vs|versus|changed?|difference|trend|increase[ds]?|decrease[ds]?|drop(?:ped)?|rise|fall|went up|went down|higher|lower|more than|less than)\b|তুলনা|পার্থক্য|বেড়েছে|কমেছে/
 const outputTypes = {
   milk: products.milk, eggs: products.egg, fish: products.fish, harvest: /\bharvest(?:ed)?\b|ফসল/,
   births: /\bbirths?\b|জন্ম/, deaths: /\bdeaths?\b|মৃত্যু/, meat: /\bmeat\b|মাংস/,
@@ -85,6 +85,8 @@ function focusFor(section, q) {
   if (section === 'workers' && /present|উপস্থিত/.test(q)) return 'present'
 }
 const datePattern = /\b\d{4}-\d{1,2}-\d{1,2}\b/g
+const calendarMonth = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:\s+(\d{4})\b)?/g
+const monthNames = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 
 function readPeriods(q) {
   const dates = q.match(datePattern) || []
@@ -99,8 +101,23 @@ function readPeriods(q) {
   }
   const matches = []
   const rolling = q.match(/\b(\d+)\s*(?:days?\b|দিন)/)
+  const named = [...q.matchAll(calendarMonth)]
+  if (named.length) {
+    const today = farmDate()
+    // A bare month means its most recent occurrence. Never turn a day into a whole month.
+    if (/\d/.test(q.replace(calendarMonth, '')) || /^may i\b/.test(q)) return null
+    for (const [text, name, year] of named) {
+      const month = monthNames.indexOf(name.slice(0, 3))
+      const y = year ? Number(year) : Number(today.slice(0, 4)) - Number(month + 1 > Number(today.slice(5, 7)))
+      if (y < 1000) return null
+      const from = new Date(Date.UTC(y, month, 1)).toISOString().slice(0, 10)
+      const end = new Date(Date.UTC(y, month + 1, 0)).toISOString().slice(0, 10)
+      if (from > today) return null
+      matches.push([q.indexOf(text), { from, to: end > today ? today : end }])
+    }
+  }
   // Don't silently present today's totals for an unrecognised calendar date.
-  if (/\d+[/.]\d+|(?:^|\s)\d{4}(?:\s|$)|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\btomorrow\b|আগামীকাল/.test(q)) return null
+  if (/\d+[/.]\d+|\b\d{4}\b|\btomorrow\b|আগামীকাল/.test(q.replace(calendarMonth, ''))) return null
   if (rolling) {
     const days = Number(rolling[1])
     if (!days || days > 366) return null
@@ -126,24 +143,27 @@ export function farmQuestion(message, history, user) {
   const q = message.normalize('NFC').toLowerCase().trim().replace(/[০-৯]/g, digit => '০১২৩৪৫৬৭৮৯'.indexOf(digit))
     .replace(/^(?:(?:hi|hey|hello|হাই|হ্যালো)[,\s]+)?(?:chashi|চাষি|চাষী)[,\s]+/, '')
     .replace(/\b(?:prodution|prodction|produciton|producton|producion)\b/g, 'production')
-    .replace(/\b(?:lst|las)\s+(?=month|week|year)/g, 'last ').replace(/\b(?:mnth|mont|monht)\b/g, 'month')
+    .replace(/\b(?:mnth|mont|monht)\b/g, 'month').replace(/\b(?:lst|las)\s+(?=month|week|year)/g, 'last ')
     .replace(/\s+/g, ' ')
   if (/^(?:help|examples|ideas|what can you do|সাহায্য|কী করতে পারো)[?!.। ]*$/.test(q)) return { kind: 'help' }
   if (/how (?:do|can|should) (?:i|we)\b|how to|কীভাবে|কিভাবে|kivabe|kibhabe|who (made|created|developed)|registered farms|^what (?:is|are) (?:inventory|production|sales|expenses|a branch|buyer orders|livestock)[?!. ]*$/.test(q)) return null
 
-  const previous = history.findLast(turn => turn.answer?.mode !== 'social')?.answer?.question
-  const continuation = /^(?:and|what about|how about|also|just|only|আর|শুধু)(?:\s|$)/.test(q)
+  const last = history.findLast(turn => turn.answer?.mode !== 'social')?.answer
+  const previous = last?.question || last?.clarifySales
+  const continuation = /^(?:and|what about|how about|also|just|only|আর|শুধু)(?:\s|$)|\b(?:of (?:that|it|those|them)|same (?:time|period|month|week)|that (?:month|week)|then)\b/.test(q)
   const explain = /^(?:why|why is that|how come|কেন|কেন এমন হলো)[?!.। ]*$/.test(q)
-  const daily = /\b(?:daily average|average per day|per day|on average)\b|দৈনিক গড়|প্রতিদিন গড়/.test(q)
+    || (compareWords.test(q) && /\bwhy\b|কেন/.test(q))
+  const daily = /\b(?:daily average|average (?:per day|daily)|per day|on average)\b|দৈনিক গড়|প্রতিদিন গড়/.test(q)
   const overview = /(?:farm|dashboard|daily) (?:summary|report|briefing)|overview|how is (?:my|our) farm|সারাংশ|এক নজরে|khamar summary/.test(q)
   const alerts = /needs? (?:my )?attention|\b(alerts?|priorities|urgent)\b|নজর দিতে|সতর্কতা|জরুরি/.test(q)
   const matched = new Set(Object.keys(topics).filter(key => topics[key].test(q)))
   const countIntent = /\b(?:how man[iy]|number of|count|total)\b|কত|কটি|কয়টি|কয়টি|সংখ্যা|\b(?:koyta|koyti|koto)\b/.test(q)
   const producing = /\b(?:production|produce[ds]?|output|harvest(?:ed)?)\b|উৎপাদন|আহরণ/.test(q)
-  const speciesMatches = (countIntent || previous?.species || /^(?:and |what about |how about )?(?:cows?|goats?|chickens?|ducks?|sheep)[?!. ]*$/.test(q)) && !producing
+  const saleCategory = matched.has('sales') && (products.fish.test(q) || products.chicken_meat.test(q) || products.beef.test(q))
+  const countSpecies = countIntent || previous?.species || matched.has('sales') || /^(?:and |what about |how about )?(?:cows?|goats?|chickens?|ducks?|sheep)[?!. ]*$/.test(q)
+  const speciesMatches = countSpecies && !producing && !saleCategory
     ? Object.entries(animalSpecies).filter(([, species]) => species.pattern.test(q)).map(([id]) => id)
     : []
-  if (matched.has('sales') && speciesMatches.length && (products.fish.test(q) || products.chicken_meat.test(q) || products.beef.test(q))) speciesMatches.length = 0
   if (speciesMatches.length > 1) return { kind: 'oneSpecies' }
   const unsupportedSpeciesFilter = /\b(?:sick|healthy|ill|male|female|bulls?|calves?|sold|dead)\b|অসুস্থ|সুস্থ|পুরুষ|মাদি|বিক্রি/u.test(q)
   if (speciesMatches.length && ([...matched].some(key => key !== 'animals') || unsupportedSpeciesFilter)) {
@@ -176,6 +196,13 @@ export function farmQuestion(message, history, user) {
   }
 
   const productKeys = Object.keys(products).filter(key => products[key].test(q))
+  const clarified = last?.clarifySales && productKeys.length === 1 && !producing
+  if (clarified) matched.add('sales')
+  if (matched.has('sales') && !productKeys.length && /\bof (?:that|it|those|them)\b/.test(q)) {
+    const category = previous?.product || ({ milk: 'milk', eggs: 'egg', harvest: 'harvest', fish: 'fish' })[previous?.focus]
+    if (!category) return { kind: 'whichProduct', clarifySales: { sections: ['sales'], period: previous?.period || 'today' } }
+    productKeys.push(category)
+  }
   if (continuation && previous?.sections.includes('sales') && productKeys.length === 1 && !producing && !species) {
     matched.add('sales')
   }
@@ -192,7 +219,8 @@ export function farmQuestion(message, history, user) {
   }
   const times = readPeriods(q)
   if (/net income/.test(q) && !/\bsales?\b/.test(q)) matched.delete('sales')
-  const repeatComparison = previous?.compareTo && (explain || /^(?:what changed|what['’]s the difference|difference|পার্থক্য)[?!.। ]*$/.test(q))
+  const repeatComparison = previous?.compareTo && !matched.size && !times?.length &&
+    (explain || /^(?:what changed|what['’]s the difference|difference|পার্থক্য)[?!.। ]*$/.test(q))
   const compare = compareWords.test(q) || times?.length > 1 || repeatComparison
   const follow = !matched.size && !overview && !alerts && (!times || times.length > 0 || compare || daily || explain)
   if (!species && follow) species = previous?.species
@@ -214,12 +242,15 @@ export function farmQuestion(message, history, user) {
   if (compare && sections.some(key => !dated.has(key))) return { kind: 'snapshot' }
   if (currentOnly && times.length && times[0] !== 'today' && !alerts && !summary) return { kind: 'snapshot' }
   const compareWith = follow && previous && times.length === 1 && /\b(?:compare (?:it |that |this )?(?:with|to)|vs|versus|(?:more|less|higher|lower) than)\b/.test(q)
-  const period = (!compareWith && times[0]) || ((follow || continuation) && previous?.period) || 'today'
+  const period = (!compareWith && times[0]) || ((follow || continuation || clarified) && previous?.period) || 'today'
   const question = { sections, period: currentOnly ? 'today' : period }
   if (species) question.species = species
   if (alerts) question.alerts = true
   if (summary && !alerts) question.summary = true
   if (compare) question.compareTo = repeatComparison ? previous.compareTo : compareWith ? times[0] : times[1] || 'previous'
+  if (previous?.compareTo && continuation && !times.length && !compare && sections.length === 1 && previous.sections.includes(sections[0])) {
+    question.compareTo = previous.compareTo
+  }
   if (explain) question.explain = true
   if (sections.length === 1 && !summary && !alerts) {
     const focus = focusFor(sections[0], q) || (follow && previous?.focus)

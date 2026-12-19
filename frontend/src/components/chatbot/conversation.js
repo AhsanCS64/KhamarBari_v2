@@ -7,7 +7,7 @@ export function smallTalk(message, bn, signedIn, returning) {
   const reply = (en, bangla, latin) => ({
     mode: 'social', language, text: { en, bn: bangla, latin }[language], links: [], topics: [],
   })
-  if (/^(?:thanks?(?: you|s)?(?: so much| a lot)?|thx|ty|ধন্যবাদ|অনেক ধন্যবাদ|dhonnobad)$/.test(q)) {
+  if (/^(?:(?:thank you|thanks)(?: so much| a lot)?|thx|ty|ধন্যবাদ|অনেক ধন্যবাদ|dhonnobad)$/.test(q)) {
     return reply('You’re welcome!', 'স্বাগতম!', 'Shagotom!')
   }
   if (/^(?:bye|goodbye|see you|বিদায়|আল্লাহ হাফেজ)$/.test(q)) {

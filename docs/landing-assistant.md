@@ -12,13 +12,15 @@ The authenticated endpoint is `GET /api/dashboard/chashi/brief`. It uses Asia/Dh
 
 ## Dashboard questions
 
-Open **Ask Chashi** on the dashboard. Choose **More questions** for examples available to your role. The lightbulb brings the suggestions back during a conversation.
+Open **Ask Chashi** on the dashboard. Choose **More questions** for examples available to your role. The lightbulb brings the suggestions back during a conversation. Chashi answers first, with the branch and dates underneath. Choose **View breakdown** to see all the figures, including zeroes.
 
 | Try asking | Result |
 | --- | --- |
 | What needs attention? | Current alerts, upcoming harvests and deliveries, and pending reviews. Only nonzero counts appear. |
 | Farm summary | Expand a section to see its figures and links to pages you can access. |
 | Milk sales last 7 days | Quantity sold, sales, payments and balances for one product category. Follow up with “What about eggs?” or “Compare with previous period”. |
+| Production last month | Recorded output by product. Try “What about milk?”, then “How much of that did we sell?” or “Daily average”. Averages divide recorded totals by all calendar days in the period. |
+| Compare milk production February 2024 vs January 2024 | Change from the second period to the first. An English month without a year means the most recent occurrence, up to today. |
 | এই মাস ও গত মাসের খরচ তুলনা করুন | Expenses and net income for this month to date and the previous calendar month. |
 | Production 2026-01-01 to 2026-01-31 | Output for the inclusive date range, with separate field harvest and seafood totals. |
 | Order forecast | Active orders grouped by readiness estimate from the order tracker. |
@@ -27,7 +29,7 @@ Open **Ask Chashi** on the dashboard. Choose **More questions** for examples ava
 
 Dates use Asia/Dhaka. Weeks start on Sunday. “Last week” means the previous full week. “Last 7 days” includes today. Explicit dates use YYYY-MM-DD with English or Bangla digits. A range can cover up to 366 days through today. “Compare with previous period” uses the immediately preceding range of the same length. Sales, expenses, production and attendance support comparisons. Other sections and the current workforce count are snapshots.
 
-Recognized farm requests use the authenticated `POST /api/dashboard/chashi` route. The browser sends only section names, the selected branch, a period and optional comparison or product filters. The server rechecks role, farm, branch and record visibility before returning numeric aggregates. Chashi never sends these results to Gemini. General questions, including how-to questions, can still go to the public assistant. Changing account, role or branch clears the in-memory chat.
+Recognized farm requests use the authenticated `POST /api/dashboard/chashi` route. The browser sends structured filters and flags, including `localSummary: true`, without conversation text. The server rechecks role, farm, branch and record visibility before returning numeric aggregates. The dashboard summarizes those figures locally. Older clients that omit the flag can still request Gemini narration of authorized aggregates. Deploy the backend before the frontend to support the new flag. General questions, including how-to questions, can still go to the public assistant. Changing account, role or branch clears the in-memory chat.
 
 ## Local setup
 
@@ -51,7 +53,7 @@ Keep the existing two projects and routing files. Use a supported Node 22 or 24 
 
 1. In the backend project's environment keep MONGODB_URI, JWT_SECRET and existing CORS_ORIGIN. Set CHATBOT_ENABLED=true, GEMINI_API_KEY, GEMINI_MODEL=gemini-3.1-flash-lite, CHATBOT_DAILY_LIMIT=500 and CHATBOT_ORIGINS to the exact frontend origin, for example https://khamar-bari-v2-rho.vercel.app. Use no trailing slash. Separate explicit preview origins with commas. The database account must be able to create the TTL index on public_chat_limits or have a matching index already provisioned with sufficient permissions.
 2. In the frontend project set VITE_API_URL to the existing API including /api, for example https://khamarbari-backend.vercel.app/api. Set VITE_CHATBOT_ENABLED=true. Keep the Gemini key exclusively on the backend. Restart after local env changes and redeploy backend then frontend when ready.
-3. Verify a normal question returns mode assistant, then verify a platform count. A saved answer can indicate a missing key, quota, timeout, unavailable database or suppressed number. Check provider usage and Vercel function status without logging visitor messages. Set provider quota and billing controls. Disable the API with CHATBOT_ENABLED=false and hide the launcher with VITE_CHATBOT_ENABLED=false.
+3. Verify a general how-to question returns mode assistant, then verify a platform count. Greetings run locally. Check the public API response mode to distinguish reviewed FAQ answers from generated wording. Check provider usage and Vercel function status without logging visitor messages. Set provider quota and billing controls. Disable the API with CHATBOT_ENABLED=false and hide the launcher with VITE_CHATBOT_ENABLED=false.
 
 ## Public assistant privacy and counting policy
 

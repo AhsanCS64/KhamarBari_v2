@@ -252,7 +252,7 @@
   .kb-ideas { grid-template-columns: minmax(0, 1fr); }
   .kb-ideas button { min-height: 46px; }
   .kb-follow-ups { gap: .3rem; }
-  .kb-follow-ups button { padding-inline: .65rem; }
+  .kb-follow-ups button { padding-inline: .46rem; font-size: .76rem; }
 }
 @media (max-height: 370px) {
   .kb-chat footer p { font-size: .7rem; line-height: 1.2; }

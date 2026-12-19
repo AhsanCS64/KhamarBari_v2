@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { farmQuestion, destination } from '../src/components/chatbot/farmQuestions.js'
 import { farmAnswer, dashboardHelp } from '../src/components/chatbot/farmAnswers.js'
+import { smallTalk } from '../src/components/chatbot/conversation.js'
 
 const owner = { permissions: ['overview', 'sales', 'expenses', 'animals', 'production', 'enclosures', 'inventory',
   'crops', 'orders', 'tracker', 'workers', 'staff', 'utilities', 'branches', 'reports', 'complaints'] }
@@ -29,7 +30,7 @@ test('product sales, follow-ups, explicit periods and Bangla numerals retain the
   assert.deepEqual(ask('Compare with last week', sales), { ...sales, compareTo: 'lastWeek' })
   assert.deepEqual(ask('What about eggs?', sales), { ...sales, product: 'egg' })
   assert.deepEqual(ask('আগের সময়ের সঙ্গে তুলনা', sales), { ...sales, compareTo: 'previous' })
-  assert.deepEqual(ask('Egg production', sales), { sections: ['production'], period: 'today' })
+  assert.deepEqual(ask('Egg production', sales), { sections: ['production'], period: 'today', focus: 'eggs' })
   assert.deepEqual(ask('Compare sales today vs yesterday'), { sections: ['sales'], period: 'today', compareTo: 'yesterday' })
   assert.deepEqual(ask('How much milk did we sell?'), { ...sales, period: 'today' })
   assert.deepEqual(ask('এই মাস ও গত মাসের খরচ তুলনা করুন'), { sections: ['expenses'], period: 'month', compareTo: 'lastMonth' })
@@ -91,16 +92,94 @@ test('alerts hide zero values and unrelated totals, including the all-clear case
   assert.deepEqual(farmAnswer(q, 'Alerts', false, data).report.blocks[0].rows.map(row => row.key), ['returned'])
 })
 
-test('farm answers show generated wording and clearly identify the report-only fallback', () => {
+test('farm answers use the figures even if narration is unavailable or unrelated', () => {
   const q = ask('Sales today')
   const data = {
     from: '2024-03-01', to: '2024-03-01', today: '2024-03-01',
     results: { sales: { count: 1, sales: 20, received: 20, due: 0 } },
   }
   assert.equal(farmAnswer(q, 'Sales today', false, { ...data, answerText: 'You asked about today’s sales.' }).text,
-    'You asked about today’s sales.')
-  assert.match(farmAnswer(q, 'Sales today', false, data).text, /couldn’t generate a conversational summary/)
-  assert.match(farmAnswer(q, 'Sales today', true, data).text, /কথোপকথনের সারাংশ তৈরি করা যায়নি/)
+    'Today, sales totaled **৳20**.')
+  assert.match(farmAnswer(q, 'Sales today', false, data).text, /৳20/)
+  assert.match(farmAnswer(q, 'Sales today', true, data).text, /৳২০/)
+})
+
+const production = {
+  today: '2026-12-20', from: '2026-11-01', to: '2026-11-30', allBranches: true,
+  results: { production: { count: 1, milk: 0, eggs: 0, fish: 6.5, births: 0, deaths: 0, harvest: 0, meat: 0 } },
+}
+
+test('Chashi greets people directly, then changes subjects without dragging along the cow filter', () => {
+  const greeting = smallTalk('Hi', false, true, false)
+  assert.match(greeting.text, /I’m \*\*Chashi\*\*/)
+  assert.deepEqual(greeting.links, [])
+  assert.equal(smallTalk('Hi, how many cows?', false, true, false), null)
+  assert.equal(smallTalk('ধন্যবাদ!', false, true, true).language, 'bn')
+  const cow = ask('How mani cows in mi farm?')
+  assert.equal(cow.species, 'cow')
+  const q = ask('Production last month?', cow)
+  assert.deepEqual(q, { sections: ['production'], period: 'lastMonth' })
+  assert.deepEqual(ask('prodution lst mnth?'), q)
+  const a = farmAnswer(q, 'Production last month?', false, production)
+  assert.equal(a.text, 'Last month, you recorded **6.5 kg of seafood**.')
+  assert.equal(a.report.blocks[0].rows[0].key, 'fish')
+  assert.equal(a.report.blocks[0].rows.length, 8)
+  assert.match(farmAnswer(q, 'গত মাসে উৎপাদন?', false, production).text, /৬.৫ কেজি মাছ/)
+  const next = farmQuestion('What about milk?', [{ answer: a }, { answer: smallTalk('Thanks', false, true, true) }], owner)
+  assert.equal(next.period, 'lastMonth')
+  assert.equal(next.focus, 'milk')
+  assert.match(farmAnswer(next, 'What about milk?', false, production).text, /no milk/)
+  assert.deepEqual(ask('How much of that did we sell?', next), { sections: ['sales'], product: 'milk', period: 'lastMonth' })
+  assert.equal(ask('How many cows did we sell?').kind, 'speciesFilter')
+})
+
+test('ambiguous sales follow-ups ask for the product and resume with the original period', () => {
+  const q = ask('How much of that did we sell?', ask('Production last month'))
+  assert.equal(q.kind, 'whichProduct')
+  const answer = farmAnswer(q, 'How much of that did we sell?', false)
+  assert.deepEqual(farmQuestion('Fish', [{ answer }], owner), { sections: ['sales'], period: 'lastMonth', product: 'fish' })
+})
+
+test('daily averages use inclusive calendar days and comparisons handle missing data and zero bases', () => {
+  const q = ask('Production last month')
+  const avg = ask('Daily average', q)
+  assert.match(farmAnswer(avg, '', false, production).text, /0.22 kg of seafood.*30 days/)
+  const comp = ask('Compare', q)
+  const compare = (fish, count) => farmAnswer(comp, '', false, {
+    ...production, comparison: { from: '2026-10-02', to: '2026-10-31', results: { production: { fish, count } } },
+  }).text
+  assert.match(compare(5, 1), /rose from 5 to \*\*6.5 kg\*\* \(30%\)/)
+  assert.doesNotMatch(compare(0, 1), /%|Infinity|NaN/)
+  assert.match(compare(0, 0), /no entries/)
+  assert.match(farmAnswer(q, '', false, { ...production, results: { production: { count: 0 } } }).text, /no production entries/)
+  assert.deepEqual(ask('Was that more than last week?', q), { ...q, compareTo: 'lastWeek' })
+  assert.deepEqual(ask('What changed?', comp), comp)
+  assert.match(farmAnswer(ask('Why?', q), '', false, production).text, /can’t explain why/)
+})
+
+test('recognizes calendar months and keeps their dates across product and profit questions', () => {
+  const q = ask('Milk production February 2024?')
+  assert.deepEqual(q.period, { from: '2024-02-01', to: '2024-02-29' })
+  assert.equal(ask('What about eggs?', q).focus, 'eggs')
+  assert.deepEqual(ask('What about profit?', q), { sections: ['expenses'], period: q.period, focus: 'net' })
+  assert.equal(ask('Production November 2999').kind, 'dates')
+  assert.equal(ask('Sales May 25').kind, 'dates')
+})
+
+test('financial explanations reconcile volume, average sale and net income without guessing at causes', () => {
+  const data = { ...production,
+    results: { sales: { count: 3, sales: 120 }, expenses: { expenses: 150, net: -30 } },
+    comparison: { from: '2026-10-02', to: '2026-10-31', results: {
+      sales: { count: 4, sales: 200 }, expenses: { expenses: 100, net: 100 },
+    } },
+  }
+  const sales = farmAnswer(ask('Why did sales drop last month?'), '', false, data)
+  assert.match(sales.text, /fell from ৳200 to \*\*৳120\*\* \(40%\)/)
+  assert.match(sales.text, /Sales entries 4 → 3. Average sale ৳50 → ৳40/)
+  const net = farmAnswer(ask('Compare profit last month'), '', false, data)
+  assert.match(net.text, /−৳30/)
+  assert.match(net.text, /Sales ৳200 → ৳120. Expenses ৳100 → ৳150/)
+  assert.doesNotMatch(net.text, /%|NaN/)
 })
 
 test('species count answers are exact and do not depend on Gemini narration', () => {

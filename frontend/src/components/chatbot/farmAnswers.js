@@ -38,6 +38,7 @@ const messages = {
   dates: ['Use a past date or a range of up to 366 days, like 2026-01-01 to 2026-01-31.', 'আজ পর্যন্ত সর্বোচ্চ ৩৬৬ দিনের তারিখ দিন। যেমন ২০২৬-০১-০১ থেকে ২০২৬-০১-৩১।'],
   snapshot: ['I only have current figures for that. I can compare sales, expenses, production and attendance.', 'এখানে শুধু বর্তমান তথ্য আছে। বিক্রি, খরচ, উৎপাদন ও হাজিরা তুলনা করতে পারি।'],
   oneProduct: ['Ask about one sales category at a time, like “Milk sales this month”.', 'একবারে এক ধরনের পণ্যের বিক্রি জানতে চান। যেমন “এই মাসে দুধ বিক্রি”।'],
+  whichProduct: ['Which product did you mean? You can ask about milk, eggs, seafood or crops.', 'কোন পণ্যের বিক্রি জানতে চান? দুধ, ডিম, মাছ বা ফসলের কথা বলতে পারেন।'],
   navigate: ['Continue on the dashboard using the link below.', 'নিচের লিংক থেকে ড্যাশবোর্ডে যান।'],
   form: ['Open the form to enter and review the details before saving.', 'ফর্ম খুলে তথ্য দিন ও যাচাই করে সংরক্ষণ করুন।'],
   average: ['Which daily average do you want? Try “Milk per day last month” or “Average sales per day this week”.', 'কোন দৈনিক গড় দেখতে চান? যেমন “গত মাসে দুধের দৈনিক গড়”।'],
@@ -116,7 +117,14 @@ function report(data, question, bn, format) {
     }
     if (!rows.length) continue
     const primary = question.focus || (question.product ? 'sold' : prior && section === 'workers' ? 'count' : headlines[section] || 'count')
-    rows.sort((a, b) => Number(b.key === primary) - Number(a.key === primary))
+    const priority = ({ key }) => {
+      if (key === question.focus) return 5
+      if (section !== 'production') return key === primary ? 2 : 0
+      if (prior && values[key] !== prior[key] && Number.isFinite(prior[key])) return 4
+      if (section === 'production' && key !== 'count' && values[key]) return 3
+      return key === primary ? 2 : values[key] ? 1 : 0
+    }
+    rows.sort((a, b) => priority(b) - priority(a))
     blocks.push({ section, rows, dated: dated.has(section) })
   }
   return {
@@ -130,7 +138,7 @@ export function farmAnswer(question, message, bn, data) {
   const reply = { mode: 'farm', language: bangla ? 'bn' : 'en', links: [], topics: [] }
   if (question.kind) {
     return { ...reply, text: messages[question.kind][bangla ? 1 : 0], routes: question.routes,
-      form: question.form, help: ['access', 'help'].includes(question.kind) }
+      form: question.form, clarifySales: question.clarifySales, help: ['access', 'help'].includes(question.kind) }
   }
   const species = animalSpecies[question.species]
   const count = question.species && data.results.animals?.['species_' + question.species]

@@ -16,13 +16,37 @@ const periods = {
 }
 const singular = { eggs: 'egg', births: 'birth', deaths: 'death', animals: 'animal' }
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
+const records = {
+  branches: ['active branch', 'active branches', 'সক্রিয় শাখা'],
+  enclosures: ['enclosure', 'enclosures', 'এনক্লোজার'],
+  reviews: ['submission pending review', 'submissions pending review', 'যাচাইয়ের অপেক্ষায় থাকা রেকর্ড'],
+  orders: ['buyer order', 'buyer orders', 'ক্রেতার অর্ডার'],
+  tracker: ['active order', 'active orders', 'চলমান অর্ডার'],
+  complaints: ['complaint', 'complaints', 'অভিযোগ'],
+  utilities: ['utility bill', 'utility bills', 'ইউটিলিটি বিল'],
+  staff: ['staff account', 'staff accounts', 'স্টাফ অ্যাকাউন্ট'],
+  crops: ['crop cycle', 'crop cycles', 'ফসল চক্র'],
+  workers: ['worker', 'workers', 'কর্মী'],
+}
+const highlightKeys = {
+  inventory: ['empty', 'expired', 'low', 'expiring'],
+  orders: ['pastReadyBy', 'deliveries', 'ready'],
+  tracker: ['late', 'unknown', 'on_track', 'ready'],
+  crops: ['harvestLate', 'harvestSoon', 'growing'],
+  utilities: ['overdue', 'unpaid', 'billsSoon'],
+  staff: ['pending', 'active'], reviews: ['returned', 'approved'],
+  enclosures: ['occupied', 'capacity', 'full'],
+}
 
 export function insight(question, data, blocks, bn, format) {
   const { period, product, focus, daily, summary, alerts } = question
   const lang = bn ? 1 : 0
   const number = n => format('', n)
-  const when = periods[period]?.[lang] || (bn ? 'এই সময়ে' : 'In that period')
   const days = (Date.parse(data.to) - Date.parse(data.from)) / 86400000 + 1
+  const rolling = period?.days || ['seven', 'thirty', 'ninety'].includes(period)
+  const when = periods[period]?.[lang] || (rolling
+    ? bn ? `গত ${number(days)} দিনে` : `Over the last ${number(days)} days`
+    : bn ? 'এই সময়ে' : 'In that period')
   const list = items => new Intl.ListFormat(bn ? 'bn' : 'en', { type: 'conjunction' }).format(items)
   const quantity = ([name, local, unit, localUnit], n) => {
     if (bn) return `${number(n)}${unit ? ' ' + localUnit : 'টি'} ${local}`
@@ -31,7 +55,11 @@ export function insight(question, data, blocks, bn, format) {
 
   if (alerts) {
     if (!blocks.length) return bn ? 'আপনার দেখা রেকর্ডে এখন কোনো সতর্কতা নেই।' : 'I don’t see any alerts in the records you can access.'
-    const highlights = blocks.flatMap(({ rows }) => rows).slice(0, 3).map(row => `${row.label} — **${row.value}**`)
+    const highlights = blocks.flatMap(({ rows, section }) => rows.map(row => {
+      const category = records[section]
+      const prefix = category ? (bn ? category[2] : capitalize(category[1])) + ' · ' : ''
+      return `${prefix}${row.label} — **${row.value}**`
+    })).slice(0, 3)
     return (bn ? 'আগে এগুলো দেখে নিন।\n' : 'I’d check these first.\n') + highlights.join('\n')
   }
 
@@ -42,7 +70,7 @@ export function insight(question, data, blocks, bn, format) {
     }
     const keys = section === 'production'
       ? focus ? [focus] : Object.keys(outputs).filter(k => values[k] || prior[k])
-      : [focus || (section === 'workers' ? 'count' : section === 'sales' && product ? 'sold' : rows[0].key)]
+      : [focus || (product ? 'sold' : section === 'workers' ? 'count' : section)]
     const changes = keys.map(key => rows.find(r => r.key === key && r.before != null)).filter(Boolean)
     changes.sort((a, b) => Number(values[b.key] !== prior[b.key]) - Number(values[a.key] !== prior[a.key]))
     if (!changes.length) return bn ? 'তুলনার জন্য পর্যাপ্ত তথ্য নেই।' : 'There isn’t enough recorded output to compare.'
@@ -54,8 +82,26 @@ export function insight(question, data, blocks, bn, format) {
       const percent = base > 0 && values[key] >= 0 ? Math.abs(change) * 100 / base : 0
       const pct = percent >= 0.01 ? ` (${number(percent)}%)` : ''
       if (bn) return `${label} ${before} থেকে **${value}** হয়েছে${pct}।`
+      if (section === 'production' && outputs[key][2]) {
+        const [name, , unit] = outputs[key]
+        return `${capitalize(name)} output ${change > 0 ? 'rose' : 'fell'} from ${before} to **${value} ${unit}**${pct}.`
+      }
       return `${label} ${change > 0 ? 'rose' : 'fell'} from ${before} to **${value}**${pct}.`
     })
+    // Revenue = number of sales × average sale. Give observable factors, never infer a cause.
+    if (section === 'sales' && !product && !focus && values.count > 0 && prior.count > 0 && values.sales !== prior.sales) {
+      const before = format('sales', prior.sales / prior.count)
+      const after = format('sales', values.sales / values.count)
+      const counts = `${number(prior.count)} → ${number(values.count)}`
+      lines.push(bn ? `বিক্রির সংখ্যা ${counts}। প্রতি বিক্রির গড় ${before} → ${after}।`
+        : `Sales entries ${counts}. Average sale ${before} → ${after}.`)
+    }
+    if (section === 'expenses' && focus === 'net') {
+      const revenue = row => format('sales', row.net + row.expenses)
+      const sales = `${revenue(prior)} → ${revenue(values)}`
+      const expenses = `${format('expenses', prior.expenses)} → ${format('expenses', values.expenses)}`
+      lines.push(bn ? `বিক্রি ${sales}। খরচ ${expenses}।` : `Sales ${sales}. Expenses ${expenses}.`)
+    }
     return lines.join(' ')
   }
 
@@ -66,6 +112,7 @@ export function insight(question, data, blocks, bn, format) {
     const row = rows.find(r => r.key === focus) || rows[0]
     if (section === 'production') {
       if (v.count === 0) return bn ? `${when} উৎপাদনের কোনো রেকর্ড নেই।` : `I found no production entries ${when.toLowerCase()}.`
+      if (focus && !v[focus]) return bn ? `${when} ${outputs[focus][1]} উৎপাদনের মোট পরিমাণ শূন্য।` : `I found no ${outputs[focus][0]} in the production totals ${when.toLowerCase()}.`
       const keys = focus ? [focus] : Object.keys(outputs).filter(key => v[key] > 0)
       if (keys.length === 0) return bn ? 'উৎপাদনের রেকর্ড আছে, তবে কোনো পরিমাণ দেখানো নেই।' : 'I found production entries, but no positive quantities were recorded.'
       const items = keys.slice(0, 3).map(key => quantity(outputs[key], daily ? v[key] / days : v[key]))
@@ -108,15 +155,17 @@ export function insight(question, data, blocks, bn, format) {
       return bn ? `**${number(v.low)}টি** পণ্যের মজুত ন্যূনতম সীমায় বা নিচে। মজুত শেষ ${number(v.empty)}টির।`
         : `**${number(v.low)}** of ${number(v.count)} inventory items are at or below minimum stock. **${number(v.empty)}** out of stock.`
     }
-    if (section === 'workers' && (focus || v.count)) {
+    if (section === 'workers' && (focus || period !== 'today')) {
       if (!v.count) return bn ? `${when} হাজিরার রেকর্ড নেই।` : `I found no attendance entries ${when.toLowerCase()}.`
       return bn ? `${when} হাজিরার ${number(v.count)}টি রেকর্ডে উপস্থিত **${number(v.present)}**, অনুপস্থিত **${number(v.absent)}**।`
         : `${when}, ${number(v.count)} attendance entries show **${number(v.present)}** present and **${number(v.absent)}** absent.`
     }
-    const details = rows.filter(r => r !== row && v[r.key] > 0).slice(0, 2)
-    if (bn) return [row, ...details].map(r => `${r.label} **${r.value}**।`).join(' ')
-    const head = `I found **${row.value}** ${row.label.toLowerCase()}.`
-    return head + (details.length ? ' ' + capitalize(list(details.map(r => `${r.label.toLowerCase()} — **${r.value}**`))) + '.' : '')
+    const priority = highlightKeys[section] || rows.map(r => r.key)
+    const details = priority.map(key => rows.find(r => r.key === key && r !== row))
+      .filter(r => r && (v[r.key] > 0 || section === 'enclosures')).slice(0, 3)
+    const [one, many, local] = records[section] || [row.label, row.label, row.label]
+    const head = bn ? `${local} **${row.value}টি**।` : `I found **${row.value}** ${v[row.key] === 1 ? one : many}.`
+    return [head, ...details.map(r => `${r.label} — **${r.value}**`)].join('\n')
   }
 
   const visible = summary ? blocks.filter(block => data.results[block.section][block.rows[0].key] || block.section === 'expenses').slice(0, 2) : blocks
