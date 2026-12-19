@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { runFarmAgent, createFarmAgent } from '../src/chatbot/farmAgent.js'
+import { farmTrends } from '../src/chatbot/farmTrends.js'
 
 const user = { _id: 'secret-user', farmId: 'private-farm', branchId: 'private-branch', role: 'manager' }
 const scope = { farmId: user.farmId, branchId: user.branchId }
@@ -11,6 +12,28 @@ const turn = (...parts) => ({ role: 'model', parts })
 const respond = (text, kind = 'answer') => turn(call('respond', { kind, text }))
 const responses = contents => contents.at(-1).parts.map(p => p.functionResponse.response)
 const period = '14d'
+
+test('trends align sections to Sunday weeks, retain partial periods, and refuse unavailable metrics before querying', async () => {
+  const reads = []
+  const read = async (section, filter, range, keys) => {
+    reads.push({ section, filter, range, keys })
+    return [
+      { _id: '2026-12-18', eggs: 2, sales: 15 },
+      { _id: '2026-12-19', eggs: 3, sales: 0 },
+      { _id: '2026-12-20', eggs: 0, sales: 20 },
+    ]
+  }
+  const args = { period: 'seven', interval: 'week', metrics: ['eggs', 'sales'] }
+  const result = await farmTrends(user, scope, base.now, args, read)
+  assert.deepEqual(result.facts.rows, [
+    { from: '2026-12-14', to: '2026-12-19', eggs: 5, sales: 15 },
+    { from: '2026-12-20', to: '2026-12-20', eggs: 0, sales: 20 },
+  ])
+  assert.ok(reads.every(r => r.filter === scope && r.keys.length === 1))
+  await assert.rejects(farmTrends({ role: 'supervisor' }, scope, base.now, args, read), { statusCode: 403 })
+  await assert.rejects(farmTrends(user, scope, base.now, { ...args, period: 'year', interval: 'day' }, read), { statusCode: 400 })
+  assert.equal(reads.length, 2)
+})
 
 test('Gemini selects parallel reads, follows the leading product, then calculates with the result', async () => {
   const queries = [], inputs = []

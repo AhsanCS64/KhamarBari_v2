@@ -103,6 +103,13 @@ function report(data, question, bn, format) {
   const lang = bn ? 1 : 0
   const localDate = date => bn ? date.replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[digit]) : date
   const range = ({ from, to }) => localDate(from === to ? from : from + ' – ' + to)
+  if (question.interval) {
+    const blocks = question.metrics.map(key => ({
+      section: key, caption: labels[key][lang], dated: true,
+      rows: data.rows.map(row => ({ key: row.from, label: range(row), value: format(key, row[key]) })),
+    }))
+    return { blocks, date: range(data), today: localDate(data.today), allBranches: data.allBranches }
+  }
   const blocks = []
   for (const section of question.sections) {
     const values = data.results[section]
@@ -158,6 +165,11 @@ export function farmAnswer(question, message, bn, data) {
   const number = new Intl.NumberFormat(bangla ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 2 })
   const format = (id, n) => (n < 0 ? '−' : '') + (currency.has(id) ? '৳' : '') + number.format(Math.abs(n))
   const figures = report(data, question, bangla, format)
+  if (question.interval) {
+    const text = figures.blocks.map(({ caption, rows }) =>
+      `${caption} (${rows.at(-1).label}) — ${rows.at(-1).value}`).join('\n')
+    return { ...reply, text, report: figures }
+  }
   const text = countText || insight(question, data, figures.blocks, bangla, format)
   return { ...reply, text, question, report: figures }
 }

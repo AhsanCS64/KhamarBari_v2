@@ -94,7 +94,9 @@ const output = (type, field = '$quantity') => ({ $cond: [{ $eq: ['$type', type] 
 
 // Snapshots are always current. Never compare them as if we had historical balances.
 const snapshots = {
-  branches: async ({ farmId }) => ({ branches: await Branch.countDocuments({ farmId, status: 'active' }) }),
+  branches: async ({ farmId, branchId }) => ({
+    branches: await Branch.countDocuments({ farmId, ...(branchId && { _id: branchId }), status: 'active' }),
+  }),
   enclosures: scope => totals(Enclosure, scope, {
     capacity: '$capacity', occupied: '$occupied',
     full: counting({ $and: [{ $gt: ['$capacity', 0] }, { $gte: ['$occupied', '$capacity'] }] }),
@@ -150,21 +152,26 @@ const snapshots = {
   }),
 }
 
-const dated = {
-  workers: async (scope, { date, comparison }) => ({
-    ...(!comparison && { workers: await Worker.countDocuments({ ...scope, status: { $ne: 'inactive' } }) }),
-    ...await totals(WorkerAttendance, { ...scope, date }, {
-      present: status('present'), absent: status('absent'), leave: status('leave'), half: status('half_day'),
-    }),
-  }),
-  production: (scope, { date }) => totals(Production, { ...scope, date }, {
+// Keep reports and time series on the same definitions for each metric.
+export const dailyFields = {
+  workers: { present: status('present'), absent: status('absent'), leave: status('leave'), half: status('half_day') },
+  production: {
     milk: output('milk'), eggs: output('egg'), births: output('birth'), deaths: output('death'),
     harvest: output('harvest', { $cond: [{ $eq: ['$meatType', 'fish'] }, 0, '$quantity'] }),
     fish: { $cond: [{ $eq: ['$meatType', 'fish'] }, { $add: [output('harvest'), output('slaughter', '$meatYieldKg')] }, 0] },
     meat: output('slaughter', { $cond: [{ $eq: ['$meatType', 'fish'] }, 0, '$meatYieldKg'] }),
+  },
+  sales: { sales: '$total', received: '$paidAmount', due: '$outstanding' },
+}
+
+const dated = {
+  workers: async (scope, { date, comparison }) => ({
+    ...(!comparison && { workers: await Worker.countDocuments({ ...scope, status: { $ne: 'inactive' } }) }),
+    ...await totals(WorkerAttendance, { ...scope, date }, dailyFields.workers),
   }),
+  production: (scope, { date }) => totals(Production, { ...scope, date }, dailyFields.production),
   sales: (scope, { date, product }) => totals(Sale, { ...scope, date, ...(product && { itemType: product }) }, {
-    sales: '$total', received: '$paidAmount', due: '$outstanding',
+    ...dailyFields.sales,
     ...(product && { sold: '$quantity' }),
   }),
   expenses: async (scope, { date }) => {

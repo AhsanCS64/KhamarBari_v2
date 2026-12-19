@@ -4,6 +4,7 @@ import { dateKey } from '../controllers/dashboardController.js'
 import { productionStock, STOCK_UNITS } from '../controllers/productionStock.js'
 import { Expense } from '../models/Expense.js'
 import { readDailyBrief } from './dailyBrief.js'
+import { farmTrends, trendMetrics } from './farmTrends.js'
 import {
   animalSpecies, canReadSection, datedNames, periodDates, periodNames, readFarmData,
   saleProducts, sectionNames, validateFarmQuery,
@@ -82,14 +83,16 @@ export function farmTools({ user, scope, branchId, now, alias, read = readFarmDa
   const tools = new Map()
   const add = (name, ...params) => tools.set(name, tool(...params))
 
-  async function report({ period = 'today', compareTo, ...params }) {
+  async function report({ period = 'today', compareTo, detail, ...params }) {
     const request = { ...params, period: parsePeriod(period), compareTo: parsePeriod(compareTo) }
     const query = validateFarmQuery(user, request)
     const data = await read(user, scope, query, now)
     const hideNames = result => {
       if (!result.ranking) return result
       const { ranking } = result
-      return { ...result, ranking: { ...ranking, rows: ranking.rows.map(row => ({
+      const rows = detail === 'list' || ranking.mixedUnits ? ranking.rows
+        : ranking.rows.filter(row => row.value === ranking.rows[0].value)
+      return { ...result, ranking: { ...ranking, rows: rows.map(row => ({
         ...row, name: query.ranking.by === 'day' ? row.name : alias(row.name),
       })) }, comparison: result.comparison && hideNames(result.comparison) }
     }
@@ -102,6 +105,10 @@ export function farmTools({ user, scope, branchId, now, alias, read = readFarmDa
   if (dated.length) add('period_totals',
     'Read one or more dated sections together. Sales value, paid and outstanding in BDT. Expenses includes payroll and bills and returns net = sales minus costs. Workers gives attendance entries and current workforce. Production includes milk L, eggs pcs, harvest/fish/meat kg, births and deaths.',
     { sections: many(dated, dated.length), ...dates }, ['sections', 'period'], report)
+  if (dated.length) add('farm_trends',
+    'Compare up to five metrics side by side over time. Maximum 31 buckets, choose a coarser interval for longer periods. Calendar weeks start Sunday. First and last buckets can be partial. Zeros include days with no records. Use for trends, peaks and unusual changes.',
+    { period, metrics: many(dated.flatMap(section => trendMetrics[section]), 5), interval: choice(['day', 'week', 'month']) },
+    ['period', 'metrics', 'interval'], args => farmTrends(user, scope, now, { ...args, period: parsePeriod(args.period) }))
   if (permitted('animals')) add('count_animals', 'Count active animals of one species now without double counting tags and enclosure totals.',
     { species: choice(animalSpecies) }, ['species'], args => report({ ...args, sections: ['animals'] }))
   if (permitted('sales')) add('product_sales', 'One product’s quantity sold, gross sales, payments and outstanding balance.',
@@ -110,12 +117,12 @@ export function farmTools({ user, scope, branchId, now, alias, read = readFarmDa
   for (const source of ['sales', 'production'].filter(permitted)) {
     const sales = source === 'sales'
     add('rank_' + source,
-      `Rank ${source} by product, day or accessible location. Returns up to ten groups. Optional item filter. Respect ties, skipped unlinked records, and mixed units.${sales ? ' Revenue is gross value, quantity is units sold.' : ' Uses saleable yield, excluding weigh-ins and livestock events.'}`,
-      { ...dates, by: choice(by), direction: choice(['highest', 'lowest']),
+      `Rank ${source} by product, day or accessible location. Defaults to the leader plus ties. Use detail=list for multiple ranks or runners-up (up to ten). Respect ties, skipped unlinked records, and mixed units.${sales ? ' Revenue is gross value, quantity is units sold.' : ' Uses saleable yield, excluding weigh-ins and livestock events.'}`,
+      { ...dates, by: choice(by), direction: choice(['highest', 'lowest']), detail: choice(['leader', 'list']),
         metric: choice(sales ? ['quantity', 'entries', 'revenue', 'received', 'outstanding'] : ['quantity', 'entries']),
         item: choice([...Object.keys(STOCK_UNITS), ...(sales ? ['animal'] : [])]),
         unit: choice(sales ? ['kg', 'L', 'pcs', 'head'] : ['kg', 'L', 'pcs']) },
-      ['by', 'metric', 'period'], ({ period, compareTo, ...ranking }) => report({ sections: [source], period, compareTo, ranking }))
+      ['by', 'metric', 'period'], ({ period, compareTo, detail, ...ranking }) => report({ sections: [source], period, compareTo, detail, ranking }))
   }
   if (permitted('sales') && permitted('production')) add('product_stock',
     'Current cumulative output and sold amounts and their remaining balance by product. Does not deduct order reservations. Not input inventory.',
@@ -145,7 +152,9 @@ export function farmTools({ user, scope, branchId, now, alias, read = readFarmDa
     ['operation', 'a', 'b'], args => ({ facts: calculate(args) }))
   add('app_help', 'Read reviewed KhamarBari instructions and feature facts, never live data.',
     { topic: choice(Object.keys(kb)) }, ['topic'], ({ topic }) => ({
-      facts: { guidance: kb[topic].en }, routes: canAccess(user, topic) ? [topic] : [], links: kb[topic].links,
+      facts: { guidance: topic === 'privacy'
+        ? 'Signed-in Chashi can read role- and branch-limited summaries. Gemini may see the current and previous questions, filters and permitted summaries. Leave private details out. Only the user can submit changes.'
+        : kb[topic].en }, routes: canAccess(user, topic) ? [topic] : [], links: kb[topic].links,
     }))
   const pages = [...accessible, ...['settings', 'reports'].filter(permitted)]
   if (pages.length) add('show_page', 'Offer a dashboard link or a new entry form for the user to review. Cannot submit changes.',
