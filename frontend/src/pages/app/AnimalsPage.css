@@ -1,38 +1,59 @@
 .animal-workspace {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px;
-  max-width: 1360px; margin: auto; padding-bottom: 100px; color: #183d30;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px;
+  max-width: 1420px; margin: auto; padding: clamp(16px, 2.2vw, 30px) clamp(14px, 2.4vw, 34px) 100px; color: #122d23;
 }
 .animal-hero {
-  border-radius: 22px; padding: clamp(22px, 3vw, 38px); color: white;
-  background: linear-gradient(95deg, #103727 1%, #143d2dde 34%, #18392922 95%),
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 20px; padding: clamp(24px, 3vw, 40px); color: #fffef5;
+  border: 1px solid rgba(15, 58, 44, 0.35);
+  box-shadow: 0 2px 6px rgba(8, 28, 20, 0.14), 0 22px 44px -20px rgba(8, 34, 24, 0.38), inset 0 1px 0 rgba(255, 255, 232, 0.2);
+  background:
+    radial-gradient(ellipse 68% 120% at 0% 50%, #0b2d21 0%, rgba(11, 45, 33, 0.88) 42%, transparent 80%),
+    linear-gradient(96deg, #0d3225 4%, rgba(17, 56, 40, 0.86) 36%, rgba(20, 56, 42, 0.22) 95%),
     url('../../assets/farm-fields-1280.avif') center 54% / cover;
 }
-.animal-hero h1 { color: inherit; font: 500 clamp(1.85rem, 3vw, 2.75rem)/1.16 Georgia, serif; margin: 10px 0 22px; }
+.animal-hero h1 { color: inherit; font: 400 clamp(2rem, 3.2vw, 3.1rem)/1.08 var(--display, Georgia, serif); letter-spacing: -0.038em; margin: 10px 0 20px; text-shadow: 0 2px 14px rgba(6, 26, 19, 0.34); }
 .animal-hero p, .animal-actions, .animal-actions button, .animal-tabs, .animal-tabs button,
 .animal-stat span, .animal-stat small, .animal-switch, .animal-tools, .animal-row strong, .animal-caption {
   display: flex; align-items: center; gap: 8px;
 }
-.animal-hero p { font-size: .83rem; color: #e0efe0; }
+.animal-hero p { font-size: .82rem; font-weight: 600; color: #e8f4dd; width: fit-content; padding: 4px 11px; border-radius: 999px; background: rgba(255, 254, 240, 0.13); border: 1px solid rgba(235, 248, 200, 0.24); backdrop-filter: blur(10px); }
 .animal-actions, .animal-tools, .animal-tabs { flex-wrap: wrap; }
-.animal-actions button { padding: 10px 14px; background: #143828b8; border: 1px solid #ffffff52; }
-.animal-actions button:first-child { background: #f6df9f; color: #193b2a; }
-.animal-actions button:hover { filter: brightness(1.13); }
+.animal-actions button { padding: 9px 15px; background: rgba(16, 48, 36, 0.56); border: 1px solid rgba(232, 244, 218, 0.36); backdrop-filter: blur(10px); color: #f8fcf2; transition: transform .18s ease, background-color .18s ease, box-shadow .18s ease; }
+.animal-actions button:first-child { background: linear-gradient(135deg, #e7f8a4 0%, #c9e877 100%); color: #16301b; border-color: rgba(255, 255, 232, 0.65); box-shadow: 0 4px 14px rgba(8, 30, 20, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.65); }
+.animal-actions button:hover { transform: translateY(-1px); filter: brightness(1.06); }
 .animal-actions button, .animal-tabs button, .animal-tools :is(input,select,button), .animal-edit :is(input,select) {
   border-radius: 10px; font-size: .85rem; font-weight: 600; min-height: 42px;
 }
-.animal-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+.animal-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; }
 .animal-stat, .animal-panel {
-  background: white; padding: clamp(12px, 1.4vw, 20px); border-radius: 16px;
-  border: 1px solid #dbe7df; box-shadow: 0 3px 14px #19412c06; text-align: start;
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdf9 100%);
+  padding: clamp(14px, 1.5vw, 20px); border-radius: 16px;
+  border: 1px solid rgba(15, 58, 44, 0.10);
+  box-shadow: 0 1px 2px rgba(9, 34, 24, 0.04), 0 10px 24px -14px rgba(14, 48, 35, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  text-align: start;
 }
-.animal-stat { display: grid; grid-template-rows: 1fr auto auto; gap: 7px; }
-.animal-stat:hover { border-color: #719c80; }
-.animal-stat span { font-size: .84rem; font-weight: 600; color: #42634e; }
-.animal-stat svg { flex-shrink: 0; }
-.animal-stat strong { font-size: clamp(1.45rem, 2.3vw, 2rem); line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.animal-stat small { font-size: .78rem; justify-content: space-between; color: #52685c; }
-.animal-stat[data-alert] { background: #fff6e6; border-color: #f1d3a8; }
-.animal-stat[data-alert] :is(span,strong,small) { color: #8a4418; }
+.animal-stat {
+  display: grid; grid-template-rows: 1fr auto auto; gap: 7px;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), border-color .2s ease, box-shadow .22s ease;
+}
+.animal-stat::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, #0d9468, rgba(13, 148, 104, 0.35)); opacity: 0.72; transition: opacity .2s ease;
+}
+.animal-stat:hover {
+  transform: translateY(-2px); border-color: rgba(13, 148, 104, 0.32);
+  box-shadow: 0 4px 10px -2px rgba(9, 34, 24, 0.07), 0 18px 32px -14px rgba(14, 48, 35, 0.22);
+}
+.animal-stat:hover::before { opacity: 1; }
+.animal-stat span { font-size: .78rem; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; color: #4c6457; }
+.animal-stat svg { flex-shrink: 0; color: #0d9468; }
+.animal-stat strong { font-size: clamp(1.5rem, 2.3vw, 2.1rem); line-height: 1.1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: #122d23; }
+.animal-stat small { font-size: .78rem; justify-content: space-between; color: #566c60; }
+.animal-stat[data-alert] { background: linear-gradient(180deg, #fff8ee 0%, #fffdf8 100%); border-color: rgba(220, 141, 26, 0.32); }
+.animal-stat[data-alert]::before { background: linear-gradient(90deg, #d94661, rgba(220, 141, 26, 0.55)); opacity: 1; }
+.animal-stat[data-alert] :is(span,strong,small,svg) { color: #9a3e16; }
 .animal-tabs { border-bottom: 1px solid #ccddcf; gap: 3px; }
 .animal-tabs button { border-radius: 0; padding: 9px 13px; color: #516658; border-bottom: 3px solid transparent; }
 .animal-tabs button[aria-pressed=true] { color: #135238; border-color: #23744e; }
@@ -51,14 +72,20 @@
   display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,310px),1fr)); gap: 16px;
 }
 .habitat-card {
-  --ink: #256447; --wash: #e6f3e4;
+  --ink: #1a6646; --wash: #e6f4ea;
   position: relative; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere;
-  background: white; border-radius: 18px; border: 1px solid #d6e4d9; box-shadow: 0 4px 14px #15372508;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdf9 100%); border-radius: 18px;
+  border: 1px solid rgba(15, 58, 44, 0.11);
+  box-shadow: 0 1px 2px rgba(9, 34, 24, 0.04), 0 10px 26px -14px rgba(14, 48, 35, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   font-size: .82rem; color: #53685d; font-variant-numeric: tabular-nums;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), border-color .2s ease, box-shadow .22s ease;
 }
-.habitat-card[data-type=line] { --ink: #84521e; --wash: #fdf0d6; }
-.habitat-card[data-type=pond] { --ink: #216678; --wash: #dff3f6; }
-.habitat-card:hover, .habitat-card:focus-within { border-color: var(--ink); box-shadow: 0 6px 20px #15372514; }
+.habitat-card[data-type=line] { --ink: #8a541a; --wash: #fdf0d6; }
+.habitat-card[data-type=pond] { --ink: #1c6b80; --wash: #dff2f6; }
+.habitat-card:hover, .habitat-card:focus-within {
+  transform: translateY(-3px); border-color: color-mix(in srgb, var(--ink) 50%, transparent);
+  box-shadow: 0 6px 16px -4px rgba(9, 34, 24, 0.08), 0 20px 36px -14px rgba(14, 48, 35, 0.22);
+}
 .habitat-card > header {
   position: relative; padding: 16px 37% 16px 18px; border-radius: 17px 17px 0 0;
   color: var(--ink); background: linear-gradient(115deg,var(--wash),#fff9e9); min-height: 105px;
@@ -101,6 +128,12 @@
 .animal-caption + .animal-row { margin-top: 12px; }
 .animal-edit, .animal-edit label { display: grid; gap: 14px; }
 .animal-edit label { gap: 5px; font-size: .86rem; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .animal-workspace > * { animation: ws-rise .42s cubic-bezier(.22, 1, .36, 1) both; }
+  .animal-workspace > *:nth-child(2) { animation-delay: 45ms; }
+  .animal-workspace > *:nth-child(3) { animation-delay: 90ms; }
+  .animal-workspace > *:nth-child(4) { animation-delay: 130ms; }
+}
 @media (max-width: 850px) {
   .animal-stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
   .animal-row { grid-template-columns: 1fr 1fr auto; }

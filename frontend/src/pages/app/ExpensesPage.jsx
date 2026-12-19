@@ -7,6 +7,10 @@ import { Input } from '@/components/ui/input'
 import EmptyState from '@/components/common/EmptyState'
 import SproutLoader from '@/components/common/SproutLoader'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
+import {
+  WorkspaceHero, WorkspaceKpi, WorkspacePager,
+  wsTooltipStyle, wsTooltipItemStyle,
+} from '@/components/common/WorkspaceUI'
 import ExpenseDialog from '@/components/expenses/ExpenseDialog'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
@@ -52,7 +56,10 @@ export default function ExpensesPage() {
     setLoading(false)
   }
 
-  useEffect(() => { refresh() }, [farm?.id, selectedBranchId, search, category, dateFrom, dateTo])
+  useEffect(() => {
+    refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [farm?.id, selectedBranchId, search, category, dateFrom, dateTo])
   useEffect(() => { setPage(1) }, [search, category, dateFrom, dateTo, selectedBranchId])
 
   const chartData = useMemo(() => Object.entries(totals.byCategory)
@@ -93,31 +100,37 @@ export default function ExpensesPage() {
   }
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-forest-600">Farm finances</p>
-          <h1 className="mt-1 text-2xl font-bold text-forest-900">{t('sidebar.expenses')}</h1>
-          <p className="mt-1 text-sm text-forest-700/70">{t('expenses.subtitle')}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={exportCsv} disabled={!rows.length}><Download className="h-4 w-4" />{t('common.export')}</Button>
-          <Button onClick={() => { setEditing(null); setDialogOpen(true) }}><Plus className="h-4 w-4" />{t('expenses.add')}</Button>
-        </div>
-      </header>
+    <div className="ws-page">
+      <WorkspaceHero
+        eyebrow={t('overview.finance')}
+        icon={Wallet}
+        title={t('sidebar.expenses')}
+        description={t('expenses.subtitle')}
+        theme="amber"
+        actions={
+          <>
+            <Button variant="outline" className="ws-btn-glass" onClick={exportCsv} disabled={!rows.length}>
+              <Download className="h-4 w-4" />{t('common.export')}
+            </Button>
+            <Button className="ws-btn-primary" onClick={() => { setEditing(null); setDialogOpen(true) }}>
+              <Plus className="h-4 w-4" />{t('expenses.add')}
+            </Button>
+          </>
+        }
+      />
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Metric icon={Wallet} label={t('expenses.total')} value={money(totals.total)} tone="earth" />
-        <Metric icon={Filter} label={t('expenses.count')} value={totals.count} />
-        <Metric icon={AlertTriangle} label={t('expenses.topCategory')} value={chartData[0]?.name || '—'} tone="fresh" />
+      <section className="ws-kpi-grid cols-3">
+        <WorkspaceKpi icon={Wallet} label={t('expenses.total')} value={money(totals.total)} tone="earth" />
+        <WorkspaceKpi icon={Filter} label={t('expenses.count')} value={totals.count} tone="teal" />
+        <WorkspaceKpi icon={AlertTriangle} label={t('expenses.topCategory')} value={chartData[0]?.name || '—'} tone="amber" />
       </section>
 
-      <section className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
+      <section className="ws-toolbar">
+        <div className="relative min-w-[210px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-700/50" />
           <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('expenses.searchPlaceholder')} className="pl-9" />
         </div>
-        <select value={category} onChange={(event) => setCategory(event.target.value)} className="h-10 rounded-xl border border-forest-100 bg-white px-3 text-sm">
+        <select value={category} onChange={(event) => setCategory(event.target.value)}>
           <option value="all">{t('expenses.allCategories')}</option>
           {EXPENSE_CATEGORIES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
@@ -127,50 +140,101 @@ export default function ExpensesPage() {
         <Input id="expense-date-to" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="w-auto" />
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.8fr)]">
-        <div className="rounded-2xl border border-forest-100 bg-white p-4 shadow-soft">
-          <h2 className="mb-2 text-sm font-semibold text-forest-900">{t('expenses.byCategory')}</h2>
+      <section className="grid gap-4 lg:grid-cols-[minmax(280px,0.82fr)_minmax(0,1.78fr)]">
+        <div className="ws-panel">
+          <h2 className="ws-panel-title mb-3"><Wallet className="h-4 w-4 text-amber-700" />{t('expenses.byCategory')}</h2>
           {chartData.length ? (
-            <ResponsiveContainer width="100%" height={240}>
-              <PieChart>
-                <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={52} outerRadius={82} paddingAngle={3} stroke="#fff" strokeWidth={2}>
-                  {chartData.map((item) => <Cell key={item.name} fill={item.color} />)}
-                </Pie>
-                <Tooltip formatter={(value) => money(value)} contentStyle={{ borderRadius: 12, border: '1px solid #dce8df', fontSize: 12 }} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : <div className="flex h-[240px] items-center justify-center text-sm text-forest-700/60">{t('empty.noExpenses')}</div>}
+            <div className="relative">
+              <ResponsiveContainer width="100%" height={260}>
+                <PieChart>
+                  <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={3} stroke="#fff" strokeWidth={2}>
+                    {chartData.map((item) => <Cell key={item.name} fill={item.color} />)}
+                  </Pie>
+                  <Tooltip formatter={(value) => money(value)} contentStyle={wsTooltipStyle} itemStyle={wsTooltipItemStyle} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-x-0 top-[39%] flex flex-col items-center text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-forest-700/60">{t('expenses.total')}</span>
+                <strong className="text-sm font-bold text-forest-900 tabular-nums">{money(totals.total)}</strong>
+              </div>
+            </div>
+          ) : (
+            <div className="flex h-[240px] items-center justify-center text-sm text-forest-700/60">{t('empty.noExpenses')}</div>
+          )}
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-forest-100 bg-white shadow-soft">
-          {loading ? <SproutLoader label={t('common.loading')} /> : error ? <EmptyState icon={AlertTriangle} title={t('errors.generic')} description={error} /> : !rows.length ? (
+        <div className="ws-table-card">
+          {loading ? (
+            <SproutLoader label={t('common.loading')} />
+          ) : error ? (
+            <EmptyState icon={AlertTriangle} title={t('errors.generic')} description={error} />
+          ) : !rows.length ? (
             <EmptyState icon={Wallet} title={t('expenses.emptyTitle')} description={t('expenses.emptyDesc')} action={<Button onClick={() => setDialogOpen(true)}><Plus className="h-4 w-4" />{t('expenses.add')}</Button>} />
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70"><tr>
-                    <th className="px-4 py-3">{t('expenses.date')}</th><th className="px-4 py-3">{t('expenses.title')}</th><th className="px-4 py-3">{t('expenses.category')}</th><th className="px-4 py-3 text-right">{t('expenses.amount')}</th><th className="px-4 py-3">{t('expenses.paymentMethod')}</th><th className="px-4 py-3" />
-                  </tr></thead>
-                  <tbody>{pageRows.map((row) => {
-                    const item = EXPENSE_CATEGORIES.find((entry) => entry.id === row.category)
-                    return <tr key={row.id} className="border-t border-forest-50 hover:bg-sage/20">
-                      <td className="whitespace-nowrap px-4 py-3 text-forest-700/80">{row.date}</td>
-                      <td className="px-4 py-3 font-medium text-forest-900">{row.title}{row.supplier && <span className="mt-0.5 block text-xs font-normal text-forest-700/60">{row.supplier}</span>}</td>
-                      <td className="px-4 py-3"><span className="inline-flex items-center gap-1.5 text-xs"><span className="h-2 w-2 rounded-full" style={{ background: item?.color }} />{item?.label || row.category}</span></td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums">{money(row.amount)}</td>
-                      <td className="px-4 py-3 text-xs uppercase text-forest-700/70">{row.paymentMethod}</td>
-                      <td className="px-4 py-3 text-right"><div className="flex justify-end gap-1">
-                        <button onClick={() => { setEditing(row); setDialogOpen(true) }} className="rounded-lg p-1.5 text-forest-700 hover:bg-sage" aria-label="Edit expense"><Pencil className="h-4 w-4" /></button>
-                        <button onClick={() => setConfirm({ open: true, row, loading: false })} className="rounded-lg p-1.5 text-red-600 hover:bg-red-50" aria-label="Delete expense"><Trash2 className="h-4 w-4" /></button>
-                      </div></td>
+                <table className="ws-table">
+                  <thead>
+                    <tr>
+                      <th>{t('expenses.date')}</th>
+                      <th>{t('expenses.title')}</th>
+                      <th>{t('expenses.category')}</th>
+                      <th className="text-right">{t('expenses.amount')}</th>
+                      <th>{t('expenses.paymentMethod')}</th>
+                      <th />
                     </tr>
-                  })}</tbody>
-                  <tfoot className="bg-sage/40"><tr><td colSpan={3} className="px-4 py-3 text-xs font-semibold uppercase text-forest-700/70">{t('expenses.pageTotal')}</td><td className="px-4 py-3 text-right font-bold tabular-nums text-forest-900">{money(pageRows.reduce((sum, row) => sum + row.amount, 0))}</td><td colSpan={2} /></tr></tfoot>
+                  </thead>
+                  <tbody>
+                    {pageRows.map((row) => {
+                      const item = EXPENSE_CATEGORIES.find((entry) => entry.id === row.category)
+                      return (
+                        <tr key={row.id}>
+                          <td className="whitespace-nowrap text-forest-700/85">{row.date}</td>
+                          <td>
+                            <div className="font-semibold text-forest-900">{row.title}</div>
+                            {row.supplier && <span className="mt-0.5 block text-xs text-forest-700/60">{row.supplier}</span>}
+                          </td>
+                          <td>
+                            <span className="ws-badge neutral">
+                              <span className="h-2 w-2 rounded-full" style={{ background: item?.color || '#6b8371' }} />
+                              {item?.label || row.category}
+                            </span>
+                          </td>
+                          <td className="text-right font-bold tabular-nums text-forest-900">{money(row.amount)}</td>
+                          <td>
+                            <span className="rounded-md bg-[#eef4eb] px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-forest-800">
+                              {row.paymentMethod}
+                            </span>
+                          </td>
+                          <td className="text-right">
+                            <div className="flex justify-end gap-1">
+                              <button onClick={() => { setEditing(row); setDialogOpen(true) }} className="ws-icon-btn" aria-label="Edit expense"><Pencil className="h-4 w-4" /></button>
+                              <button onClick={() => setConfirm({ open: true, row, loading: false })} className="ws-icon-btn danger" aria-label="Delete expense"><Trash2 className="h-4 w-4" /></button>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={3} className="text-xs font-bold uppercase tracking-wider text-forest-700/75">{t('expenses.pageTotal')}</td>
+                      <td className="text-right text-base font-bold tabular-nums text-forest-900">{money(pageRows.reduce((sum, row) => sum + row.amount, 0))}</td>
+                      <td colSpan={2} />
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
-              {totalPages > 1 && <div className="flex items-center justify-between border-t border-forest-50 px-4 py-3 text-sm"><span className="text-forest-700/60">{t('common.page')} {currentPage} / {totalPages}</span><div className="flex gap-1"><Button size="sm" variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>{t('common.prev')}</Button><Button size="sm" variant="outline" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>{t('common.next')}</Button></div></div>}
+              <WorkspacePager
+                page={currentPage}
+                totalPages={totalPages}
+                label={`${t('common.page')} ${currentPage} / ${totalPages}`}
+                prevLabel={t('common.prev')}
+                nextLabel={t('common.next')}
+                onPrev={() => setPage(currentPage - 1)}
+                onNext={() => setPage(currentPage + 1)}
+              />
             </>
           )}
         </div>
@@ -180,9 +244,4 @@ export default function ExpensesPage() {
       <ConfirmDialog open={confirm.open} onOpenChange={(open) => setConfirm((current) => ({ ...current, open }))} title={t('expenses.deleteTitle')} description={t('expenses.deleteDesc')} confirmLabel={t('common.delete')} destructive loading={confirm.loading} onConfirm={handleDelete} />
     </div>
   )
-}
-
-function Metric({ icon: Icon, label, value, tone = 'default' }) {
-  const styles = { default: 'bg-sage text-forest-700', fresh: 'bg-fresh-100 text-fresh-700', earth: 'bg-earth/10 text-earth-700' }
-  return <div className="rounded-2xl border border-forest-100 bg-white p-4 shadow-soft"><span className={`grid h-9 w-9 place-items-center rounded-xl ${styles[tone]}`}><Icon className="h-4 w-4" /></span><p className="mt-3 text-[11px] uppercase tracking-wide text-forest-700/60">{label}</p><p className="mt-1 truncate text-lg font-bold text-forest-900">{value}</p></div>
 }

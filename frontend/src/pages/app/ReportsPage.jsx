@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   TrendingUp, TrendingDown, Wallet, ShoppingCart, Package, Users,
-  Beef, DollarSign, BarChart3, AlertTriangle, Printer,
+  Beef, DollarSign, BarChart3, AlertTriangle, Printer, Boxes,
 } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
@@ -12,6 +12,10 @@ import { Button } from '@/components/ui/button'
 import SproutLoader from '@/components/common/SproutLoader'
 import EmptyState from '@/components/common/EmptyState'
 import ReportFilters from '@/components/reports/ReportFilters'
+import {
+  WorkspaceHero, WorkspaceKpi, WorkspaceMiniKpi,
+  wsTooltipStyle, wsTooltipLabelStyle, wsTooltipItemStyle,
+} from '@/components/common/WorkspaceUI'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import {
@@ -31,7 +35,7 @@ const TABS = [
   { id: 'expenses',   label: 'reports.expenses',   icon: Wallet },
   { id: 'sales',      label: 'reports.sales',      icon: ShoppingCart },
   { id: 'production', label: 'reports.production', icon: Package },
-  { id: 'inventory',  label: 'reports.inventory',  icon: Package },
+  { id: 'inventory',  label: 'reports.inventory',  icon: Boxes },
   { id: 'workers',    label: 'reports.workers',    icon: Users },
 ]
 
@@ -47,8 +51,9 @@ export default function ReportsPage() {
   const [error, setError] = useState('')
   const [data, setData] = useState({})
 
-  const bdt = (n) =>
-    `৳${Number(n || 0).toLocaleString(i18n.language === 'bn' ? 'bn-BD' : 'en-US')}`
+  const locale = i18n.language === 'bn' ? 'bn-BD' : 'en-US'
+  const bdt = (n) => `৳${Number(n || 0).toLocaleString(locale)}`
+  const compact = (n) => `৳${new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n || 0)}`
 
   useEffect(() => {
     let cancelled = false
@@ -132,78 +137,77 @@ export default function ReportsPage() {
     URL.revokeObjectURL(url)
   }
 
-  if (loading) {
-    return (
-      <div className="p-6">
-        <SproutLoader label={t('common.loading')} />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="p-6">
-        <EmptyState
-          icon={AlertTriangle}
-          title={t('errors.generic')}
-          description={error}
-          action={<Button onClick={() => window.location.reload()}>{t('common.retry')}</Button>}
-        />
-      </div>
-    )
-  }
-
   return (
-    <div className="space-y-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-forest-900">{t('sidebar.reports')}</h1>
-          <p className="mt-1 text-sm text-forest-700/70">{t('reports.subtitle')}</p>
-        </div>
-        <Button variant="outline" onClick={() => window.print()}>
-          <Printer className="h-4 w-4" /> {t('reports.print')}
-        </Button>
-      </div>
-
-      <ReportFilters
-        dateFrom={dateFrom}
-        dateTo={dateTo}
-        onDateFromChange={setDateFrom}
-        onDateToChange={setDateTo}
-        onExport={exportCsv}
-        canExport
+    <div className="ws-page">
+      <WorkspaceHero
+        eyebrow={farm?.name || t('overview.workspace')}
+        icon={BarChart3}
+        title={t('sidebar.reports')}
+        description={t('reports.subtitle')}
+        theme="teal"
+        actions={
+          <Button variant="outline" className="ws-btn-glass" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" /> {t('reports.print')}
+          </Button>
+        }
       />
 
-      <div className="flex flex-wrap gap-1 rounded-2xl border border-forest-50 bg-white p-1 shadow-card">
-        {TABS.map((tb) => {
-          const Icon = tb.icon
-          const active = tab === tb.id
-          return (
-            <button
-              key={tb.id}
-              onClick={() => setTab(tb.id)}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
-                active ? 'bg-forest text-white shadow-soft' : 'text-forest-700 hover:bg-sage'
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {t(tb.label)}
-            </button>
-          )
-        })}
-      </div>
+      {loading ? (
+        <div className="ws-panel py-12">
+          <SproutLoader label={t('common.loading')} />
+        </div>
+      ) : error ? (
+        <div className="ws-panel">
+          <EmptyState
+            icon={AlertTriangle}
+            title={t('errors.generic')}
+            description={error}
+            action={<Button onClick={() => window.location.reload()}>{t('common.retry')}</Button>}
+          />
+        </div>
+      ) : (
+        <>
+          <ReportFilters
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={setDateFrom}
+            onDateToChange={setDateTo}
+            onExport={exportCsv}
+            canExport
+          />
 
-      {(tab === 'overview' || tab === 'profitLoss') && (
-        <p className="text-sm leading-6 text-forest-700">{t('reports.incomeBasis')}</p>
+          <div className="ws-tabs print:hidden" role="tablist" aria-label={t('sidebar.reports')}>
+            {TABS.map((tb) => {
+              const Icon = tb.icon
+              const active = tab === tb.id
+              return (
+                <button
+                  key={tb.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-active={active}
+                  onClick={() => setTab(tb.id)}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {t(tb.label)}
+                </button>
+              )
+            })}
+          </div>
+
+          {(tab === 'overview' || tab === 'profitLoss') && (
+            <p className="ws-notice info">{t('reports.incomeBasis')}</p>
+          )}
+          {tab === 'overview' && <OverviewTab data={data.overview} bdt={bdt} t={t} />}
+          {tab === 'profitLoss' && <ProfitLossTab data={data.profitLoss} bdt={bdt} compact={compact} t={t} />}
+          {tab === 'expenses' && <ExpensesTab data={data.expenses} bdt={bdt} t={t} />}
+          {tab === 'sales' && <SalesTab data={data.sales} bdt={bdt} compact={compact} t={t} />}
+          {tab === 'production' && <ProductionTab data={data.production} t={t} />}
+          {tab === 'inventory' && <InventoryTab data={data.inventory} bdt={bdt} t={t} />}
+          {tab === 'workers' && <WorkersTab data={data.workers} bdt={bdt} t={t} />}
+        </>
       )}
-      {tab === 'overview' && <OverviewTab data={data.overview} bdt={bdt} t={t} />}
-      {tab === 'profitLoss' && <ProfitLossTab data={data.profitLoss} bdt={bdt} t={t} />}
-      {tab === 'expenses' && <ExpensesTab data={data.expenses} bdt={bdt} t={t} />}
-      {tab === 'sales' && <SalesTab data={data.sales} bdt={bdt} t={t} />}
-      {tab === 'production' && <ProductionTab data={data.production} t={t} />}
-      {tab === 'inventory' && <InventoryTab data={data.inventory} bdt={bdt} t={t} />}
-      {tab === 'workers' && <WorkersTab data={data.workers} bdt={bdt} t={t} />}
     </div>
   )
 }
@@ -211,76 +215,112 @@ export default function ReportsPage() {
 /* ─────────── TAB COMPONENTS ─────────── */
 
 function OverviewTab({ data, bdt, t }) {
+  const occupancyPct = data.capacity ? Math.min(100, Math.round((data.occupancy / data.capacity) * 100)) : 0
+  const collectionPct = data.revenue > 0 ? Math.min(100, Math.round((data.collected / data.revenue) * 100)) : 0
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <BigKpi icon={TrendingUp} label={t('reports.revenue')} value={bdt(data.revenue)} color="fresh" />
-        <BigKpi icon={TrendingDown} label={t('reports.totalExpenditure')} value={bdt(data.totalExpenditure)} color="earth" />
-        <BigKpi icon={DollarSign} label={t('reports.netProfit')} value={bdt(data.netProfit)} color={data.netProfit >= 0 ? 'fresh' : 'danger'} />
-        <BigKpi icon={Beef} label={t('reports.animals')} value={data.animals} color="default" />
+      <div className="ws-kpi-grid">
+        <WorkspaceKpi icon={TrendingUp} label={t('reports.revenue')} value={bdt(data.revenue)} tone="emerald" />
+        <WorkspaceKpi icon={TrendingDown} label={t('reports.totalExpenditure')} value={bdt(data.totalExpenditure)} tone="earth" />
+        <WorkspaceKpi
+          icon={DollarSign}
+          label={t('reports.netProfit')}
+          value={bdt(data.netProfit)}
+          tone={data.netProfit >= 0 ? 'teal' : 'danger'}
+          warning={data.netProfit < 0}
+        />
+        <WorkspaceKpi icon={Beef} label={t('reports.animals')} value={Number(data.animals || 0).toLocaleString()} tone="default" />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MiniKpi label={t('reports.collected')} value={bdt(data.collected)} />
-        <MiniKpi label={t('reports.receivables')} value={bdt(data.receivables)} warning={data.receivables > 0} />
-        <MiniKpi label={t('reports.profitMargin')} value={`${data.profitMargin.toFixed(1)}%`} />
-        <MiniKpi label={t('reports.inventoryValue')} value={bdt(data.inventoryValue)} />
+      <div className="ws-kpi-grid">
+        <WorkspaceMiniKpi
+          label={t('reports.collected')}
+          value={bdt(data.collected)}
+          footer={data.revenue > 0 && (
+            <div className="ws-meter mt-2.5"><i style={{ width: `${collectionPct}%`, background: '#0d9468' }} /></div>
+          )}
+        />
+        <WorkspaceMiniKpi label={t('reports.receivables')} value={bdt(data.receivables)} warning={data.receivables > 0} />
+        <WorkspaceMiniKpi label={t('reports.profitMargin')} value={`${data.profitMargin.toFixed(1)}%`} warning={data.profitMargin < 0} />
+        <WorkspaceMiniKpi label={t('reports.inventoryValue')} value={bdt(data.inventoryValue)} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <MiniKpi label={t('reports.activeWorkers')} value={`${data.activeWorkers} / ${data.totalWorkers}`} />
-        <MiniKpi label={t('reports.monthlySalary')} value={bdt(data.monthlySalary)} />
-        <MiniKpi label={t('reports.lowStock')} value={data.lowStockCount} warning={data.lowStockCount > 0} />
-        <MiniKpi label={t('reports.enclosures')} value={data.enclosures} />
-        <MiniKpi label={t('reports.occupancy')} value={`${data.occupancy.toLocaleString()} / ${data.capacity.toLocaleString()}`} />
+      <div className="ws-kpi-grid cols-5">
+        <WorkspaceMiniKpi label={t('reports.activeWorkers')} value={`${data.activeWorkers} / ${data.totalWorkers}`} />
+        <WorkspaceMiniKpi label={t('reports.monthlySalary')} value={bdt(data.monthlySalary)} />
+        <WorkspaceMiniKpi label={t('reports.lowStock')} value={data.lowStockCount} warning={data.lowStockCount > 0} />
+        <WorkspaceMiniKpi label={t('reports.enclosures')} value={data.enclosures} />
+        <WorkspaceMiniKpi
+          label={t('reports.occupancy')}
+          value={`${data.occupancy.toLocaleString()} / ${data.capacity.toLocaleString()}`}
+          footer={
+            <div className="ws-meter mt-2.5">
+              <i style={{ width: `${occupancyPct}%`, background: occupancyPct > 90 ? '#d94661' : occupancyPct > 75 ? '#dc8d1a' : '#0d9468' }} />
+            </div>
+          }
+        />
       </div>
     </div>
   )
 }
 
-function ProfitLossTab({ data, bdt, t }) {
-  if (!data || data.length === 0) return <EmptyState icon={TrendingUp} title={t('reports.noData')} />
+function ProfitLossTab({ data, bdt, compact, t }) {
+  if (!data || data.length === 0) return <div className="ws-panel"><EmptyState icon={TrendingUp} title={t('reports.noData')} /></div>
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-        <h3 className="text-sm font-semibold text-forest-900 mb-3">{t('reports.pnlTrend')}</h3>
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={data} margin={{ top: 10, right: 10, bottom: 0, left: -12 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E5EDE6" vertical={false} />
-            <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: '#4B5563', fontSize: 12 }} />
-            <YAxis tickLine={false} axisLine={false} tick={{ fill: '#4B5563', fontSize: 12 }} />
-            <Tooltip formatter={(v) => bdt(v)} contentStyle={{ borderRadius: 12, border: '1px solid #E5EDE6', fontSize: 12 }} />
-            <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="revenue" name={t('reports.revenue')} fill="#65A765" radius={[6, 6, 0, 0]} />
-            <Bar dataKey="totalExpenditure" name={t('reports.totalExpenditure')} fill="#8B6A43" radius={[6, 6, 0, 0]} />
-            <Bar dataKey="profit" name={t('reports.netProfit')} fill="#245C3A" radius={[6, 6, 0, 0]} />
+      <div className="ws-panel">
+        <h3 className="ws-panel-title mb-4"><BarChart3 className="h-4 w-4 text-emerald-700" />{t('reports.pnlTrend')}</h3>
+        <ResponsiveContainer width="100%" height={310}>
+          <BarChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: 0 }} barGap={4}>
+            <defs>
+              <linearGradient id="rpRev" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#26cf96" />
+                <stop offset="100%" stopColor="#0b8d66" />
+              </linearGradient>
+              <linearGradient id="rpExp" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#f4ac58" />
+                <stop offset="100%" stopColor="#d46b24" />
+              </linearGradient>
+              <linearGradient id="rpProfit" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#2a7a5c" />
+                <stop offset="100%" stopColor="#0f3e2c" />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="4 4" stroke="rgba(15,58,44,0.10)" vertical={false} />
+            <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: '#4c6558', fontSize: 12, fontWeight: 500 }} />
+            <YAxis width={60} tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fill: '#5d7066', fontSize: 11 }} />
+            <Tooltip formatter={(v) => bdt(v)} contentStyle={wsTooltipStyle} labelStyle={wsTooltipLabelStyle} itemStyle={wsTooltipItemStyle} cursor={{ fill: 'rgba(13,148,104,0.06)' }} />
+            <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} iconType="circle" />
+            <Bar dataKey="revenue" name={t('reports.revenue')} fill="url(#rpRev)" radius={[6, 6, 0, 0]} maxBarSize={36} />
+            <Bar dataKey="totalExpenditure" name={t('reports.totalExpenditure')} fill="url(#rpExp)" radius={[6, 6, 0, 0]} maxBarSize={36} />
+            <Bar dataKey="profit" name={t('reports.netProfit')} fill="url(#rpProfit)" radius={[6, 6, 0, 0]} maxBarSize={36} />
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-x-auto">
-        <table className="w-full min-w-[750px] text-left text-sm">
-          <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70">
+      <div className="ws-table-card overflow-x-auto">
+        <table className="ws-table min-w-[780px]">
+          <thead>
             <tr>
-              <th className="px-4 py-3 font-semibold">{t('reports.month')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.revenue')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.collected')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.expenseEntries')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.utilities')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.workerPayments')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.totalExpenditure')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.netProfit')}</th>
+              <th>{t('reports.month')}</th>
+              <th className="text-right">{t('reports.revenue')}</th>
+              <th className="text-right">{t('reports.collected')}</th>
+              <th className="text-right">{t('reports.expenseEntries')}</th>
+              <th className="text-right">{t('reports.utilities')}</th>
+              <th className="text-right">{t('reports.workerPayments')}</th>
+              <th className="text-right">{t('reports.totalExpenditure')}</th>
+              <th className="text-right">{t('reports.netProfit')}</th>
             </tr>
           </thead>
           <tbody>
             {data.map((r) => (
-              <tr key={r.month} className="border-t border-forest-50">
-                <td className="px-4 py-3 font-medium text-forest-900">{r.month}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{bdt(r.revenue)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{bdt(r.collected)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{bdt(r.expenses)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{bdt(r.utilities)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{bdt(r.workerPayments)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{bdt(r.totalExpenditure)}</td>
-                <td className={cn('px-4 py-3 text-right font-semibold tabular-nums', r.profit < 0 ? 'text-red-600' : 'text-forest-900')}>
-                  {bdt(r.profit)}
+              <tr key={r.month}>
+                <td className="font-semibold text-forest-900">{r.month}</td>
+                <td className="text-right tabular-nums text-emerald-800">{bdt(r.revenue)}</td>
+                <td className="text-right tabular-nums">{bdt(r.collected)}</td>
+                <td className="text-right tabular-nums">{bdt(r.expenses)}</td>
+                <td className="text-right tabular-nums">{bdt(r.utilities)}</td>
+                <td className="text-right tabular-nums">{bdt(r.workerPayments)}</td>
+                <td className="text-right tabular-nums">{bdt(r.totalExpenditure)}</td>
+                <td className={cn('text-right font-bold tabular-nums', r.profit < 0 ? 'text-rose-600' : 'text-forest-900')}>
+                  <span className={cn('ws-badge', r.profit < 0 ? 'coral' : 'emerald')}>{bdt(r.profit)}</span>
                 </td>
               </tr>
             ))}
@@ -292,65 +332,79 @@ function ProfitLossTab({ data, bdt, t }) {
 }
 
 function ExpensesTab({ data, bdt, t }) {
-  if (!data || data.categories.length === 0) return <EmptyState icon={Wallet} title={t('reports.noData')} />
+  if (!data || data.categories.length === 0) return <div className="ws-panel"><EmptyState icon={Wallet} title={t('reports.noData')} /></div>
   const colors = EXPENSE_CATEGORIES.reduce((acc, c) => { acc[c.id] = c.color; return acc }, {})
+  const total = data.total || 0
   const pieData = data.categories.map((c) => ({
     name: EXPENSE_CATEGORIES.find((x) => x.id === c.category)?.label || c.category,
     value: c.amount,
-    color: colors[c.category] || '#999',
+    color: colors[c.category] || '#7c8f83',
   }))
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-        <h3 className="text-sm font-semibold text-forest-900 mb-3">{t('reports.byCategory')}</h3>
-        <ResponsiveContainer width="100%" height={280}>
-          <PieChart>
-            <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={100} paddingAngle={3} stroke="#fff" strokeWidth={2}>
-              {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-            </Pie>
-            <Tooltip formatter={(v) => bdt(v)} contentStyle={{ borderRadius: 12, border: '1px solid #E5EDE6', fontSize: 12 }} />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
-          </PieChart>
-        </ResponsiveContainer>
+      <div className="ws-panel">
+        <h3 className="ws-panel-title mb-3"><Wallet className="h-4 w-4 text-amber-700" />{t('reports.byCategory')}</h3>
+        <div className="relative">
+          <ResponsiveContainer width="100%" height={290}>
+            <PieChart>
+              <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={68} outerRadius={106} paddingAngle={3} stroke="#fff" strokeWidth={2}>
+                {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+              </Pie>
+              <Tooltip formatter={(v) => bdt(v)} contentStyle={wsTooltipStyle} itemStyle={wsTooltipItemStyle} />
+              <Legend wrapperStyle={{ fontSize: 11.5 }} iconType="circle" />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="pointer-events-none absolute inset-x-0 top-[41%] flex flex-col items-center text-center">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-forest-700/60">{t('expenses.total')}</span>
+            <strong className="text-base font-bold text-forest-900 tabular-nums">{bdt(total)}</strong>
+          </div>
+        </div>
       </div>
-      <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-hidden">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70">
+      <div className="ws-table-card overflow-hidden">
+        <table className="ws-table">
+          <thead>
             <tr>
-              <th className="px-4 py-3 font-semibold">{t('expenses.category')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('expenses.count')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('expenses.amount')}</th>
+              <th>{t('expenses.category')}</th>
+              <th className="text-right">{t('expenses.count')}</th>
+              <th className="text-right">{t('expenses.amount')}</th>
             </tr>
           </thead>
           <tbody>
             {data.categories.map((c) => {
               const cat = EXPENSE_CATEGORIES.find((x) => x.id === c.category)
+              const share = total > 0 ? Math.round((c.amount / total) * 100) : 0
               return (
-                <tr key={c.category} className="border-t border-forest-50">
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1.5 text-sm">
-                      <span className="h-2 w-2 rounded-full" style={{ background: cat?.color }} />
-                      {cat?.label || c.category}
-                    </span>
+                <tr key={c.category}>
+                  <td>
+                    <div className="flex items-center gap-2 font-medium text-forest-900">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: cat?.color || '#7c8f83' }} />
+                      <span>{cat?.label || c.category}</span>
+                      <span className="ml-auto text-[11px] font-semibold text-forest-700/55 tabular-nums">{share}%</span>
+                    </div>
+                    <div className="ws-meter mt-1.5">
+                      <i style={{ width: `${share}%`, background: cat?.color || '#7c8f83' }} />
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{c.count}</td>
-                  <td className="px-4 py-3 text-right font-semibold tabular-nums">{bdt(c.amount)}</td>
+                  <td className="text-right tabular-nums text-forest-700/80">{c.count}</td>
+                  <td className="text-right font-semibold tabular-nums text-forest-900">{bdt(c.amount)}</td>
                 </tr>
               )
             })}
-            <tr className="border-t-2 border-forest-100 bg-sage/30">
-              <td className="px-4 py-3 font-semibold" colSpan={2}>{t('expenses.total')}</td>
-              <td className="px-4 py-3 text-right font-bold tabular-nums">{bdt(data.total)}</td>
-            </tr>
           </tbody>
+          <tfoot>
+            <tr>
+              <td className="font-bold text-forest-900" colSpan={2}>{t('expenses.total')}</td>
+              <td className="text-right text-base font-bold tabular-nums text-forest-900">{bdt(total)}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
   )
 }
 
-function SalesTab({ data, bdt, t }) {
-  if (!data || data.items.length === 0) return <EmptyState icon={ShoppingCart} title={t('reports.noData')} />
+function SalesTab({ data, bdt, compact, t }) {
+  if (!data || data.items.length === 0) return <div className="ws-panel"><EmptyState icon={ShoppingCart} title={t('reports.noData')} /></div>
   const chartData = data.items.map((i) => ({
     name: SALE_ITEM_TYPES.find((x) => x.id === i.itemType)?.label || i.itemType,
     revenue: i.revenue,
@@ -358,41 +412,57 @@ function SalesTab({ data, bdt, t }) {
   }))
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-        <h3 className="text-sm font-semibold text-forest-900 mb-3">{t('reports.byItemType')}</h3>
-        <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={chartData} margin={{ top: 10, right: 10, bottom: 0, left: -12 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E5EDE6" vertical={false} />
-            <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: '#4B5563', fontSize: 12 }} />
-            <YAxis tickLine={false} axisLine={false} tick={{ fill: '#4B5563', fontSize: 12 }} />
-            <Tooltip formatter={(v) => bdt(v)} contentStyle={{ borderRadius: 12, border: '1px solid #E5EDE6', fontSize: 12 }} />
-            <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="revenue" name={t('reports.revenue')} fill="#65A765" radius={[6, 6, 0, 0]} />
-            <Bar dataKey="collected" name={t('reports.collected')} fill="#245C3A" radius={[6, 6, 0, 0]} />
+      <div className="ws-panel">
+        <h3 className="ws-panel-title mb-4"><ShoppingCart className="h-4 w-4 text-emerald-700" />{t('reports.byItemType')}</h3>
+        <ResponsiveContainer width="100%" height={270}>
+          <BarChart data={chartData} margin={{ top: 10, right: 12, bottom: 0, left: 0 }} barGap={5}>
+            <defs>
+              <linearGradient id="rpSalesRev" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#26cf96" />
+                <stop offset="100%" stopColor="#0b8d66" />
+              </linearGradient>
+              <linearGradient id="rpSalesCol" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#2a7a5c" />
+                <stop offset="100%" stopColor="#0f3e2c" />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="4 4" stroke="rgba(15,58,44,0.10)" vertical={false} />
+            <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: '#4c6558', fontSize: 12, fontWeight: 500 }} />
+            <YAxis width={60} tickFormatter={compact} tickLine={false} axisLine={false} tick={{ fill: '#5d7066', fontSize: 11 }} />
+            <Tooltip formatter={(v) => bdt(v)} contentStyle={wsTooltipStyle} labelStyle={wsTooltipLabelStyle} itemStyle={wsTooltipItemStyle} cursor={{ fill: 'rgba(13,148,104,0.06)' }} />
+            <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} iconType="circle" />
+            <Bar dataKey="revenue" name={t('reports.revenue')} fill="url(#rpSalesRev)" radius={[6, 6, 0, 0]} maxBarSize={42} />
+            <Bar dataKey="collected" name={t('reports.collected')} fill="url(#rpSalesCol)" radius={[6, 6, 0, 0]} maxBarSize={42} />
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-hidden">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70">
+      <div className="ws-table-card overflow-x-auto">
+        <table className="ws-table">
+          <thead>
             <tr>
-              <th className="px-4 py-3 font-semibold">{t('sales.item')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.revenue')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.collected')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('sales.count')}</th>
+              <th>{t('sales.item')}</th>
+              <th className="text-right">{t('reports.revenue')}</th>
+              <th className="text-right">{t('reports.collected')}</th>
+              <th className="text-right">{t('sales.count')}</th>
             </tr>
           </thead>
           <tbody>
-            {data.items.map((i) => (
-              <tr key={i.itemType} className="border-t border-forest-50">
-                <td className="px-4 py-3 font-medium text-forest-900">
-                  {SALE_ITEM_TYPES.find((x) => x.id === i.itemType)?.label || i.itemType}
-                </td>
-                <td className="px-4 py-3 text-right tabular-nums">{bdt(i.revenue)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{bdt(i.collected)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{i.count}</td>
-              </tr>
-            ))}
+            {data.items.map((i) => {
+              const pct = i.revenue > 0 ? Math.min(100, Math.round((i.collected / i.revenue) * 100)) : 0
+              return (
+                <tr key={i.itemType}>
+                  <td className="font-semibold text-forest-900">
+                    <div>{SALE_ITEM_TYPES.find((x) => x.id === i.itemType)?.label || i.itemType}</div>
+                    <div className="ws-meter mt-1.5 max-w-[140px]">
+                      <i style={{ width: `${pct}%`, background: '#0d9468' }} />
+                    </div>
+                  </td>
+                  <td className="text-right tabular-nums">{bdt(i.revenue)}</td>
+                  <td className="text-right font-semibold tabular-nums text-emerald-800">{bdt(i.collected)}</td>
+                  <td className="text-right tabular-nums"><span className="ws-badge neutral">{i.count}</span></td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -401,27 +471,32 @@ function SalesTab({ data, bdt, t }) {
 }
 
 function ProductionTab({ data, t }) {
-  if (!data || data.types.length === 0) return <EmptyState icon={Package} title={t('reports.noData')} />
+  if (!data || data.types.length === 0) return <div className="ws-panel"><EmptyState icon={Package} title={t('reports.noData')} /></div>
   return (
-    <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-hidden">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70">
+    <div className="ws-table-card overflow-x-auto">
+      <table className="ws-table">
+        <thead>
           <tr>
-            <th className="px-4 py-3 font-semibold">{t('production.type')}</th>
-            <th className="px-4 py-3 text-right font-semibold">{t('production.quantity')}</th>
-            <th className="px-4 py-3 text-right font-semibold">{t('production.unit')}</th>
-            <th className="px-4 py-3 text-right font-semibold">{t('common.count')}</th>
+            <th>{t('production.type')}</th>
+            <th className="text-right">{t('production.quantity')}</th>
+            <th className="text-right">{t('production.unit')}</th>
+            <th className="text-right">{t('common.count')}</th>
           </tr>
         </thead>
         <tbody>
           {data.types.map((r) => {
             const cfg = PRODUCTION_TYPES.find((x) => x.id === r.type)
             return (
-              <tr key={r.type} className="border-t border-forest-50">
-                <td className="px-4 py-3 font-medium text-forest-900">{cfg?.label || r.type}</td>
-                <td className="px-4 py-3 text-right font-semibold tabular-nums">{r.quantity}</td>
-                <td className="px-4 py-3 text-right text-forest-700/70">{r.unit}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{r.count}</td>
+              <tr key={r.type}>
+                <td>
+                  <span className="inline-flex items-center gap-2 font-semibold text-forest-900">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: cfg?.color || '#0d9468' }} />
+                    {cfg?.label || r.type}
+                  </span>
+                </td>
+                <td className="text-right font-bold tabular-nums text-forest-900">{r.quantity}</td>
+                <td className="text-right text-forest-700/75">{r.unit}</td>
+                <td className="text-right tabular-nums"><span className="ws-badge neutral">{r.count}</span></td>
               </tr>
             )
           })}
@@ -432,34 +507,45 @@ function ProductionTab({ data, t }) {
 }
 
 function InventoryTab({ data, bdt, t }) {
-  if (!data || data.categories.length === 0) return <EmptyState icon={Package} title={t('reports.noData')} />
+  if (!data || data.categories.length === 0) return <div className="ws-panel"><EmptyState icon={Package} title={t('reports.noData')} /></div>
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-4">
-        <MiniKpi label={t('reports.totalItems')} value={data.totalItems} />
-        <MiniKpi label={t('reports.inventoryValue')} value={bdt(data.totalValue)} />
-        <MiniKpi label={t('reports.lowStock')} value={data.lowStock} warning={data.lowStock > 0} />
-        <MiniKpi label={t('reports.expiring')} value={data.expiring + data.expired} warning={data.expiring + data.expired > 0} />
+      <div className="ws-kpi-grid">
+        <WorkspaceKpi icon={Boxes} label={t('reports.totalItems')} value={data.totalItems} tone="default" />
+        <WorkspaceKpi icon={DollarSign} label={t('reports.inventoryValue')} value={bdt(data.totalValue)} tone="emerald" />
+        <WorkspaceKpi icon={AlertTriangle} label={t('reports.lowStock')} value={data.lowStock} warning={data.lowStock > 0} tone="amber" />
+        <WorkspaceKpi icon={Package} label={t('reports.expiring')} value={data.expiring + data.expired} warning={data.expiring + data.expired > 0} tone="amber" />
       </div>
-      <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-hidden">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70">
+      <div className="ws-table-card overflow-x-auto">
+        <table className="ws-table">
+          <thead>
             <tr>
-              <th className="px-4 py-3 font-semibold">{t('inventory.category')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.items')}</th>
-              <th className="px-4 py-3 text-right font-semibold">{t('reports.value')}</th>
+              <th>{t('inventory.category')}</th>
+              <th className="text-right">{t('reports.items')}</th>
+              <th className="text-right">{t('reports.value')}</th>
             </tr>
           </thead>
           <tbody>
-            {data.categories.map((c) => (
-              <tr key={c.category} className="border-t border-forest-50">
-                <td className="px-4 py-3 font-medium text-forest-900">
-                  {INVENTORY_CATEGORIES.find((x) => x.id === c.category)?.label || c.category}
-                </td>
-                <td className="px-4 py-3 text-right tabular-nums">{c.items}</td>
-                <td className="px-4 py-3 text-right font-semibold tabular-nums">{bdt(c.value)}</td>
-              </tr>
-            ))}
+            {data.categories.map((c) => {
+              const cat = INVENTORY_CATEGORIES.find((x) => x.id === c.category)
+              const share = data.totalValue > 0 ? Math.round((c.value / data.totalValue) * 100) : 0
+              return (
+                <tr key={c.category}>
+                  <td>
+                    <div className="flex items-center gap-2 font-semibold text-forest-900">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: cat?.color || '#1c768e' }} />
+                      <span>{cat?.label || c.category}</span>
+                      <span className="ml-auto text-[11px] font-semibold text-forest-700/55 tabular-nums">{share}%</span>
+                    </div>
+                    <div className="ws-meter mt-1.5">
+                      <i style={{ width: `${share}%`, background: cat?.color || '#1c768e' }} />
+                    </div>
+                  </td>
+                  <td className="text-right tabular-nums"><span className="ws-badge neutral">{c.items}</span></td>
+                  <td className="text-right font-bold tabular-nums text-forest-900">{bdt(c.value)}</td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -471,71 +557,42 @@ function WorkersTab({ data, bdt, t }) {
   if (!data) return null
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-4">
-        <MiniKpi label={t('reports.totalWorkers')} value={data.totalWorkers} />
-        <MiniKpi label={t('reports.activeWorkers')} value={data.activeWorkers} />
-        <MiniKpi label={t('reports.monthlySalary')} value={bdt(data.monthlySalary)} />
-        <MiniKpi label={t('reports.totalPaid')} value={bdt(data.totalPaid)} />
+      <div className="ws-kpi-grid">
+        <WorkspaceKpi icon={Users} label={t('reports.totalWorkers')} value={data.totalWorkers} tone="default" />
+        <WorkspaceKpi icon={Users} label={t('reports.activeWorkers')} value={data.activeWorkers} tone="emerald" />
+        <WorkspaceKpi icon={Wallet} label={t('reports.monthlySalary')} value={bdt(data.monthlySalary)} tone="teal" />
+        <WorkspaceKpi icon={DollarSign} label={t('reports.totalPaid')} value={bdt(data.totalPaid)} tone="earth" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-          <h3 className="text-sm font-semibold text-forest-900 mb-3">{t('reports.attendance')}</h3>
+        <div className="ws-panel">
+          <h3 className="ws-panel-title mb-3"><Users className="h-4 w-4 text-emerald-700" />{t('reports.attendance')}</h3>
           <ul className="space-y-2 text-sm">
             {Object.entries(data.attendanceByStatus).map(([status, count]) => (
-              <li key={status} className="flex justify-between">
-                <span className="capitalize text-forest-700">{status.replace('_', ' ')}</span>
-                <span className="font-semibold tabular-nums text-forest-900">{count}</span>
+              <li key={status} className="flex items-center justify-between rounded-xl border border-forest-100/70 bg-[#f9fbf8] px-3.5 py-2.5">
+                <span className="font-medium capitalize text-forest-800">{status.replace('_', ' ')}</span>
+                <span className="ws-badge emerald tabular-nums">{count}</span>
               </li>
             ))}
             {Object.keys(data.attendanceByStatus).length === 0 && (
-              <li className="text-forest-700/60 text-xs">{t('reports.noData')}</li>
+              <li className="py-4 text-center text-xs text-forest-700/60">{t('reports.noData')}</li>
             )}
           </ul>
         </div>
-        <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-          <h3 className="text-sm font-semibold text-forest-900 mb-3">{t('reports.payments')}</h3>
+        <div className="ws-panel">
+          <h3 className="ws-panel-title mb-3"><Wallet className="h-4 w-4 text-amber-700" />{t('reports.payments')}</h3>
           <ul className="space-y-2 text-sm">
             {Object.entries(data.paidByType).map(([type, amount]) => (
-              <li key={type} className="flex justify-between">
-                <span className="capitalize text-forest-700">{type}</span>
-                <span className="font-semibold tabular-nums text-forest-900">{bdt(amount)}</span>
+              <li key={type} className="flex items-center justify-between rounded-xl border border-forest-100/70 bg-[#f9fbf8] px-3.5 py-2.5">
+                <span className="font-medium capitalize text-forest-800">{type}</span>
+                <span className="font-bold tabular-nums text-forest-900">{bdt(amount)}</span>
               </li>
             ))}
             {Object.keys(data.paidByType).length === 0 && (
-              <li className="text-forest-700/60 text-xs">{t('reports.noData')}</li>
+              <li className="py-4 text-center text-xs text-forest-700/60">{t('reports.noData')}</li>
             )}
           </ul>
         </div>
       </div>
-    </div>
-  )
-}
-
-/* ─────────── SMALL COMPONENTS ─────────── */
-
-function BigKpi({ icon: Icon, label, value, color = 'default' }) {
-  const tones = {
-    default: 'bg-sage text-forest-700',
-    fresh: 'bg-fresh-100 text-fresh-600',
-    earth: 'bg-earth/10 text-earth-700',
-    danger: 'bg-red-100 text-red-600',
-  }
-  return (
-    <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-      <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center', tones[color])}>
-        {Icon && <Icon className="h-5 w-5" />}
-      </div>
-      <p className="mt-3 text-[11px] uppercase tracking-wide text-forest-700/60">{label}</p>
-      <p className="mt-1 text-xl font-bold text-forest-900">{value}</p>
-    </div>
-  )
-}
-
-function MiniKpi({ label, value, warning = false }) {
-  return (
-    <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-      <p className="text-[11px] uppercase tracking-wide text-forest-700/60">{label}</p>
-      <p className={cn('mt-1 text-lg font-bold', warning ? 'text-red-600' : 'text-forest-900')}>{value}</p>
     </div>
   )
 }

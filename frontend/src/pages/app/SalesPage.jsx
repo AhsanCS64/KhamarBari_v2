@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   Plus, Search, Pencil, Trash2, ShoppingCart, AlertTriangle, Download,
-  TrendingUp, Wallet, Receipt,
+  TrendingUp, Wallet, Receipt, ShoppingBasket,
 } from 'lucide-react'
 import SalesChart from '@/components/sales/SalesChart'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import SproutLoader from '@/components/common/SproutLoader'
 import EmptyState from '@/components/common/EmptyState'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
+import { WorkspaceHero, WorkspaceKpi, WorkspacePager } from '@/components/common/WorkspaceUI'
 import SaleDialog from '@/components/sales/SaleDialog'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
@@ -72,6 +73,7 @@ export default function SalesPage() {
 
   useEffect(() => {
     refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [farm.id, selectedBranchId, search, itemType, paymentStatus, dateFrom, dateTo])
 
   useEffect(() => {
@@ -140,38 +142,42 @@ export default function SalesPage() {
   }
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-forest-900">{t('sidebar.sales')}</h1>
-          <p className="mt-1 text-sm text-forest-700/70">{t('sales.subtitle')}</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-            <Download className="h-4 w-4" /> {t('common.export')}
-          </Button>
-          <Button
-            onClick={() => {
-              setEditing(null)
-              setDialogOpen(true)
-            }}
-          >
-            <Plus className="h-4 w-4" /> {t('sales.add')}
-          </Button>
-        </div>
-      </div>
+    <div className="ws-page">
+      <WorkspaceHero
+        eyebrow={t('overview.finance')}
+        icon={ShoppingBasket}
+        title={t('sidebar.sales')}
+        description={t('sales.subtitle')}
+        theme="finance"
+        actions={
+          <>
+            <Button variant="outline" className="ws-btn-glass" onClick={exportCsv} disabled={rows.length === 0}>
+              <Download className="h-4 w-4" /> {t('common.export')}
+            </Button>
+            <Button
+              className="ws-btn-primary"
+              onClick={() => {
+                setEditing(null)
+                setDialogOpen(true)
+              }}
+            >
+              <Plus className="h-4 w-4" /> {t('sales.add')}
+            </Button>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label={t('sales.revenue')} value={bdt(totals.revenue)} tone="fresh" icon={TrendingUp} />
-        <KpiCard label={t('sales.collected')} value={bdt(totals.collected)} tone="default" icon={Wallet} />
-        <KpiCard label={t('sales.outstanding')} value={bdt(totals.outstanding)} tone="earth" icon={Receipt} />
-        <KpiCard label={t('sales.count')} value={totals.count} tone="default" icon={ShoppingCart} />
+      <div className="ws-kpi-grid">
+        <WorkspaceKpi label={t('sales.revenue')} value={bdt(totals.revenue)} tone="emerald" icon={TrendingUp} />
+        <WorkspaceKpi label={t('sales.collected')} value={bdt(totals.collected)} tone="teal" icon={Wallet} />
+        <WorkspaceKpi label={t('sales.outstanding')} value={bdt(totals.outstanding)} tone="earth" warning={totals.outstanding > 0} icon={Receipt} />
+        <WorkspaceKpi label={t('sales.count')} value={totals.count} tone="plum" icon={ShoppingCart} />
       </div>
 
       {rows.length > 0 && !error && <SalesChart rows={rows} bdt={bdt} />}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
+      <div className="ws-toolbar">
+        <div className="relative flex-1 min-w-[210px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-forest-700/50" />
           <Input
             value={search}
@@ -180,41 +186,23 @@ export default function SalesPage() {
             className="pl-9"
           />
         </div>
-        <select
-          value={itemType}
-          onChange={(e) => setItemType(e.target.value)}
-          className="h-10 rounded-xl border border-forest-100 bg-white px-3 text-sm"
-        >
+        <select value={itemType} onChange={(e) => setItemType(e.target.value)}>
           <option value="all">{t('sales.allItems')}</option>
           {SALE_ITEM_TYPES.map((s) => (
             <option key={s.id} value={s.id}>{s.label}</option>
           ))}
         </select>
-        <select
-          value={paymentStatus}
-          onChange={(e) => setPaymentStatus(e.target.value)}
-          className="h-10 rounded-xl border border-forest-100 bg-white px-3 text-sm"
-        >
+        <select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
           <option value="all">{t('sales.allStatuses')}</option>
           {PAYMENT_STATUSES.map((p) => (
             <option key={p.id} value={p.id}>{p.label}</option>
           ))}
         </select>
-        <input
-          type="date"
-          value={dateFrom}
-          onChange={(e) => setDateFrom(e.target.value)}
-          className="h-10 rounded-xl border border-forest-100 bg-white px-3 text-sm"
-        />
-        <input
-          type="date"
-          value={dateTo}
-          onChange={(e) => setDateTo(e.target.value)}
-          className="h-10 rounded-xl border border-forest-100 bg-white px-3 text-sm"
-        />
+        <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="px-3" />
+        <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="px-3" />
       </div>
 
-      <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-hidden">
+      <div className="ws-table-card">
         {loading ? (
           <SproutLoader label={t('common.loading')} />
         ) : error ? (
@@ -233,17 +221,17 @@ export default function SalesPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70">
+              <table className="ws-table">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3 font-semibold">{t('sales.date')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('sales.invoice')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('sales.item')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('sales.buyer')}</th>
-                    <th className="px-4 py-3 text-right font-semibold">{t('sales.total')}</th>
-                    <th className="px-4 py-3 text-right font-semibold">{t('sales.outstanding')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('sales.status')}</th>
-                    <th className="px-4 py-3"></th>
+                    <th>{t('sales.date')}</th>
+                    <th>{t('sales.invoice')}</th>
+                    <th>{t('sales.item')}</th>
+                    <th>{t('sales.buyer')}</th>
+                    <th className="text-right">{t('sales.total')}</th>
+                    <th className="text-right">{t('sales.outstanding')}</th>
+                    <th>{t('sales.status')}</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -251,58 +239,57 @@ export default function SalesPage() {
                     const item = SALE_ITEM_TYPES.find((s) => s.id === r.itemType)
                     const status = PAYMENT_STATUSES.find((p) => p.id === r.paymentStatus)
                     return (
-                      <tr key={r.id} className="border-t border-forest-50 hover:bg-sage/20">
-                        <td className="px-4 py-3 text-forest-700/80 whitespace-nowrap">{r.date}</td>
-                        <td className="px-4 py-3 text-xs font-mono text-forest-700/70">{r.invoiceNo}</td>
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-forest-900">{r.cropName || item?.label || r.itemType}</div>
-                          <div className="text-xs text-forest-700/60">
+                      <tr key={r.id}>
+                        <td className="text-forest-700/85 whitespace-nowrap">{r.date}</td>
+                        <td>
+                          <span className="rounded-md bg-[#eef4eb] px-2 py-0.5 font-mono text-[11px] font-semibold text-forest-800">
+                            {r.invoiceNo}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="font-semibold text-forest-900">{r.cropName || item?.label || r.itemType}</div>
+                          <div className="text-xs text-forest-700/65">
                             {r.quantity} {r.unit} × {bdt(r.unitPrice)}
                           </div>
                           {r.enclosureName && (
-                            <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                            <span className="ws-badge emerald mt-1 !py-0 !px-2 !text-[10px]">
                               Habitat: {r.enclosureName}
-                            </div>
+                            </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-forest-700/80">
-                          {r.buyer}
+                        <td className="text-forest-800">
+                          <div className="font-medium">{r.buyer}</div>
                           {r.buyerContact && (
                             <div className="text-xs text-forest-700/60">{r.buyerContact}</div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">{bdt(r.total)}</td>
-                        <td
-                          className={cn(
-                            'px-4 py-3 text-right font-semibold tabular-nums',
-                            r.outstanding > 0 ? 'text-red-600' : 'text-forest-700/60'
-                          )}
-                        >
+                        <td className="text-right font-bold tabular-nums text-forest-900">{bdt(r.total)}</td>
+                        <td className={cn('text-right font-bold tabular-nums', r.outstanding > 0 ? 'text-rose-600' : 'text-forest-700/50')}>
                           {bdt(r.outstanding)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td>
                           <span
-                            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
-                            style={{ color: status?.color, background: `${status?.color}1A` }}
+                            className="ws-badge"
+                            style={{ color: status?.color, background: `${status?.color}1A`, borderColor: `${status?.color}30` }}
                           >
                             {status?.label || r.paymentStatus}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="text-right">
                           <div className="flex justify-end gap-1">
                             <button
                               onClick={() => {
                                 setEditing(r)
                                 setDialogOpen(true)
                               }}
-                              className="rounded-lg p-1.5 hover:bg-sage text-forest-700"
+                              className="ws-icon-btn"
                               aria-label="Edit"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => setConfirm({ open: true, row: r, loading: false })}
-                              className="rounded-lg p-1.5 hover:bg-red-50 text-red-600"
+                              className="ws-icon-btn danger"
                               aria-label="Delete"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -316,31 +303,15 @@ export default function SalesPage() {
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between px-4 py-3 border-t border-forest-50 text-sm">
-                <span className="text-forest-700/60">
-                  {t('common.page')} {page} / {totalPages}
-                </span>
-                <div className="flex gap-1">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={page === 1}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
-                    {t('common.prev')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={page === totalPages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    {t('common.next')}
-                  </Button>
-                </div>
-              </div>
-            )}
+            <WorkspacePager
+              page={page}
+              totalPages={totalPages}
+              label={`${t('common.page')} ${page} / ${totalPages}`}
+              prevLabel={t('common.prev')}
+              nextLabel={t('common.next')}
+              onPrev={() => setPage((p) => p - 1)}
+              onNext={() => setPage((p) => p + 1)}
+            />
           </>
         )}
       </div>
@@ -366,25 +337,6 @@ export default function SalesPage() {
         error={confirm.error}
         onConfirm={onDelete}
       />
-    </div>
-  )
-}
-
-function KpiCard({ label, value, tone = 'default', icon: Icon }) {
-  const tones = {
-    default: 'bg-sage text-forest-700',
-    fresh: 'bg-fresh-100 text-fresh-600',
-    earth: 'bg-earth/10 text-earth-700',
-  }
-  return (
-    <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-      <div className="flex items-start justify-between">
-        <div className={cn('h-9 w-9 rounded-xl flex items-center justify-center', tones[tone])}>
-          {Icon && <Icon className="h-4 w-4" />}
-        </div>
-      </div>
-      <p className="mt-3 text-[11px] uppercase tracking-wide text-forest-700/60">{label}</p>
-      <p className="mt-1 text-lg font-bold text-forest-900">{value}</p>
     </div>
   )
 }

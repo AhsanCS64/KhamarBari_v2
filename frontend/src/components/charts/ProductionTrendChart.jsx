@@ -63,10 +63,10 @@ export default function ProductionTrendChart({ query, config, label, dateFrom, d
               content={({ active, payload }) => {
                 const point = payload?.[0]?.payload
                 if (!active || !point) return null
-                return <div className="rounded-xl border border-forest-100 bg-white p-3 text-xs shadow-md">
-                  {dateLabel(point.date)}
-                  <strong className="block">{metric} · {point.count ? fmt(point.quantity, unit) : a('noEntry')}</strong>
-                  {point.count > 0 && <span>{a('records')} · {fmt(point.count)}</span>}
+                return <div className="rounded-xl border border-emerald-100/20 bg-[#0e3025f5] p-3 text-xs text-[#f5fbf3] shadow-xl">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#d7f0c7]">{dateLabel(point.date)}</span>
+                  <strong className="mt-1 block text-sm font-bold text-white">{metric} · {point.count ? fmt(point.quantity, unit) : a('noEntry')}</strong>
+                  {point.count > 0 && <span className="mt-0.5 block text-[#c9dfd2]">{a('records')} · {fmt(point.count)}</span>}
                 </div>
               }} />
             {bars ? <Bar name={metric} dataKey="quantity" maxBarSize={48} radius={[5,5,0,0]} fill={color} isAnimationActive={false} />

@@ -45,7 +45,7 @@ export default function SalesChart({ rows, bdt }) {
   ]
 
   return (
-    <section className="grid min-w-0 overflow-hidden rounded-2xl border border-forest-50 bg-white shadow-card lg:grid-cols-[minmax(0,1fr)_250px]">
+    <section className="ws-panel !p-0 grid min-w-0 overflow-hidden lg:grid-cols-[minmax(0,1fr)_260px]">
       <div className="min-w-0 p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -76,14 +76,15 @@ export default function SalesChart({ rows, bdt }) {
               <CartesianGrid strokeDasharray="4 5" stroke="#DFE9E3" vertical={false} />
               <XAxis dataKey="date" tickFormatter={key => format(key, true)} tickMargin={9} tickLine={false} axisLine={false} tick={{ fill: '#52685F', fontSize: 11 }} />
               <YAxis width={58} tickFormatter={v => '৳' + compact.format(v)} tickLine={false} axisLine={false} tick={{ fill: '#64786F', fontSize: 11 }} />
-              <Tooltip cursor={{ fill: '#F2F7F3', radius: 8 }} content={({ payload }) => {
+              <Tooltip cursor={{ fill: 'rgba(13,148,104,0.06)', radius: 8 }} content={({ payload }) => {
                 const point = payload?.[0]?.payload
                 return point && (
-                  <div className="rounded-xl border border-forest-50 bg-white p-3 text-xs text-forest-900 shadow-lg">
-                    <strong>{format(point.date)}</strong>
+                  <div className="rounded-xl border border-emerald-100/20 bg-[#0e3025f5] p-3 text-xs text-[#f5fbf3] shadow-xl">
+                    <strong className="text-[10.5px] font-bold uppercase tracking-wider text-[#d7f0c7]">{format(point.date)}</strong>
                     {['revenue', 'collected', 'outstanding'].map(key => (
-                      <div key={key} className="mt-2 flex justify-between gap-4">
-                        {t('sales.' + key)}<b>{bdt(point[key])}</b>
+                      <div key={key} className="mt-1.5 flex justify-between gap-5">
+                        <span className="text-[#cde0d4]">{t('sales.' + key)}</span>
+                        <b className="tabular-nums text-white">{bdt(point[key])}</b>
                       </div>
                     ))}
                   </div>
@@ -97,7 +98,7 @@ export default function SalesChart({ rows, bdt }) {
           </ResponsiveContainer>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-4 border-t border-forest-50 bg-[#f6faf7] p-4 lg:flex-col lg:border-l lg:border-t-0">
+      <div className="flex flex-wrap items-center justify-center gap-4 border-t border-forest-100/70 bg-gradient-to-b from-[#f4f9f2] to-[#eef5ec] p-5 lg:flex-col lg:border-l lg:border-t-0">
         <div className="relative grid h-28 w-28 place-items-center">
           <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden="true" fill="none" strokeWidth="9">
             <circle cx="50" cy="50" r="44" stroke={revenue ? due : '#e4ede8'} />

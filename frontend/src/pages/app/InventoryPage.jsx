@@ -3,13 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   Plus, Search, Pencil, Trash2, Package, AlertTriangle, Download,
-  TrendingUp, Clock, ArrowRightLeft, History,
+  TrendingUp, Clock, ArrowRightLeft, History, Boxes,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import SproutLoader from '@/components/common/SproutLoader'
 import EmptyState from '@/components/common/EmptyState'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
+import { WorkspaceHero, WorkspaceKpi, WorkspacePager } from '@/components/common/WorkspaceUI'
 import ItemDialog from '@/components/inventory/ItemDialog'
 import MovementDialog from '@/components/inventory/MovementDialog'
 import MovementHistoryDialog from '@/components/inventory/MovementHistoryDialog'
@@ -104,44 +105,53 @@ export default function InventoryPage() {
   }
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="ws-page">
+      <WorkspaceHero
+        eyebrow={t('overview.operations')}
+        icon={Boxes}
+        title={t('sidebar.inventory')}
+        description={t('inventory.subtitle')}
+        theme="teal"
+        actions={
+          <>
+            <Button variant="outline" className="ws-btn-glass" onClick={exportCsv} disabled={rows.length === 0}>
+              <Download className="h-4 w-4" /> {t('common.export')}
+            </Button>
+            <Button className="ws-btn-primary" onClick={() => setItemDialog({ open: true, editing: null })}>
+              <Plus className="h-4 w-4" /> {t('inventory.addItem')}
+            </Button>
+          </>
+        }
+      />
+
+      <div className="ws-kpi-grid">
+        <WorkspaceKpi label={t('inventory.totalItems')} value={totals.totalItems} tone="teal" icon={Package} />
+        <WorkspaceKpi label={t('inventory.totalValue')} value={bdt(totals.totalValue)} tone="emerald" icon={TrendingUp} />
+        <WorkspaceKpi label={t('inventory.lowStock')} value={totals.lowStock} tone="earth" warning={totals.lowStock > 0} icon={AlertTriangle} />
+        <WorkspaceKpi label={t('inventory.expiring')} value={totals.expiring + totals.expired} tone="warning" warning={totals.expiring + totals.expired > 0} icon={Clock} />
+      </div>
+
+      {itemId ? (
         <div>
-          <h1 className="text-2xl font-bold text-forest-900">{t('sidebar.inventory')}</h1>
-          <p className="mt-1 text-sm text-forest-700/70">{t('inventory.subtitle')}</p>
+          <Button variant="outline" asChild><Link to="/dashboard/inventory">{t('dailyBrief.allInventory')}</Link></Button>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-            <Download className="h-4 w-4" /> {t('common.export')}
-          </Button>
-          <Button onClick={() => setItemDialog({ open: true, editing: null })}>
-            <Plus className="h-4 w-4" /> {t('inventory.addItem')}
-          </Button>
+      ) : (
+        <div className="ws-toolbar">
+          <div className="relative flex-1 min-w-[210px]">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-forest-700/50" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('inventory.searchPlaceholder')} className="pl-9" />
+          </div>
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="all">{t('inventory.allCategories')}</option>
+            {INVENTORY_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+          <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)}>
+            {STOCK_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </select>
         </div>
-      </div>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard label={t('inventory.totalItems')} value={totals.totalItems} tone="default" icon={Package} />
-        <KpiCard label={t('inventory.totalValue')} value={bdt(totals.totalValue)} tone="fresh" icon={TrendingUp} />
-        <KpiCard label={t('inventory.lowStock')} value={totals.lowStock} tone="earth" icon={AlertTriangle} />
-        <KpiCard label={t('inventory.expiring')} value={totals.expiring + totals.expired} tone="warning" icon={Clock} />
-      </div>
-
-      {itemId ? <Button variant="outline" asChild><Link to="/dashboard/inventory">{t('dailyBrief.allInventory')}</Link></Button> : <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-forest-700/50" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('inventory.searchPlaceholder')} className="pl-9" />
-        </div>
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className="h-10 rounded-xl border border-forest-100 bg-white px-3 text-sm">
-          <option value="all">{t('inventory.allCategories')}</option>
-          {INVENTORY_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
-        <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)} className="h-10 rounded-xl border border-forest-100 bg-white px-3 text-sm">
-          {STOCK_FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-        </select>
-      </div>}
-
-      <div className="rounded-2xl border border-forest-50 bg-white shadow-card overflow-hidden">
+      <div className="ws-table-card">
         {loading ? (
           <SproutLoader label={t('common.loading')} />
         ) : error ? (
@@ -160,97 +170,105 @@ export default function InventoryPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-sage/40 text-[11px] uppercase tracking-wider text-forest-700/70">
+              <table className="ws-table">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3 font-semibold">{t('inventory.name')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('inventory.category')}</th>
-                    <th className="px-4 py-3 text-right font-semibold">{t('inventory.quantity')}</th>
-                    <th className="px-4 py-3 font-semibold">{t('inventory.expiry')}</th>
-                    <th className="px-4 py-3 text-right font-semibold">{t('inventory.value')}</th>
-                    <th className="px-4 py-3"></th>
+                    <th>{t('inventory.name')}</th>
+                    <th>{t('inventory.category')}</th>
+                    <th className="text-right">{t('inventory.quantity')}</th>
+                    <th>{t('inventory.expiry')}</th>
+                    <th className="text-right">{t('inventory.value')}</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
                   {pageRows.map((r) => {
                     const cat = INVENTORY_CATEGORIES.find((c) => c.id === r.category)
                     const days = daysToExpiry(r.expiryDate)
-                    const isLow = Number(r.quantity) <= Number(r.minimumThreshold) && Number(r.quantity) > 0
+                    const qty = Number(r.quantity) || 0
+                    const min = Number(r.minimumThreshold) || 0
+                    const isEmpty = qty <= 0
+                    const isLow = qty <= min && qty > 0
+                    const ratio = min > 0 ? Math.min(100, Math.round((qty / (min * 2)) * 100)) : 100
                     return (
-                      <tr key={r.id} className="border-t border-forest-50 hover:bg-sage/20">
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-forest-900">{r.name}</div>
-                          {r.sku && <div className="text-xs text-forest-700/60">SKU: {r.sku}</div>}
-                          {r.supplier && <div className="text-xs text-forest-700/60">{r.supplier}</div>}
+                      <tr key={r.id}>
+                        <td>
+                          <div className="font-semibold text-forest-900">{r.name}</div>
+                          <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-forest-700/60">
+                            {r.sku && <span className="font-mono">SKU: {r.sku}</span>}
+                            {r.supplier && <span>{r.supplier}</span>}
+                          </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <span className="inline-flex items-center gap-1.5 text-xs">
-                            <span className="h-2 w-2 rounded-full" style={{ background: cat?.color }} />
+                        <td>
+                          <span className="ws-badge neutral">
+                            <span className="h-2 w-2 rounded-full" style={{ background: cat?.color || '#1c768e' }} />
                             {cat?.label || r.category}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className={cn('font-semibold tabular-nums', isLow ? 'text-red-600' : 'text-forest-900')}>
-                            {r.quantity} {r.unit}
-                          </div>
-                          {isLow && (
-                            <div className="text-[10px] text-red-600 uppercase font-semibold">
-                              {t('inventory.lowBadge')}
+                        <td className="text-right">
+                          <div className="inline-flex flex-col items-end gap-1 min-w-[100px]">
+                            <div className={cn('font-bold tabular-nums', isEmpty || isLow ? 'text-rose-600' : 'text-forest-900')}>
+                              {r.quantity} {r.unit}
                             </div>
-                          )}
-                          <div className="text-[10px] text-forest-700/60">
-                            {t('inventory.min')}: {r.minimumThreshold}
+                            <div className="ws-meter w-24">
+                              <i style={{ width: `${ratio}%`, background: isEmpty || isLow ? '#d94661' : '#0d9468' }} />
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[10.5px] text-forest-700/60">
+                              {(isEmpty || isLow) && (
+                                <span className="ws-badge coral !py-0 !px-1.5 !text-[10px]">{t('inventory.lowBadge')}</span>
+                              )}
+                              <span>{t('inventory.min')}: {r.minimumThreshold}</span>
+                            </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td>
                           {r.expiryDate ? (
-                            <div>
-                              <div className="text-xs text-forest-700/80">{r.expiryDate}</div>
+                            <div className="flex flex-col items-start gap-1">
+                              <span className="text-xs font-medium text-forest-800">{r.expiryDate}</span>
                               {days !== null && (
-                                <div className={cn(
-                                  'text-[10px] font-semibold',
-                                  days < 0 ? 'text-red-600' : days <= 30 ? 'text-amber-600' : 'text-forest-700/60'
-                                )}>
-                                  {days < 0
-                                    ? t('inventory.expired')
-                                    : t('inventory.daysLeft', { days })}
-                                </div>
+                                <span className={cn('ws-badge !py-0 !text-[10px]', days < 0 ? 'coral' : days <= 30 ? 'amber' : 'neutral')}>
+                                  {days < 0 ? t('inventory.expired') : t('inventory.daysLeft', { days })}
+                                </span>
                               )}
                             </div>
                           ) : (
                             <span className="text-xs text-forest-700/40">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                        <td className="text-right font-bold tabular-nums text-forest-900">
                           {bdt(r.quantity * r.unitPrice)}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="text-right">
                           <div className="flex justify-end gap-1">
                             <button
                               onClick={() => setMovementDialog({ open: true, item: r })}
-                              className="rounded-lg p-1.5 hover:bg-sage text-forest-700"
+                              className="ws-icon-btn"
                               title={t('inventory.recordMovement')}
+                              aria-label={t('inventory.recordMovement')}
                             >
                               <ArrowRightLeft className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => setHistoryDialog({ open: true, item: r })}
-                              className="rounded-lg p-1.5 hover:bg-sage text-forest-700"
+                              className="ws-icon-btn"
                               title={t('inventory.movementHistory')}
+                              aria-label={t('inventory.movementHistory')}
                             >
                               <History className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => setItemDialog({ open: true, editing: r })}
-                              className="rounded-lg p-1.5 hover:bg-sage text-forest-700"
+                              className="ws-icon-btn"
                               title={t('common.edit')}
+                              aria-label={t('common.edit')}
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => setConfirm({ open: true, row: r, loading: false })}
-                              className="rounded-lg p-1.5 hover:bg-red-50 text-red-600"
+                              className="ws-icon-btn danger"
                               title={t('common.delete')}
+                              aria-label={t('common.delete')}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -263,21 +281,15 @@ export default function InventoryPage() {
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between px-4 py-3 border-t border-forest-50 text-sm">
-                <span className="text-forest-700/60">
-                  {t('common.page')} {page} / {totalPages}
-                </span>
-                <div className="flex gap-1">
-                  <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
-                    {t('common.prev')}
-                  </Button>
-                  <Button size="sm" variant="outline" disabled={page === totalPages} onClick={() => setPage((p) => p + 1)}>
-                    {t('common.next')}
-                  </Button>
-                </div>
-              </div>
-            )}
+            <WorkspacePager
+              page={page}
+              totalPages={totalPages}
+              label={`${t('common.page')} ${page} / ${totalPages}`}
+              prevLabel={t('common.prev')}
+              nextLabel={t('common.next')}
+              onPrev={() => setPage((p) => p - 1)}
+              onNext={() => setPage((p) => p + 1)}
+            />
           </>
         )}
       </div>
@@ -312,26 +324,6 @@ export default function InventoryPage() {
         loading={confirm.loading}
         onConfirm={onDelete}
       />
-    </div>
-  )
-}
-
-function KpiCard({ label, value, tone = 'default', icon: Icon }) {
-  const tones = {
-    default: 'bg-sage text-forest-700',
-    fresh: 'bg-fresh-100 text-fresh-600',
-    earth: 'bg-earth/10 text-earth-700',
-    warning: 'bg-amber-100 text-amber-700',
-  }
-  return (
-    <div className="rounded-2xl border border-forest-50 bg-white p-4 shadow-card">
-      <div className="flex items-start justify-between">
-        <div className={cn('h-9 w-9 rounded-xl flex items-center justify-center', tones[tone])}>
-          {Icon && <Icon className="h-4 w-4" />}
-        </div>
-      </div>
-      <p className="mt-3 text-[11px] uppercase tracking-wide text-forest-700/60">{label}</p>
-      <p className="mt-1 text-lg font-bold text-forest-900">{value}</p>
     </div>
   )
 }

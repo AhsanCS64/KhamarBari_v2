@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 import '@/i18n'
 import '@/styles/globals.css'
 import '@/styles/refinement.css'
+import '@/styles/workspace-pages.css'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },

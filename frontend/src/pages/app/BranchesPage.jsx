@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Archive, GitBranch, MapPin, Pencil, Plus, Users, Warehouse } from 'lucide-react'
+import { Archive, ArrowRight, CheckCircle2, GitBranch, MapPin, Pencil, Plus, Users, Warehouse } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
+import SproutLoader from '@/components/common/SproutLoader'
 import CreateBranchDialog from '@/components/branch/CreateBranchDialog'
+import { WorkspaceHero } from '@/components/common/WorkspaceUI'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import { archiveBranch, listBranches, updateBranch } from '@/services/branchService'
@@ -81,31 +83,32 @@ export default function BranchesPage() {
   }
 
   if (!['owner', 'admin'].includes(user?.role)) {
-    return <div className="p-6 text-sm text-forest-700">Branch management is available to farm owners and administrators.</div>
+    return <div className="ws-page"><p className="ws-notice info">Branch management is available to farm owners and administrators.</p></div>
   }
 
   return (
-    <main className="space-y-6 p-4 sm:p-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-forest-600">
-            <GitBranch className="h-3.5 w-3.5" /> Farm structure
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-forest-900">Branches</h1>
-          <p className="mt-1 max-w-2xl text-sm text-forest-700/70">
-            Manage farm locations and review their server-backed enclosure and staff records.
-          </p>
-        </div>
-        <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> New branch</Button>
-      </header>
+    <main className="ws-page">
+      <WorkspaceHero
+        eyebrow="Farm structure"
+        icon={GitBranch}
+        title="Branches"
+        description="Manage farm locations and review their server-backed enclosure and staff records."
+        actions={
+          <Button className="ws-btn-primary" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" /> New branch
+          </Button>
+        }
+      />
 
-      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {error && <div role="alert" className="ws-notice error">{error}</div>}
       {loading ? (
-        <div className="rounded-2xl border border-forest-100 bg-white p-8 text-center text-sm text-forest-700">Loading branches…</div>
+        <div className="ws-panel py-12"><SproutLoader label="Loading branches…" /></div>
       ) : branches.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-forest-200 bg-white px-6 py-14 text-center">
-          <GitBranch className="mx-auto h-8 w-8 text-forest-400" />
-          <h2 className="mt-3 font-semibold text-forest-900">No active branches</h2>
+        <div className="ws-panel border-dashed py-14 text-center">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-sage text-forest-700">
+            <GitBranch className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 font-semibold text-forest-900">No active branches</h2>
           <p className="mt-1 text-sm text-forest-700/70">Create a branch to organize work by farm location.</p>
         </div>
       ) : (
@@ -113,32 +116,56 @@ export default function BranchesPage() {
           {branches.map((branch) => {
             const selected = selectedBranchId === branch.id
             const headcount = branch.enclosures.reduce((sum, enclosure) => sum + Number(enclosure.occupied || 0), 0)
+            const capacity = branch.enclosures.reduce((sum, enclosure) => sum + Number(enclosure.capacity || 0), 0)
+            const utilization = capacity > 0 ? Math.min(100, Math.round((headcount / capacity) * 100)) : 0
             return (
-              <article key={branch.id} className={`overflow-hidden rounded-2xl border bg-white shadow-sm ${selected ? 'border-emerald-400 ring-2 ring-emerald-100' : 'border-forest-100'}`}>
-                <div className="flex items-start justify-between gap-3 border-b border-forest-50 px-5 py-4">
+              <article
+                key={branch.id}
+                className="ws-item-card !p-0 overflow-hidden"
+                data-accent={selected ? 'emerald' : undefined}
+              >
+                <div className={`flex items-start justify-between gap-3 border-b border-forest-100/70 px-5 py-4 ${selected ? 'bg-gradient-to-r from-[#eaf6ef] to-[#f7fcf9]' : 'bg-gradient-to-r from-[#f4f8f1] to-[#fcfdf9]'}`}>
                   <div className="min-w-0">
-                    <h2 className="truncate text-lg font-bold text-forest-900">{branch.name}</h2>
-                    <p className="mt-1 flex items-center gap-1.5 text-sm text-forest-700/70">
-                      <MapPin className="h-3.5 w-3.5" />{branch.location}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="truncate text-lg font-bold text-forest-900">{branch.name}</h2>
+                      {selected && (
+                        <span className="ws-badge emerald">
+                          <CheckCircle2 className="h-3 w-3" /> Selected
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 flex items-center gap-1.5 text-sm text-forest-700/80">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-700" />{branch.location}
                     </p>
-                    <p className="mt-1 text-xs text-forest-700/60">{branch.managerName} · {branch.managerContact}</p>
+                    <p className="mt-1 text-xs font-medium text-forest-700/60">{branch.managerName} · {branch.managerContact}</p>
                   </div>
                   <div className="flex gap-1">
-                    <button onClick={() => setEditing(branch)} aria-label={`Edit ${branch.name}`} className="grid h-9 w-9 place-items-center rounded-lg text-forest-700 hover:bg-sage"><Pencil className="h-4 w-4" /></button>
-                    <button onClick={() => setConfirm({ open: true, branch, loading: false })} disabled={branches.length < 2} aria-label={`Archive ${branch.name}`} className="grid h-9 w-9 place-items-center rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-30"><Archive className="h-4 w-4" /></button>
+                    <button onClick={() => setEditing(branch)} aria-label={`Edit ${branch.name}`} className="ws-icon-btn"><Pencil className="h-4 w-4" /></button>
+                    <button onClick={() => setConfirm({ open: true, branch, loading: false })} disabled={branches.length < 2} aria-label={`Archive ${branch.name}`} className="ws-icon-btn danger disabled:opacity-30"><Archive className="h-4 w-4" /></button>
                   </div>
                 </div>
                 {branch.detailError && <p role="alert" className="px-5 pt-3 text-xs text-amber-700">{branch.detailError}</p>}
-                <div className="grid grid-cols-3 divide-x divide-forest-50 px-2 py-4">
+                <div className="grid grid-cols-3 divide-x divide-forest-100/70 px-2 py-5">
                   <Metric icon={Warehouse} label="Enclosures" value={branch.enclosures.length} />
                   <Metric icon={Users} label="Staff" value={branch.workers.length} />
-                  <Metric icon={Users} label="Occupied capacity" value={headcount.toLocaleString()} />
+                  <Metric icon={Users} label="Occupied" value={headcount.toLocaleString()} />
                 </div>
-                <div className="flex flex-wrap justify-between gap-2 border-t border-forest-50 px-5 py-3">
-                  <Button variant="outline" size="sm" onClick={() => { setBranch(branch.id); navigate('/dashboard') }}>
-                    {selected ? 'Current branch' : 'View branch'}
+                {capacity > 0 && (
+                  <div className="px-5 pb-4">
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-forest-700/70">
+                      <span>Capacity utilization</span>
+                      <span className="tabular-nums text-forest-900">{utilization}%</span>
+                    </div>
+                    <div className="ws-meter">
+                      <i style={{ width: `${utilization}%`, background: utilization > 90 ? '#d94661' : utilization > 75 ? '#dc8d1a' : '#0d9468' }} />
+                    </div>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-forest-100/70 bg-[#fafcf8] px-5 py-3">
+                  <Button variant="outline" size="sm" className="rounded-xl bg-white" onClick={() => { setBranch(branch.id); navigate('/dashboard') }}>
+                    {selected ? 'Open branch dashboard' : 'View branch'}
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
-                  {selected && <span className="self-center text-xs font-semibold text-emerald-700">Selected</span>}
                 </div>
               </article>
             )
@@ -190,9 +217,11 @@ function Field({ name, label, value }) {
 function Metric({ icon: Icon, label, value }) {
   return (
     <div className="flex flex-col items-center gap-1 px-2 text-center">
-      <Icon className="h-4 w-4 text-emerald-700" />
-      <span className="text-xl font-bold text-forest-900">{value}</span>
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-forest-700/60">{label}</span>
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#e6f6ef] text-emerald-700">
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="mt-1 text-xl font-bold tabular-nums text-forest-900">{value}</span>
+      <span className="text-[10px] font-bold uppercase tracking-wider text-forest-700/60">{label}</span>
     </div>
   )
 }
