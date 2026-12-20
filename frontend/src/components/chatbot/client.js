@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { apiFetch, queryString } from '@/lib/api'
 import { farmAnswer } from './farmAnswers'
 import { allowed, destination, enclosureLookupName, farmQuestion, isApplicationQuestion } from './farmQuestions'
-import { agentAnswer, agentRequest } from './agentAnswer'
+import { agentAnswer, agentRequest, roleAccessAnswer } from './agentAnswer'
 import { teamProfiles } from '@/lib/teamProfiles'
 import en from '@/i18n/en.json'
 import bn from '@/i18n/bn.json'
@@ -36,6 +36,22 @@ const response = z.object({
 const base = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api' : '/api')).replace(/\/+$/, '')
 
 export async function askDashboard(message, history, user, branchId, bn, signal) {
+  const result = await apiFetch('/dashboard/chashi/ask', {
+    method: 'POST', signal, cache: 'no-store',
+    body: JSON.stringify(agentRequest(message, history, branchId, bn)),
+  })
+  const language = result.language || (bn ? 'bn' : 'en')
+  const local = { mode: 'farm', language, links: [], topics: [] }
+  if (result.mode === 'blocked') return {
+    ...local, text: {
+      bn: 'ব্যক্তিগত তথ্য, পাসওয়ার্ড বা লিংক বাদ দিয়ে খামারের প্রশ্নটি আবার লিখুন।',
+      latin: 'Private details, password ba link bad diye proshnota abar likhun.',
+      en: 'Please rephrase your farm question without private details, passwords or links.',
+    }[language],
+  }
+  if (result.mode !== 'fallback') return agentAnswer(result, message, bn, linkIds)
+
+  // Retain local reports when Gemini is unavailable.
   const enclosureName = enclosureLookupName(message)
   if (enclosureName) {
     if (!allowed(user, 'enclosures')) return farmAnswer({ kind: 'access' }, message, bn)
@@ -77,30 +93,15 @@ export async function askDashboard(message, history, user, branchId, bn, signal)
         enclosure.lastCheck && `Last checked: ${enclosure.lastCheck}`]
     return { ...reply, text: details.filter(Boolean).join('\n') }
   }
-  if (isApplicationQuestion(message)) {
-    const answer = await ask(message, history, bn ? 'bn' : 'en', signal)
-    const routes = [...new Set(answer.topics.map(topic => destination(user, topic)).filter(Boolean))]
-    return routes.length ? { ...answer, routes } : answer
-  }
   const question = farmQuestion(message, history, user)
-  if (question?.species || question?.focus) return askFarm(question, branchId, message, bn, signal)
-  const result = await apiFetch('/dashboard/chashi/ask', {
-    method: 'POST', signal, cache: 'no-store',
-    body: JSON.stringify(agentRequest(message, history, branchId, bn)),
-  })
-  const local = { mode: 'farm', language: bn ? 'bn' : 'en', links: [], topics: [] }
-  if (result.mode === 'blocked') return {
-    ...local, text: bn ? 'ব্যক্তিগত তথ্য, পাসওয়ার্ড বা লিংক বাদ দিয়ে খামারের প্রশ্নটি আবার লিখুন।'
-      : 'Please rephrase your farm question without private details, passwords or links.',
+  if (question) {
+    if (question.kind === 'access') return roleAccessAnswer(language)
+    const answer = await askFarm(question, branchId, message, bn, signal)
+    return { ...answer, partial: Boolean(answer.report), canRetry: Boolean(answer.report) }
   }
-  if (result.mode !== 'fallback') return agentAnswer(result, message, bn, linkIds)
-
-  // Only fall back to local interpretation if the provider did not return evidence.
-  // Never retry a private question on the public FAQ endpoint.
-  if (question) return { ...await askFarm(question, branchId, message, bn, signal), partial: true }
-  if (asksAboutCreator(message)) return offline(message, bn)
+  if (isApplicationQuestion(message) || asksAboutCreator(message)) return offline(message, bn)
   return {
-    ...local, help: true, text: bn ? 'এখন শুধু সরাসরি রিপোর্ট দেখতে পারছি। নিচের একটি প্রশ্ন বাছুন বা একটু পরে আবার চেষ্টা করুন।'
+    ...local, help: true, canRetry: true, text: bn ? 'এখন শুধু সরাসরি রিপোর্ট দেখতে পারছি। নিচের একটি প্রশ্ন বাছুন বা একটু পরে আবার চেষ্টা করুন।'
       : 'I can only check individual reports right now. Try one below, or ask again in a moment.',
   }
 }

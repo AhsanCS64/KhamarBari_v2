@@ -31,8 +31,16 @@ const examples = [
   ['complaints', 'Open complaints', 'অভিযোগ খুলুন'],
 ]
 
-export function dashboardHelp(user, bn) {
-  return examples.filter(([key]) => key === 'overview' || key === 'summary' || allowed(user, key))
+const combinedExamples = [
+  ['sales', 'Which enclosure earned the most last month, and what share of sales was that?', 'গত মাসে কোন এনক্লোজারে বিক্রি সবচেয়ে বেশি ছিল, আর মোট বিক্রির কত শতাংশ ছিল?', ['enclosures']],
+  ['production', 'Compare production and sales week by week this month', 'এই মাসে সপ্তাহ ধরে উৎপাদন আর বিক্রির তুলনা করো', ['sales']],
+  ['overview', 'What could delay my upcoming orders?', 'কী কারণে সামনের অর্ডারগুলো দেরি হতে পারে?', ['tracker']],
+]
+
+export function dashboardHelp(user, bn, { combined = false } = {}) {
+  const ready = combined ? combinedExamples.filter(([key, , , required]) =>
+    allowed(user, key) && required.every(section => allowed(user, section))) : []
+  return [...ready, ...examples.filter(([key]) => key === 'summary' ? allowed(user, 'overview') : allowed(user, key))]
     .map(row => ({ key: row[0], text: row[bn ? 2 : 1] }))
 }
 

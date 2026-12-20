@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   User, Camera, Upload, Trash2, Check, AlertTriangle, ShieldCheck,
   Building2, KeyRound, Sparkles, MapPin, Phone, Mail, Save
@@ -22,6 +22,7 @@ const PRESET_AVATARS = [
 
 export default function ProfilePage() {
   const { t } = useTranslation()
+  const { hash, key: locationKey } = useLocation()
   const user = useAuthStore((s) => s.user)
   const farm = useAuthStore((s) => s.farm)
   const updateProfile = useAuthStore((s) => s.updateProfile)
@@ -49,6 +50,14 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = useState('')
 
   const fileInputRef = useRef(null)
+  const passwordSection = useRef(null)
+
+  useEffect(() => {
+    if (hash === '#password') {
+      passwordSection.current?.scrollIntoView({ block: 'start' })
+      passwordSection.current?.focus({ preventScroll: true })
+    }
+  }, [hash, locationKey])
 
   useEffect(() => {
     setName(user?.name || '')
@@ -114,12 +123,12 @@ export default function ProfilePage() {
     setPasswordError('')
 
     if (!newPassword || newPassword.length < 6) {
-      setPasswordError('Password must be at least 6 characters.')
+      setPasswordError(t('errors.password'))
       return
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError('New password and confirm password do not match.')
+      setPasswordError(t('profile.passwordMismatch'))
       return
     }
 
@@ -128,9 +137,9 @@ export default function ProfilePage() {
     setSavingPassword(false)
 
     if (error) {
-      setPasswordError(error)
+      setPasswordError(error === 'Current password is incorrect' ? t('profile.incorrectPassword') : error)
     } else {
-      setPasswordSuccess('Password changed securely!')
+      setPasswordSuccess(t('profile.passwordChanged'))
       setNewPassword('')
       setConfirmPassword('')
       setCurrentPassword('')
@@ -395,26 +404,27 @@ export default function ProfilePage() {
           </section>
 
           {/* Change Password Card */}
-          <section id="password" className="rounded-2xl border border-forest-100 bg-white p-5 shadow-soft">
+          <section id="password" ref={passwordSection} tabIndex={-1} aria-labelledby="password-heading"
+            className="scroll-mt-24 rounded-2xl border border-forest-100 bg-white p-5 shadow-soft">
             <div className="border-b border-forest-50 pb-4 mb-4">
-              <h2 className="text-base font-bold text-forest-900 flex items-center gap-2">
+              <h2 id="password-heading" className="text-base font-bold text-forest-900 flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-emerald-700" />
-                <span>Change Password</span>
+                <span>{t('profile.changePassword')}</span>
               </h2>
               <p className="mt-0.5 text-xs text-forest-700/70">
-                Update your account password to protect access to farm financials and livestock records.
+                {t('profile.passwordHelp')}
               </p>
             </div>
 
             {passwordSuccess && (
-              <div className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs px-3.5 py-2.5 flex items-center gap-2">
+              <div role="status" className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs px-3.5 py-2.5 flex items-center gap-2">
                 <Check className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>{passwordSuccess}</span>
               </div>
             )}
 
             {passwordError && (
-              <div className="mb-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 flex items-center gap-2">
+              <div role="alert" className="mb-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
                 <span>{passwordError}</span>
               </div>
@@ -422,7 +432,7 @@ export default function ProfilePage() {
 
             <form onSubmit={handleSavePassword} className="space-y-4">
               <div>
-                <Label htmlFor="currentPassword">Current Password</Label>
+                <Label htmlFor="currentPassword">{t('profile.currentPassword')}</Label>
                 <Input
                   id="currentPassword"
                   type="password"
@@ -435,25 +445,28 @@ export default function ProfilePage() {
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="newPassword">New Password</Label>
+                  <Label htmlFor="newPassword">{t('profile.newPassword')}</Label>
                   <Input
                     id="newPassword"
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Min 6 characters"
+                    autoComplete="new-password"
+                    minLength={6}
+                    required
                     className="mt-1.5"
                   />
                 </div>
 
                 <div>
-                  <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                  <Label htmlFor="confirmPassword">{t('profile.confirmPassword')}</Label>
                   <Input
                     id="confirmPassword"
                     type="password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter password"
+                    autoComplete="new-password"
+                    required
                     className="mt-1.5"
                   />
                 </div>
@@ -466,7 +479,7 @@ export default function ProfilePage() {
                   variant="outline"
                   className="font-semibold"
                 >
-                  {savingPassword ? t('common.loading', 'Updating...') : 'Update Password'}
+                  {savingPassword ? t('common.loading') : t('profile.updatePassword')}
                 </Button>
               </div>
             </form>

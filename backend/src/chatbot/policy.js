@@ -6,10 +6,25 @@ export function normalize(text) {
   return text.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/gu, '').trim()
 }
 
+// Navigation comes from reviewed link IDs and page permissions. Model text
+// may still contain Markdown link syntax, which the plain-text chat strips.
+export function plainReply(text) {
+  return text
+    .replace(/[\u202a-\u202e\u2066-\u2069]/gu, '')
+    .replace(/!?\[([^\]\n]{1,140})\]\([^)\n]{1,500}\)/gu, '$1')
+    .replace(/\[(production|sales|expenses|inventory|complaints|tracker|orders|crops|staff|settings|profile|reports|utilities|branches|enclosures|animals|workers)\]/gi, '$1')
+    .replace(/(?:https?:\/\/|www\.)[^\s<>]+/gi, '')
+    .replace(/^[#]{1,6}\s+/gm, '')
+    .trim()
+}
+
 export function language(text, previous = 'en') {
-  if (/[\u0980-\u09FF]/u.test(text)) return 'bn'
-  if (/\b(ami|amar|koyta|koto|koyti|kivabe|kibhabe|ki|ache|ase|korbo|kori|koren|kore|hobe|chai|parbo|khamar|murgi|mach|goru|diben|ke|ar|bolen|banai(se|che)?|khoroch)\b/i.test(text)) return 'latin'
-  if (/\b(what|can|how|is|the|where|who|please|my|which|i|why|about|in english)\b/i.test(text)) return 'en'
+  if (/\b(?:in|reply in|answer in) english\b|ইংরেজিতে বল/u.test(text.toLowerCase())) return 'en'
+  if (/\b(?:in banglish|banglish e)\b|বাংলিশে বল/iu.test(text)) return 'latin'
+  if (/\b(?:in bengali|in bangla|banglay bol(?:o|un)?)\b|বাংলায় বল|বাংলায় বল/iu.test(text)) return 'bn'
+  if (/[অ-ৡয়ড়ঢ়]/u.test(text)) return 'bn'
+  if (/\b(ami|amar|amader|apni|koyta|koita|koto|koyti|kivabe|kibhabe|kemne|kothay|kothai|kobe|keno|ki|ache|ase|korbo|kori|koren|kore|hobe|hoise|hoyese|dekhi|dekhbo|dekhte|chai|parbo|khamar|murgi|mach|goru|diben|ke|ar|bolen|banai(se|che)?|khoroch|bikri|ajke|ajker|ager|shakha|obhijog)\b/i.test(text)) return 'latin'
+  if (/\b(what|can|how|is|the|where|who|please|my|which|i|why|about)\b/i.test(text)) return 'en'
   return previous
 }
 
@@ -66,12 +81,19 @@ export function capabilityQuestion(text) {
   return /\b(?:can i|could i|can we|could we|is it possible to)\b/iu.test(normalize(text))
 }
 
+export function accountHelpIntent(message) {
+  const q = normalize(message).toLowerCase().replace(/[?!.।]+$/u, '').trim()
+  if (/^(?:(?:how (?:do|can) i |where (?:do|can) i )?change (?:my )?password|(?:আমি )?(?:আমার )?পাসওয়ার্ড (?:কীভাবে|কিভাবে) বদলাব|password (?:kivabe|kibhabe|kemne) (?:change|bodla\w*)(?: korbo)?)$/u.test(q)) return 'change'
+  if (/^(?:(?:i )?forgot (?:my )?password|(?:how (?:do|can) i )?reset (?:my )?password|(?:আমার )?পাসওয়ার্ড ভুলে গেছি(?:[,\s]+কী করব)?|(?:login korte )?password bhule gechi(?:[,\s]+ki korbo)?)$/u.test(q)) return 'recover'
+  return null
+}
+
 export function matchFaq(kb, text, previous) {
   const q = normalize(text).toLowerCase()
   // Only these public team questions may match before the private directory filter.
   if (/^(?:খামারবাড়ি(?:র|কে)? (?:কারা (?:তৈরি|ডেভেলপ) করেছেন|(?:নির্মাতা|ডেভেলপার) কারা)|(?:list|names of) (?:the )?khamarbari developers)[?!.। ]*$/u.test(q)) return 'developer'
   // Recovery questions can be answered locally even when blocked from the provider.
-  if (/^(?:(?:i )?forgot (?:my )?password|(?:how (?:do|can) i )?(?:reset|change) (?:my )?password|(?:আমার )?পাসওয়ার্ড ভুলে গেছি)[?!.। ]*$/u.test(q)) return 'login'
+  if (accountHelpIntent(q)) return 'login'
   if (restricted(q)) return 'decline'
   if (asksAboutCreator(q)) return 'creator'
   if (requestedMetric(q, previous)) return 'unavailable'

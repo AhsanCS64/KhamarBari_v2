@@ -155,7 +155,7 @@ test('help, forms and navigation respect the dashboard routes and keep public FA
   assert.deepEqual(ask('Inventory alerts').sections, ['inventory'])
   assert.equal(ask('Inventory alerts', null, worker).kind, 'access')
   assert.deepEqual(ask('What needs attention?', null, supervisor).sections, ['reviews', 'enclosures', 'complaints'])
-  assert.equal(destination(supervisor, 'enclosures'), null)
+  assert.equal(destination(supervisor, 'enclosures'), 'production')
   assert.equal(destination(owner, 'enclosures'), 'animals')
   assert.equal(destination(worker, 'sales'), null)
   assert.equal(destination(owner, 'overview'), null)

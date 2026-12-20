@@ -51,8 +51,9 @@ export default function ChatLauncher({ children }) {
   const label = bn ? 'চাষিকে জিজ্ঞেস করুন' : 'Ask Chashi'
   if (import.meta.env.VITE_CHATBOT_ENABLED === 'false' || typeof document === 'undefined') return children
   const open = visible && state === 'open'
-  function close() {
+  function close(restoreFocus = true) {
     setState('closed')
+    if (restoreFocus === false) return
     requestAnimationFrame(() => {
       const target = trigger.current?.isConnected ? trigger.current : floating.current
       target?.focus({ preventScroll: true })

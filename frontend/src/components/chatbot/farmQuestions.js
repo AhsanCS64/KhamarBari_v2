@@ -90,7 +90,7 @@ function focusFor(section, q) {
     if (keys.length === 1) return keys[0]
   }
   if (section === 'expenses' && /\b(profit|loss|net|labh|lav)\b|লাভ|ক্ষতি/.test(q)) return 'net'
-  if (section === 'sales' && /outstanding|receivable|unpaid|পাওনা/.test(q)) return 'due'
+  if (section === 'sales' && /outstanding|receivable|unpaid|পাওনা|বাকি|বকে[য়য়]া|\b(?:baki|pawna)\b/.test(q)) return 'due'
   if (section === 'workers' && /attendance|hajira|হাজিরা/.test(q)) return 'count'
   if (section === 'workers' && /absent|অনুপস্থিত/.test(q)) return 'absent'
   if (section === 'workers' && /present|উপস্থিত/.test(q)) return 'present'
@@ -147,6 +147,9 @@ export const allowed = (user, key) => canAccess(user, service(key)) && (key !== 
 // Only keys with a real dashboard route and an accessible page can become links.
 export function destination(user, key) {
   if (key === 'profile') return user ? 'profile' : null
+  if (key === 'enclosures' && canAccess(user, 'enclosures') && !canAccess(user, 'animals')) {
+    return canAccess(user, 'production') ? 'production' : null
+  }
   const page = ({ enclosures: 'animals', branch: 'branches', poultry: 'animals', fish: 'animals' })[key] || service(key)
   return canAccess(user, page) && page !== 'overview' ? page : null
 }
@@ -253,6 +256,10 @@ export function farmQuestion(message, history, user) {
     matched.delete('crops')
   }
   if (/net income/.test(q) && !/\bsales?\b/.test(q)) matched.delete('sales')
+  // In combinations like "my branch's sales", branch describes scope.
+  if (matched.size > 1 && !/\b(?:how many|number of|list|count)\s+(?:active |all )?branches\b|কত(?:টি|গুলো)?\s*শাখা|শাখার সংখ্যা/.test(q)) {
+    matched.delete('branches')
+  }
   const repeatComparison = previous?.compareTo && !matched.size && !times?.length &&
     (explain || /^(?:what changed|what['’]s the difference|difference|পার্থক্য)[?!.। ]*$/.test(q))
   const compare = compareWords.test(q) || times?.length > 1 || repeatComparison

@@ -195,6 +195,8 @@
 .kb-more summary::-webkit-details-marker { display: none; }
 .kb-more[open] summary svg { transform: rotate(180deg); }
 .kb-status { display: flex; align-items: center; gap: .55rem; color: #496252; font-size: .82rem; }
+.kb-waiting { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.kb-waiting button { gap: .35rem; }
 .kb-loading { display: inline-flex; gap: 3px; }
 .kb-loading i { width: 5px; height: 5px; border-radius: 50%; background: #5e8d63; }
 @media (prefers-reduced-motion: no-preference) {

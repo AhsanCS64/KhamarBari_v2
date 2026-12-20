@@ -34,6 +34,16 @@ test('a single report keeps follow-up controls and can render when Gemini times 
   assert.ok(partial.report.rankLabel)
 })
 
+test('a clarification preserves what Chashi asked when a farmer taps a short reply', () => {
+  const message = 'Which item did best?'
+  const clarification = 'By quantity or sales value?'
+  const answer = agentAnswer({ context: [], clarification, text: clarification, choices: ['By quantity', 'By sales value'] }, message, false, [])
+  const next = agentRequest(answer.choices[1], [{ message, answer }], 'all', false)
+  assert.equal(next.message, 'By sales value')
+  assert.equal(next.previousQuestion, message)
+  assert.equal(next.previousClarification, clarification)
+})
+
 test('trend answers include localized source rows and retain zeroes', () => {
   const trend = {
     question: { sections: ['sales', 'production'], interval: 'day', metrics: ['sales', 'eggs'] },

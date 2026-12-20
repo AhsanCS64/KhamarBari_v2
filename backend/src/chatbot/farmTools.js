@@ -3,13 +3,16 @@ import { canAccess } from '../utils/access.js'
 import { dateKey } from '../controllers/dashboardController.js'
 import { productionStock, STOCK_UNITS } from '../controllers/productionStock.js'
 import { Expense } from '../models/Expense.js'
+import { Animal } from '../models/Animal.js'
+import { Enclosure } from '../models/Enclosure.js'
+import { Inventory } from '../models/Inventory.js'
 import { readDailyBrief } from './dailyBrief.js'
 import { farmTrends, trendMetrics } from './farmTrends.js'
 import {
   animalSpecies, canReadSection, datedNames, periodDates, periodNames, readFarmData,
   saleProducts, sectionNames, validateFarmQuery,
 } from './farmSummary.js'
-import kb from './knowledge.json' with { type: 'json' }
+import { canOpen, farmHelp, helpTopics } from './farmHelp.js'
 
 // One definition drives Gemini's declarations and the independent server-side validator.
 const choice = values => ({ schema: z.enum(values), spec: { type: 'STRING', enum: values } })
@@ -57,24 +60,51 @@ function calculate({ operation, a, b }) {
   return Number.isFinite(value) ? { value: Number(value.toFixed(4)) } : { error: 'undefined' }
 }
 
-// Never expose the daily brief's document IDs, order references, buyer or staff details.
+function literalName(name) {
+  const literal = name.replace(/[.*+?^{}$()|[\]\\]/g, '\\$&')
+  return { $regex: '^' + literal + '$', $options: 'i' }
+}
+
+async function readEnclosure(scope, name) {
+  const rows = await Enclosure.find({ ...scope, name: literalName(name) },
+    'name type speciesId capacity occupied health sickCount lastCheck').limit(2).maxTimeMS(4000).lean()
+  if (rows.length !== 1) return { status: rows.length ? 'ambiguous' : 'not_found' }
+  const row = rows[0]
+  const tagged = await Animal.countDocuments({ ...scope, enclosureId: row._id, status: 'active' }).maxTimeMS(4000)
+  return {
+    status: 'found', name: row.name, type: row.type, species: row.speciesId, capacity: row.capacity,
+    occupied: Math.max(row.occupied || 0, tagged), health: row.health, sickCount: row.sickCount, lastCheck: row.lastCheck,
+  }
+}
+
+async function readInventoryItem(scope, name) {
+  const rows = await Inventory.find({ ...scope, name: literalName(name) },
+    'name quantity unit minimumThreshold expiryDate').limit(2).maxTimeMS(4000).lean()
+  if (rows.length !== 1) return { status: rows.length ? 'ambiguous' : 'not_found' }
+  return { status: 'found', ...rows[0] }
+}
+
+// Use temporary labels for order references. Keep IDs, buyer and staff details on the server.
 function operationalFacts(brief, alias) {
   const alerts = brief.alerts.map(alert => {
     if (alert.type === 'stock') return { type: 'stock', item: alias(alert.name), quantity: alert.quantity,
       minimum: alert.minimumThreshold, unit: alias(alert.unit) }
     if (alert.type === 'review') return { type: 'review', submittedOn: alert.submittedOn }
-    return { type: 'order', reason: alert.reason, readyBy: alert.readyBy, estimatedOn: alert.estimatedOn,
+    return { type: 'order', order: /^ORD-[A-Z0-9]{8}$/.test(alert.reference) ? alias(alert.reference) : undefined,
+      reason: alert.reason, readyBy: alert.readyBy, estimatedOn: alert.estimatedOn,
       items: alert.items.slice(0, 8).map(({ product, actual, planned, projected, gap }) => ({ product, actual, planned, projected, gap })) }
   })
   const agenda = Object.fromEntries(Object.entries(brief.agenda).map(([key, sets]) => [
     key, Object.fromEntries(Object.entries(sets).map(([bucket, { count, ready, records }]) =>
-      [bucket, { count, ready, dates: records.map(r => r.due) }])),
+      [bucket, { count, ready, records: records.map(r => key === 'harvests'
+        ? { due: r.due, crop: alias(r.title), field: alias(r.field) } : { due: r.due }) }])),
   ]))
   return { today: brief.today, through: brief.through, unavailable: brief.unavailable,
     attention: brief.attention, topAlerts: alerts, agenda, metrics: brief.metrics, coverage: brief.coverage }
 }
 
-export function farmTools({ user, scope, branchId, now, alias, read = readFarmData, brief = readDailyBrief }) {
+export function farmTools({ user, scope, branchId, now, alias, resolveLabel, lang = 'en',
+  read = readFarmData, brief = readDailyBrief, enclosure = readEnclosure, inventoryItem = readInventoryItem }) {
   const permitted = key => canReadSection(user, key)
   const accessible = sectionNames.filter(permitted)
   const dated = datedNames.filter(permitted)
@@ -100,8 +130,18 @@ export function farmTools({ user, scope, branchId, now, alias, read = readFarmDa
   }
 
   if (current.length) add('current_status',
-    'Current snapshots only. Animal health, enclosures, inventory levels and expiry, crop stages and harvests, order status and tracker estimates, bills, staff, reviews, complaints, branches. Request several sections together.',
+    'Current dashboard snapshots only. Select one or more relevant sections. Reviews is production submission status. Complaints is visible complaint status. Use the dedicated status tools for direct questions about a submission or complaint.',
     { sections: many(current, current.length) }, ['sections'], report)
+  if (permitted('reviews')) add('production_review_status',
+    'Check approval status of production submissions. For supervisors returns counts of their own pending, returned and approved submissions. For reviewers returns pending submissions they can review. Use this for whether a submission was accepted or is waiting for approval, separately from output totals.',
+    {}, [], async () => ({
+      ...await report({ sections: ['reviews'] }), routes: ['production'],
+    }))
+  if (permitted('complaints')) add('complaint_status',
+    'Read status counts for complaints visible to the current account. Use this for whether a complaint was submitted, returned, forwarded, resolved or declined. The reader’s role determines which records are visible. Never disclose complaint descriptions or people.',
+    {}, [], async () => ({
+      ...await report({ sections: ['complaints'] }), routes: ['complaints'],
+    }))
   if (dated.length) add('period_totals',
     'Read one or more dated sections together. Sales value, paid and outstanding in BDT. Expenses includes payroll and bills and returns net = sales minus costs. Workers gives attendance entries and current workforce. Production includes milk L, eggs pcs, harvest/fish/meat kg, births and deaths.',
     { sections: many(dated, dated.length), ...dates }, ['sections', 'period'], report)
@@ -111,6 +151,35 @@ export function farmTools({ user, scope, branchId, now, alias, read = readFarmDa
     ['period', 'metrics', 'interval'], args => farmTrends(user, scope, now, { ...args, period: parsePeriod(args.period) }))
   if (permitted('animals')) add('count_animals', 'Count active animals of one species now without double counting tags and enclosure totals.',
     { species: choice(animalSpecies) }, ['species'], args => report({ ...args, sections: ['animals'] }))
+  if (permitted('enclosures')) add('enclosure_status',
+    'Check current capacity, occupied spaces, livestock type and group-level health for one named enclosure. Use occupancy for questions about fullness or open spaces. If ambiguous, ask the user to select a branch.',
+    { name: string('Exact name or enclosure label', 100), focus: choice(['occupancy', 'overview']) },
+    ['name'], async ({ name, focus = 'overview' }) => {
+      const data = await enclosure(scope, resolveLabel(name))
+      const routes = canAccess(user, 'animals') ? ['enclosures'] : ['production']
+      if (data.status !== 'found') return { facts: data, routes }
+      const { type, species, health, lastCheck, ...facts } = data
+      if (focus === 'occupancy') return { routes, facts: {
+        status: data.status, name: alias(data.name), capacity: data.capacity, occupied: data.occupied,
+        available: Math.max(0, data.capacity - data.occupied),
+      } }
+      return { facts: { ...facts, name: alias(data.name), type: type && alias(type),
+        species: animalSpecies.includes(species) ? species : undefined,
+        groupHealth: ['healthy', 'watch', 'treatment', 'quarantine'].includes(health) ? health : 'unknown',
+        lastCheck: /^\d{4}-\d\d-\d\d$/.test(lastCheck) ? lastCheck : undefined,
+      }, routes }
+    })
+  if (permitted('inventory')) add('inventory_item',
+    'Check the current quantity, reorder threshold and expiry of one named supply such as feed. For low stock across the branch use operations_brief. On multiple matches ask the farmer to select a branch.',
+    { name: string('Exact item name or item label from an earlier tool call', 100) }, ['name'], async ({ name }) => {
+      const result = await inventoryItem(scope, resolveLabel(name))
+      const { status, quantity, minimumThreshold, expiryDate, unit } = result
+      return { routes: ['inventory'], facts: status !== 'found' ? { status } : {
+        status, item: alias(result.name), quantity, minimumThreshold,
+        unit: ['kg', 'g', 'L', 'ml', 'pcs', 'bags'].includes(unit) ? unit : alias(unit),
+        expiryDate: /^\d{4}-\d\d-\d\d$/.test(expiryDate) ? expiryDate : undefined,
+      } }
+    })
   if (permitted('sales')) add('product_sales', 'One product’s quantity sold, gross sales, payments and outstanding balance.',
     { product: choice(saleProducts), ...dates }, ['product', 'period'], args => report({ ...args, sections: ['sales'] }))
 
@@ -143,27 +212,31 @@ export function farmTools({ user, scope, branchId, now, alias, read = readFarmDa
       })) }, routes: ['expenses'] }
     })
   if (permitted('tracker') || permitted('inventory') || (permitted('production') && user.role !== 'supervisor')) {
-    add('operations_brief', 'Read immediate risks, inventory shortfalls, production reviews, upcoming deliveries, order deadline gaps, harvests and seven completed days of sales/output. Today is incomplete. Coverage depends on permissions.',
+    add('operations_brief', 'Read immediate risks, inventory shortfalls, production reviews, upcoming deliveries, order deadline gaps, harvests and seven completed days of sales/output. The preview shows up to three priority alerts overall, with total counts separately. Today is incomplete. Coverage depends on permissions.',
       {}, [], async () => ({ facts: operationalFacts(await brief(user, branchId, now), alias),
         routes: ['tracker', 'inventory', 'production'].filter(permitted) }))
   }
   add('calculate', 'Calculate with verified inputs. percent means 100*a/b. percent_change is 100*(a-b)/b with a=current and b=prior.',
     { operation: choice(['add', 'subtract', 'multiply', 'divide', 'percent', 'percent_change']), a: number, b: number },
     ['operation', 'a', 'b'], args => ({ facts: calculate(args) }))
-  add('app_help', 'Read reviewed KhamarBari instructions and feature facts, never live data.',
-    { topic: choice(Object.keys(kb)) }, ['topic'], ({ topic }) => ({
-      facts: { guidance: topic === 'privacy'
+  add('app_help', 'Read reviewed KhamarBari instructions, including role-specific steps and available pages. Use for how-to questions before replying. Select utilities for bills, tracker for order forecasts, orders for order entry, production for submission and approval steps, crops for field work, and staff for login invitations.',
+    { topic: choice(helpTopics) }, ['topic'], ({ topic }) => {
+      const { text, routes, links } = farmHelp(user, topic, lang)
+      return { facts: { guidance: topic === 'privacy'
         ? 'Signed-in Chashi can read role- and branch-limited summaries. Gemini may see the current and previous questions, filters and permitted summaries. Leave private details out. Only the user can submit changes.'
-        : kb[topic].en }, routes: canAccess(user, topic) ? [topic] : [], links: kb[topic].links,
-    }))
-  const pages = [...accessible, ...['settings', 'reports'].filter(permitted)]
+        : text, availablePages: routes }, routes, links }
+    })
+  const pages = [...new Set([...accessible, ...['settings', 'reports', 'profile'].filter(page => canOpen(user, page))])]
   if (pages.length) add('show_page', 'Offer a dashboard link or a new entry form for the user to review. Cannot submit changes.',
     { page: choice(pages), action: choice(['open', 'new']) }, ['page', 'action'], ({ page, action }) => {
       const form = action === 'new' && canAccess(user, 'overview') && ({ sales: 'sale', production: 'production', expenses: 'expense' })[page]
       return { facts: { link: page, form: form || null }, routes: [page], form }
     })
   add('respond', 'Finish with a grounded answer after reading evidence, or ask a necessary clarification, or explain a limitation. Call alone.',
-    { kind: choice(['answer', 'clarify', 'unavailable']), text: string('The conversational answer in the user’s language. Only plain text and **bold**.', 2400) },
+    { kind: choice(['answer', 'clarify', 'unavailable']), text: string('The conversational answer in the user’s language. Only plain text and **bold**.', 2400),
+      choices: { schema: z.array(z.string().trim().min(1).max(80)).max(3),
+        spec: { type: 'ARRAY', maxItems: 3, items: { type: 'STRING' },
+          description: 'Optional short replies the user can tap. Only for clarification, in the same language. No links or labels.' } } },
     ['kind', 'text'])
   return tools
 }

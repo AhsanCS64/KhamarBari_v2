@@ -831,7 +831,15 @@
   },
   "profile": {
     "title": "Profile",
-    "changePassword": "Change password"
+    "changePassword": "Change password",
+    "passwordHelp": "Enter your current password and a new password for this account.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "updatePassword": "Update password",
+    "passwordChanged": "Password updated.",
+    "incorrectPassword": "The current password is incorrect.",
+    "passwordMismatch": "The new passwords do not match."
   },
   "kpi": {
     "totalAnimals": "Total animals",

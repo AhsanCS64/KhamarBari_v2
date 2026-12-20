@@ -2,7 +2,7 @@ import kb from './knowledge.json' with { type: 'json' }
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import { systemInstruction } from './prompt.js'
-import { normalize, restricted, languages, language, requestedMetric, metrics, matchFaq, countText, asksAboutCreator, capabilityQuestion } from './policy.js'
+import { normalize, plainReply, restricted, languages, language, requestedMetric, metrics, matchFaq, countText, asksAboutCreator, capabilityQuestion } from './policy.js'
 import { readPublicTotal } from './statistics.js'
 
 const topics = Object.keys(kb)
@@ -102,7 +102,8 @@ export async function answer(input, invoke = generate, read = readPublicTotal) {
     if (call.name !== routeName) return fallback(input)
     const result = choice.parse(call.args)
     if (result.topics.includes('decline')) return render(['decline'], locale, 'refusal')
-    return render([...new Set(result.topics)], /[\u0980-\u09ff]/u.test(input.message) ? 'bn' : result.language, 'assistant', result.text)
+    return render([...new Set(result.topics)], /[\p{Script=Bengali}&&\p{L}]/v.test(input.message) ? 'bn' : result.language,
+      'assistant', plainReply(result.text))
   } catch {
     return fallback(input)
   }

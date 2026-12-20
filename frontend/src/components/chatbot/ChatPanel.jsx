@@ -1,11 +1,11 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { Link, useMatch } from 'react-router-dom'
+import { Link, useMatch, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/store/authStore'
 import { canAccess, canReadDailyBrief } from '@/lib/access'
 import {
   ArrowUp, ArrowUpRight, Bell, ChartNoAxesCombined, ChevronDown, ClipboardList, Info,
-  Lightbulb, Maximize2, MessageCircle, Milk, Minimize2, Minus, RotateCcw, Sprout, UserPlus, Users,
+  Lightbulb, Maximize2, MessageCircle, Milk, Minimize2, Minus, RotateCcw, Sprout, Square, UserPlus, Users,
 } from 'lucide-react'
 import chashi from './chashi.webp'
 import { ask, askDashboard, links, offline } from './client'
@@ -23,7 +23,12 @@ const copy = {
     welcome: 'Tell me what you raise or grow, and I’ll help you get started.',
     notice: 'General questions may go to Gemini. Leave out private details.',
     farmNotice: 'Gemini may see your current and last question, filters and permitted farm summaries. Leave out private details.',
-    sources: 'Check the figures', partial: 'Report only · Analysis unavailable',
+    sources: 'Check the figures', partial: 'I could verify these figures. The full analysis is unavailable.',
+    stop: 'Stop', stopped: 'Request stopped',
+    allBranches: 'All branches', selectedBranch: 'Selected branch', assignedBranch: 'Your branch',
+    signInAgain: 'Sign in again', sessionEnded: 'Your session ended. Sign in again to continue.',
+    accessChanged: 'I can’t open that branch with your current access. Check the branch selector or ask your farm administrator.',
+    support: 'Contact support',
     suggestions: ['How do I register?', 'I run a poultry farm', 'How many farms are registered?', 'Who developed KhamarBari?'],
     loading: 'Looking that up…', retry: 'Try again', input: 'Ask Chashi…',
     offline: 'Offline help', limit: 'Request limit reached. Try later.', clearDone: 'Chat cleared',
@@ -33,7 +38,7 @@ const copy = {
     staff: 'I can check your latest updates or help you find a page. Choose a question to get started.',
     otherPeriod: 'Last 7 days', compare: 'Compare', today: 'Today', average: 'Daily average',
     thirty: 'Last 30 days', revenue: 'By revenue', quantity: 'By quantity', kg: 'In kg', entries: 'By entries',
-    failure: 'I couldn’t load your farm records. Check your access and connection.',
+    failure: 'I couldn’t load the answer. You can try the same question again.',
   },
   bn: {
     title: 'চাষি', clear: 'চ্যাট মুছুন', close: 'চ্যাট ছোট করুন', send: 'পাঠান',
@@ -42,17 +47,22 @@ const copy = {
     welcome: 'খামারবাড়ির সুবিধাগুলো জানুন বা খামার সেটআপে সাহায্য নিন।',
     notice: 'সাধারণ প্রশ্ন Gemini-তে যেতে পারে। ব্যক্তিগত তথ্য দেবেন না।',
     farmNotice: 'বর্তমান ও আগের প্রশ্ন, ফিল্টার এবং অনুমোদিত খামারের সারাংশ Gemini-তে যেতে পারে। ব্যক্তিগত তথ্য দেবেন না।',
-    sources: 'হিসাব যাচাই করুন', partial: 'শুধু রিপোর্ট · বিশ্লেষণ পাওয়া যায়নি',
+    sources: 'হিসাব যাচাই করুন', partial: 'এই হিসাবগুলো যাচাই করেছি। পুরো বিশ্লেষণ এখন পাওয়া যাচ্ছে না।',
+    stop: 'থামান', stopped: 'অনুরোধ থামানো হয়েছে',
+    allBranches: 'সব শাখা', selectedBranch: 'নির্বাচিত শাখা', assignedBranch: 'আপনার শাখা',
+    signInAgain: 'আবার লগইন করুন', sessionEnded: 'আপনার সেশনের মেয়াদ শেষ হয়েছে। চালিয়ে যেতে আবার লগইন করুন।',
+    accessChanged: 'বর্তমান অনুমতিতে এই শাখাটি দেখতে পাচ্ছি না। শাখা নির্বাচন যাচাই করুন অথবা খামারের প্রশাসকের সঙ্গে কথা বলুন।',
+    support: 'সহায়তার জন্য যোগাযোগ করুন',
     suggestions: ['কীভাবে নিবন্ধন করব?', 'আমার মুরগির খামার আছে', 'কতটি খামার নিবন্ধিত আছে?', 'কে তৈরি করেছেন?'],
     loading: 'খুঁজছি…', retry: 'আবার চেষ্টা করুন', input: 'চাষিকে জিজ্ঞেস করুন…',
     offline: 'অফলাইন সহায়তা', limit: 'অনুরোধের সীমা শেষ। পরে চেষ্টা করুন।', clearDone: 'চ্যাট মুছে ফেলা হয়েছে',
     assistant: 'খামার সহকারী', ideas: 'প্রশ্নের পরামর্শ', more: 'আরও প্রশ্ন',
     expand: 'চ্যাট বড় করুন', shrink: 'আগের আকারে ফিরুন', views: 'চাষির বিভাগ', chat: 'চ্যাট',
-    dashboard: 'খামারের তথ্য দেখুন, বিভিন্ন সময়ের হিসাব তুলনা করুন বা নতুন রেকর্ড যোগ করা শুরু করুন।',
+    dashboard: 'বিক্রি, উৎপাদন ও খরচ মিলিয়ে দেখুন, সময়ের তুলনা করুন বা কোথায় নজর দিতে হবে জানুন।',
     staff: 'সর্বশেষ তথ্য দেখুন বা প্রয়োজনীয় পাতা খুঁজে নিন। শুরু করতে একটি প্রশ্ন বেছে নিন।',
     otherPeriod: 'গত ৭ দিন', compare: 'তুলনা করুন', today: 'আজ', average: 'দৈনিক গড়',
     thirty: 'গত ৩০ দিন', revenue: 'আয় অনুযায়ী', quantity: 'পরিমাণ অনুযায়ী', kg: 'কেজি অনুযায়ী', entries: 'রেকর্ড অনুযায়ী',
-    failure: 'তথ্য পাওয়া যায়নি। আপনার অনুমতি ও সংযোগ যাচাই করুন।',
+    failure: 'উত্তরটি পাওয়া যায়নি। একই প্রশ্ন আবার চেষ্টা করতে পারেন।',
   },
 }
 
@@ -60,7 +70,7 @@ const icons = { overview: Bell, sales: ChartNoAxesCombined, production: Milk, su
 const publicIcons = [UserPlus, Sprout, ChartNoAxesCombined, Users]
 
 function Ideas({ user, bn, ui, send, dashboard, disabled, expanded }) {
-  const examples = dashboard ? dashboardHelp(user, bn) : ui.suggestions.map(text => ({ text }))
+  const examples = dashboard ? dashboardHelp(user, bn, { combined: !expanded }) : ui.suggestions.map(text => ({ text }))
   return <div className="kb-prompts">
     <div className="kb-ideas">{examples.slice(0, 4).map(({ key, text }, i) => {
       const Icon = dashboard ? icons[key] || Sprout : publicIcons[i]
@@ -103,9 +113,12 @@ const Turn = memo(function Turn({ turn, ui, inDashboard, onClose }) {
       </details>}
       {destinations.length > 0 && <div className="kb-options">
         {a.form && <Link to="/dashboard" state={{ chashiRecord: a.form }} onClick={onClose}>{t('overview.actions.' + a.form)}</Link>}
-        {destinations.map(service => (
-          <Link key={service} to={`/dashboard/${service}`} onClick={onClose}>{t('sidebar.' + service)}</Link>
-        ))}
+        {destinations.map(service => {
+          const password = service === 'profile' && a.anchor === 'password'
+          const label = service === 'profile' ? t(password ? 'profile.changePassword' : 'profile.title') : t('sidebar.' + service)
+          return <Link key={service} to={`/dashboard/${service}${password ? '#password' : ''}`}
+            onClick={() => onClose(!password)}>{label}</Link>
+        })}
       </div>}
       {a.links.length > 0 && <div className="kb-options">{a.links.map(key => {
         const [url, en, bn] = links[key]
@@ -122,9 +135,11 @@ const dailyBriefRequest = /^(?:(?:show(?: me)?|open|view)\s+)?(?:(?:my|the)\s+)?
 
 export default function ChatPanel({ open, onClose, bn, branchId, view, setView }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const ui = copy[bn ? 'bn' : 'en']
   const dashboard = useMatch('/dashboard/*')
   const user = useAuthStore(state => state.user)
+  const logout = useAuthStore(state => state.logout)
   const farmId = useAuthStore(state => state.farm?.id)
   const canOpenBrief = Boolean(dashboard && farmId && canReadDailyBrief(user))
   const showBrief = canOpenBrief && view === 'brief'
@@ -191,6 +206,22 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
     else input.current?.focus({ preventScroll: true })
   }
 
+  function stop() {
+    active.current?.abort()
+    active.current = null
+    setTurns(turns => turns.slice(0, -1))
+    setDraft(draft => draft || turns.at(-1)?.message || '')
+    setBusy(false)
+    setStatus('stopped')
+    input.current?.focus({ preventScroll: true })
+  }
+
+  async function signInAgain() {
+    await logout()
+    onClose()
+    navigate('/login')
+  }
+
   async function send(raw, retry = false) {
     const message = raw.trim()
     if (active.current || !message || message.length > 500) return
@@ -229,9 +260,12 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
       if (active.current === request) setTurns([...history, { ...turn, answer }])
     } catch (error) {
       if (active.current !== request) return
-      const answer = user ? { mode: 'error', text: ui.failure, language: bn ? 'bn' : 'en', links: [], topics: [] } : offline(message, bn)
+      const issue = error.status === 401 ? 'session' : error.status === 403 ? 'access' : 'farmRetry'
+      const answer = user ? { mode: 'error',
+        text: issue === 'session' ? ui.sessionEnded : issue === 'access' ? ui.accessChanged : ui.failure,
+        language: bn ? 'bn' : 'en', links: [], topics: [] } : offline(message, bn)
       setTurns([...history, { ...turn, answer }])
-      setStatus(user ? 'farmRetry' : error.message === '429' ? 'limit' : 'retry')
+      setStatus(user ? issue : error.message === '429' ? 'limit' : 'retry')
     } finally {
       clearTimeout(timeout)
       if (active.current === request) {
@@ -244,8 +278,8 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
   if (!open) return null
   const latest = turns.at(-1)?.answer
   const query = latest?.question
-  const followUps = []
-  if (query && query.sections.every(key => dated.has(key))) {
+  const followUps = [...(latest?.choices || [])]
+  if (!followUps.length && !latest?.clarification && query && query.sections.every(key => dated.has(key))) {
     const labels = copy[latest.language] || ui
     followUps.push(query.period === 'seven' ? (query.ranking ? labels.thirty : labels.today) : labels.otherPeriod)
     if (query.ranking) {
@@ -264,7 +298,8 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
     onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
     <header>
       <img className="kb-avatar" src={chashi} alt="" width="43" height="43" />
-      <div className="kb-identity"><h2 id="kb-title">{ui.title}</h2><p>{ui.assistant}</p></div>
+      <div className="kb-identity"><h2 id="kb-title">{ui.title}</h2><p>{!user ? ui.assistant
+        : user.branchId ? ui.assignedBranch : branchId && branchId !== 'all' ? ui.selectedBranch : ui.allBranches}</p></div>
       {!showBrief && <button type="button" onClick={clear} disabled={!turns.length && !draft}
         aria-label={ui.clear} title={ui.clear}><RotateCcw size={17} /></button>}
       <button type="button" className="kb-expand" aria-label={expanded ? ui.shrink : ui.expand} title={expanded ? ui.shrink : ui.expand}
@@ -295,9 +330,16 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
         </div>}
         {dashboard && !suggestions && followUps.length > 0 && <div className="kb-options kb-follow-ups">{followUps.map(text =>
           <button key={text} type="button" disabled={busy} onClick={() => send(text)}>{text}</button>)}</div>}
-        {busy && <p className="kb-status" role="status"><span className="kb-loading" aria-hidden="true"><i /><i /><i /></span>{ui.loading}</p>}
-        {['retry', 'farmRetry'].includes(status) ? <button type="button" className="kb-retry" onClick={() => send(turns.at(-1).message, true)}>{ui.retry}</button>
-          : status && <p className="kb-status" role="status">{ui[status]}</p>}
+        {busy && <div className="kb-waiting">
+          <p className="kb-status" role="status"><span className="kb-loading" aria-hidden="true"><i /><i /><i /></span>{ui.loading}</p>
+          <button type="button" className="kb-retry" onClick={stop}><Square size={13} aria-hidden="true" />{ui.stop}</button>
+        </div>}
+        {status === 'session' && <button type="button" className="kb-retry" onClick={signInAgain}>{ui.signInAgain}</button>}
+        {(['retry', 'farmRetry'].includes(status) || latest?.canRetry) && <div className="kb-options">
+          <button type="button" className="kb-retry" onClick={() => send(turns.at(-1).message, true)}>{ui.retry}</button>
+          {status === 'farmRetry' && <Link to="/contact" onClick={onClose}>{ui.support}</Link>}
+        </div>}
+        {status && ui[status] && <p className="kb-status" role="status">{ui[status]}</p>}
       </div>
       <footer>
         <form onSubmit={e => { e.preventDefault(); send(draft) }}>
