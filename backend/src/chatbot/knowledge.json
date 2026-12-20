@@ -8,9 +8,9 @@
   },
   "greeting": {
     "keywords": "hello|hi|hey|হ্যালো|হাই|সালাম",
-    "en": "Hi! I’m **Chashi**, KhamarBari’s farm assistant. What are you working on today?",
-    "bn": "হ্যালো! আমি **চাষি**, খামারবাড়ির সহকারী। আজ খামারের কোন কাজে সাহায্য করতে পারি?",
-    "latin": "Hello! Ami **Chashi**, KhamarBari-r farm assistant. Aj ki niye shahajjo korte pari?",
+    "en": "Hey! I’m **Chashi**. Setting up a farm or just looking around? I can help either way.",
+    "bn": "হ্যালো! আমি **চাষি**। খামার সেটআপ করবেন, নাকি আগে একটু ঘুরে দেখবেন?",
+    "latin": "Hello! Ami **Chashi**. Khamar setup korben, naki age ektu ghure dekhben?",
     "links": []
   },
   "thanks": {
