@@ -110,7 +110,9 @@ const headlines = {
 function report(data, question, bn, format) {
   const lang = bn ? 1 : 0
   const localDate = date => bn ? date.replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[digit]) : date
-  const range = ({ from, to }) => localDate(from === to ? from : from + ' – ' + to)
+  const range = ({ from, to }) => from === null
+    ? (bn ? 'সব সময় · ' : 'All time · through ') + localDate(to)
+    : localDate(from === to ? from : from + ' – ' + to)
   if (question.interval) {
     const blocks = question.metrics.map(key => ({
       section: key, caption: labels[key][lang], dated: true,

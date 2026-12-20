@@ -1,5 +1,5 @@
 import kb from './knowledge.json' with { type: 'json' }
-import { canAccess } from '../utils/access.js'
+import { canAccess, companyWide } from '../utils/access.js'
 import { productionReviewRoles } from '../controllers/productionReviewController.js'
 import { accountHelpIntent, asksAboutCreator, matchFaq } from './policy.js'
 
@@ -17,6 +17,22 @@ const workflows = {
     'Open Profile and find Change Password. Enter the current password and the new password on that page. For lost access, use Forgot password or contact your farm administrator.',
     'প্রোফাইল খুলে পাসওয়ার্ড পরিবর্তন অংশে যান। বর্তমান ও নতুন পাসওয়ার্ড শুধু ওই পাতায় দিন। প্রবেশ করতে না পারলে পাসওয়ার্ড ভুলে গেছেন লিংক বা খামারের প্রশাসকের সহায়তা নিন।',
     'Profile khule Change Password-e jan. Current ar notun password oi page-e din. Access harale Forgot password dekhun ba farm admin-er shathe kotha bolun.'),
+  editProfile: copy(
+    'Open **Profile** and change the field under your personal details, then select **Save Profile Changes**. Your sign-in phone number is managed here. Use Settings for the farm’s contact details if your role has access.',
+    '**প্রোফাইল** খুলে ব্যক্তিগত তথ্যের ঘরটি বদলান, তারপর পরিবর্তন সংরক্ষণ করুন। লগইনের ফোন নম্বর এখানেই বদলাবেন। খামারের যোগাযোগের তথ্য বদলাতে অনুমতি থাকলে সেটিংস ব্যবহার করুন।',
+    '**Profile** khule personal details bodle **Save Profile Changes** chapun. Login phone number ekhanei bodlaben. Farm-er contact bodlate access thakle Settings khulun.'),
+  branchView: copy(
+    'Yes. Open the branch selector at the top of the dashboard and choose a branch. I’ll use that branch for your farm questions. Choose **All branches** to see combined results.',
+    'হ্যাঁ। ড্যাশবোর্ডের ওপরে শাখা নির্বাচন থেকে একটি শাখা বেছে নিন। আপনার প্রশ্নের জন্য আমি সেই শাখার রেকর্ড দেখব। একসঙ্গে দেখতে **সব শাখা** বেছে নিন।',
+    'Haan. Dashboard-er upore branch selector theke ekta branch bachhun. Ami oi branch-er record dekhbo. Shob eksathe dekhte **All branches** bachhun.'),
+  assignedBranch: copy(
+    'Your account is scoped to your assigned branch. I can help you check the records your role can access there.',
+    'আপনার অ্যাকাউন্ট নির্ধারিত শাখার জন্য। সেখানে আপনার ভূমিকার অনুমতি অনুযায়ী রেকর্ড দেখতে সাহায্য করতে পারি।',
+    'Apnar account assigned branch-er jonno. Oi branch-e apnar role je record dekhte pare, shegulo dekhte shahajjo korte pari.'),
+  workerDirectory: copy(
+    'Open **Workers** to see the roster for the selected branch. Use the branch selector to change the view if your role has access to other branches.',
+    '**কর্মী** পাতা খুলে নির্বাচিত শাখার তালিকা দেখুন। অন্য শাখা দেখার অনুমতি থাকলে শাখা নির্বাচন বদলাতে পারেন।',
+    '**Workers** page-e selected branch-er talika dekhun. Onno branch dekhar access thakle branch selector bodlate paren.'),
   crops: copy(
     'Open Crops. Add a field and plan a crop cycle, then start the cycle with its planting date. To log irrigation or other work, open the growing cycle and add a work record. Record yield under Harvests.',
     'ফসল পাতা খুলুন। জমি যোগ করে চক্রের পরিকল্পনা করুন এবং রোপণের তারিখ দিয়ে চক্র শুরু করুন। সেচ বা অন্য কাজের জন্য চলমান চক্র খুলে কাজের রেকর্ড যোগ করুন। ফলন ফসল সংগ্রহ অংশে লিখুন।',
@@ -47,9 +63,10 @@ const workflows = {
     'Ei page apnar current role-er moddhe nei. Dorkar hole farm owner ba admin-er kache access chan.'),
 }
 
-export const helpTopics = [...Object.keys(kb), 'tracker', 'utilities']
+export const helpTopics = [...Object.keys(kb), 'tracker', 'utilities', 'editProfile', 'branchView', 'workerDirectory']
 export const helpPages = {
-  branch: 'branches', poultry: 'animals', fish: 'animals', changePassword: 'profile', ...Object.fromEntries(
+  branch: 'branches', poultry: 'animals', fish: 'animals', changePassword: 'profile',
+  editProfile: 'profile', workerDirectory: 'workers', ...Object.fromEntries(
     ['animals', 'crops', 'inventory', 'workers', 'sales', 'orders', 'expenses', 'utilities', 'reports',
       'production', 'tracker', 'complaints', 'staff', 'settings', 'profile'].map(page => [page, page]),
   ),
@@ -60,7 +77,8 @@ export function farmHelp(user, topic, lang) {
   const page = helpPages[topic]
   const accessible = !page || canOpen(user, page)
   let row = workflows[topic] || kb[topic]
-  if (topic === 'staff' && !accessible) row = workflows.staffAccess
+  if (topic === 'branchView' && !companyWide(user.role)) row = workflows.assignedBranch
+  else if (topic === 'staff' && !accessible) row = workflows.staffAccess
   else if (!accessible) row = workflows.denied
   else if (topic === 'production') {
     if (user.role === 'supervisor') row = workflows.supervisorProduction
@@ -100,6 +118,9 @@ export function workflowGuide(user, message, lang) {
   if (/^(?:where (?:do|can) i (?:log|record|add) irrigation(?: for (?:an? |the )?(?:active |growing )?crop)?|sech kothay (?:log|record) korbo|সেচ কোথা[য়য়] (?:লিখব|রেকর্ড করব))$/iu.test(q)) {
     return farmHelp(user, 'crops', lang)
   }
+  if (/^(?:can i|how (?:can|do) i) (?:check(?: on)?|view|switch between|select|filter by) (?:my |the )?(?:individual |different |separate )?branches?(?: of my farm)?$/iu.test(q)) {
+    return farmHelp(user, 'branchView', lang)
+  }
   return null
 }
 
@@ -107,5 +128,9 @@ export function accountGuide(user, message, lang) {
   const intent = accountHelpIntent(message)
   if (intent === 'change') return { ...farmHelp(user, 'changePassword', lang), anchor: 'password' }
   if (intent === 'recover') return farmHelp(user, 'login', lang)
+  const q = message.trim().replace(/[?!.।]+$/u, '')
+  if (/^(?:(?:where (?:do|can)|how (?:do|can)|can|may) i )?(?:change|edit|update) (?:my |the )?(?:login |profile )?(?:phone number|mobile number|contact number|email(?: address)?|profile name|bio)(?: (?:in|from|under) (?:my |the )?(?:profile|settings))?$/iu.test(q)) {
+    return farmHelp(user, 'editProfile', lang)
+  }
   return null
 }

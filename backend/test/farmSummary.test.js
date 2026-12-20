@@ -52,6 +52,22 @@ const rank = (by, metric, extra) => ({
   sections: ['sales'], period: { from: '2024-03-01', to: '2024-03-07' }, ranking: { by, metric, ...extra },
 })
 
+test('lifetime sales aggregate old records in scope and reject unsupported operations', async t => {
+  mockTotals(t, Sale, filter => {
+    assert.equal(String(filter.farmId), String(farmId))
+    assert.equal(String(filter.branchId), String(branchId))
+    assert.equal(filter.date.$gte, undefined)
+    assert.equal(filter.date.$gt, '')
+    assert.match(filter.date.$lte, /^\d{4}-\d\d-\d\d$/)
+    return { count: 13, sales: 5400, received: 4900, due: 500 }
+  })
+  const data = await query(user('manager'), { sections: ['sales'], period: 'allTime', localSummary: true })
+  assert.equal(data.data.from, null)
+  assert.equal(data.data.results.sales.sales, 5400)
+  assert.equal((await query(user('manager'), { sections: ['expenses'], period: 'allTime' })).status, 400)
+  assert.equal((await query(user('manager'), { sections: ['sales'], period: 'allTime', compareTo: 'previous' })).status, 400)
+})
+
 test('ranking tools reject arbitrary pipelines, unsupported combinations and missing permissions before querying', async t => {
   const sales = t.mock.method(Sale, 'aggregate', () => { throw new Error('unexpected read') })
   const request = rank('product', 'revenue')

@@ -33,12 +33,14 @@ export const animalSpecies = [
 export const periodNames = ['today', 'yesterday', 'week', 'lastWeek', 'seven', 'thirty', 'ninety', 'month', 'lastMonth', 'year', 'lastYear']
 const periodInput = z.union([
   z.enum(periodNames),
+  z.literal('allTime'),
   z.object({ days: z.number().int().min(1).max(366) }).strict(),
   z.object({ from: z.string().date(), to: z.string().date() }).strict()
     .refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) < 366 * day),
 ])
 
 export function periodDates(period, now = new Date()) {
+  if (period === 'allTime') return { from: null, to: dateKey(now) }
   const today = Date.parse(dateKey(now) + 'T00:00:00Z')
   if (typeof period === 'object') {
     return period.days ? { from: dayKey(today - (period.days - 1) * day), to: dayKey(today) } : period
@@ -225,6 +227,8 @@ export function validateFarmQuery(user, body) {
   const { product, compareTo, ranking } = query
   const selected = [...new Set(query.sections)]
   if (selected.some(key => !canReadSection(user, key))) reject(403, 'Access denied')
+  if (compareTo === 'allTime' || (query.period === 'allTime' &&
+      (selected.length !== 1 || selected[0] !== 'sales' || compareTo || ranking))) reject(400, 'Invalid farm query')
   if (ranking) {
     if (!validRanking(query)) reject(400, 'Invalid farm query')
     if (ranking.by === 'enclosure' && !canAccess(user, 'enclosures')) reject(403, 'Access denied')
@@ -250,7 +254,7 @@ export async function readFarmData(user, scope, query, now) {
     return { ...range, ranking: current, comparison, today, allBranches: !scope.branchId }
   }
   async function read({ from, to }, comparison = false) {
-    const context = { date: { $gte: from, $lte: to }, today, comparison, product, species, user }
+    const context = { date: { ...(from ? { $gte: from } : { $gt: '' }), $lte: to }, today, comparison, product, species, user }
     const rows = await Promise.all(selected.map(async key => [key, await sections[key](scope, context)]))
     return { from, to, results: Object.fromEntries(rows) }
   }

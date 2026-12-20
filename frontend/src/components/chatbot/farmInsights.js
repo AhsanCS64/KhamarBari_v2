@@ -10,6 +10,7 @@ const products = {
   mutton: ['mutton', 'খাসির মাংস', 'kg', 'কেজি'], chicken_meat: ['chicken', 'মুরগির মাংস', 'kg', 'কেজি'],
 }
 const periods = {
+  allTime: ['Across all recorded sales', 'সব সময়ের রেকর্ডে'],
   today: ['Today', 'আজ'], yesterday: ['Yesterday', 'গতকাল'], week: ['This week', 'এই সপ্তাহে'],
   lastWeek: ['Last week', 'গত সপ্তাহে'], month: ['This month', 'এই মাসে'], lastMonth: ['Last month', 'গত মাসে'],
   year: ['This year', 'এই বছরে'], lastYear: ['Last year', 'গত বছরে'],
@@ -131,7 +132,8 @@ export function insight(question, data, blocks, bn, format) {
     }
     if (section === 'sales') {
       const name = product ? products[product][lang] : ''
-      if (v.count === 0) return bn ? `${when} ${name} বিক্রির কোনো রেকর্ড নেই।` : `I found no ${name ? name + ' ' : ''}sales ${when.toLowerCase()}.`
+      if (v.count === 0) return bn ? `${when} ${name} বিক্রির কোনো রেকর্ড নেই।` : period === 'allTime'
+        ? `I found no ${name ? name + ' ' : ''}sales in the available records.` : `I found no ${name ? name + ' ' : ''}sales ${when.toLowerCase()}.`
       if (daily && product) {
         const amount = quantity(products[product], v.sold / days)
         return bn ? `দৈনিক গড় বিক্রি **${amount}**।` : `You sold an average of **${amount}** per day.`

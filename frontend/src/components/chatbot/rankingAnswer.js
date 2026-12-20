@@ -35,8 +35,12 @@ export function rankingAnswer(question, data, bn, message = '') {
   const low = direction === 'lowest'
   const brief = /\b(?:single product|only one|just one|one product|single item|just the winner)\b|একটি পণ্য|একটা পণ্য|শুধু একটা/i.test(message)
   const when = question.period === 'thirty' ? (bn ? 'গত ৩০ দিনে ' : 'Over the last 30 days, ') : ''
-  const leaders = rows.filter((_, i) => data.ranking.rows[i].value === data.ranking.rows[0].value)
-  if (leaders.length) {
+  const mixed = metric === 'quantity' && data.ranking.mixedUnits
+  const leaders = mixed ? [] : rows.filter((_, i) => data.ranking.rows[i].value === data.ranking.rows[0].value)
+  if (mixed) {
+    lines.push(bn ? 'রেকর্ডগুলোতে ভিন্ন একক আছে, তাই একটি সেরা ফল বলা যাবে না। কেজি, লিটার বা সংখ্যার মতো একটি একক বেছে নিন।'
+      : 'The records use different units, so there’s no single winner. Choose one unit, such as kilograms, litres, or a count.')
+  } else if (leaders.length) {
     const first = leaders[0]
     const name = `**${first.label}**`
     if (leaders.length > 1) {
@@ -48,8 +52,6 @@ export function rankingAnswer(question, data, bn, message = '') {
       lines.push(`${name} — **${first.value}**${bn ? '।' : '.'}`)
     } else if (bn) {
       lines.push(`${when}${name} এর ${measure} ${low ? 'সবচেয়ে কম' : 'সবচেয়ে বেশি'} — **${first.value}**।`)
-    } else if (data.ranking.mixedUnits && by === 'product') {
-      lines.push(`${when}${name} — **${first.value}** ${sales ? 'sold' : 'produced'}.`)
     } else if (metric === 'revenue') {
       lines.push(`${when}${name} brought in the ${low ? 'least' : 'most'} ${item ? products[item][0].toLowerCase() + ' ' : ''}sales revenue — **${first.value}**.`)
     } else if (metric === 'quantity' && by === 'product') {
@@ -57,8 +59,6 @@ export function rankingAnswer(question, data, bn, message = '') {
     } else {
       lines.push(`${when}${name} had the ${low ? 'lowest' : 'highest'} ${measure} — **${first.value}**.`)
     }
-    if (data.ranking.mixedUnits) lines.push(bn ? 'একক ভিন্ন, তাই শুধু সংখ্যার ভিত্তিতে সাজিয়েছি।'
-      : brief ? 'Ranked by number only, since units differ.' : 'The units differ, so I ranked the recorded numbers only.')
   } else if (!data.ranking.skipped) {
     lines.push(bn ? `এই সময়ে ${subject}র কোনো মিল পাওয়া যায়নি।` : `I found no matching ${subject} records in this period.`)
   }
@@ -85,7 +85,8 @@ export function rankingAnswer(question, data, bn, message = '') {
     report: {
       blocks: [{ section: source, rows, dated: true }], date: range(data), today: local(data.today),
       allBranches: data.allBranches, comparison: data.comparison && range(data.comparison),
-      rankLabel: (bn ? 'র‌্যাঙ্কিং' : 'Ranking') + ' · ' + measure + (data.ranking.groups > rows.length ? ` (${numbers.format(rows.length)}/${numbers.format(data.ranking.groups)})` : ''),
+      rankLabel: (mixed ? (bn ? 'ভিন্ন এককের রেকর্ড' : 'Records in different units') : (bn ? 'র‌্যাঙ্কিং' : 'Ranking') + ' · ' + measure)
+        + (data.ranking.groups > rows.length ? ` (${numbers.format(rows.length)}/${numbers.format(data.ranking.groups)})` : ''),
     },
   }
 }

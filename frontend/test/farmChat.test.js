@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { farmQuestion, destination, enclosureLookupName, isApplicationQuestion } from '../src/components/chatbot/farmQuestions.js'
+import { farmQuestion, destination, enclosureLookupName, isApplicationQuestion, verifiedFallbackQuestion } from '../src/components/chatbot/farmQuestions.js'
 import { farmAnswer, dashboardHelp } from '../src/components/chatbot/farmAnswers.js'
 import { smallTalk } from '../src/components/chatbot/conversation.js'
 
@@ -42,13 +42,12 @@ test('one winner leads the answer with units, the runner-up stays in the breakdo
   const q = ask('Which product is produced most in the last 7 days?')
   const data = {
     today: '2026-12-20', from: '2026-12-14', to: '2026-12-20', allBranches: true,
-    ranking: { groups: 2, mixedUnits: true, rows: [{ item: 'fish', unit: 'kg', value: 40 }, { item: 'egg', unit: 'pcs', value: 20 }] },
+    ranking: { groups: 2, rows: [{ item: 'fish', unit: 'kg', value: 40 }, { item: 'harvest', unit: 'kg', value: 20 }] },
   }
   const answer = farmAnswer(q, '', false, data)
   assert.match(answer.text, /Seafood.*40 kg/)
-  assert.match(answer.text, /units differ/)
-  assert.doesNotMatch(answer.text, /Eggs|20 pcs/)
-  assert.equal(answer.report.blocks[0].rows[1].label, 'Eggs')
+  assert.doesNotMatch(answer.text, /Harvest|20 kg/)
+  assert.equal(answer.report.blocks[0].rows[1].label, 'Field harvest')
   const follow = farmQuestion('How much did it make?', [{ answer }], owner)
   assert.deepEqual(follow, { sections: ['sales'], period: 'seven', product: 'fish' })
   assert.match(farmAnswer(q, '', true, data).text, /৪০ কেজি/)
@@ -56,6 +55,24 @@ test('one winner leads the answer with units, the runner-up stays in the breakdo
   const tied = farmAnswer(q, '', false, data)
   assert.match(tied.text, /tied/)
   assert.equal(tied.winner, undefined)
+  data.ranking.mixedUnits = true
+  data.ranking.rows[1].unit = 'pcs'
+  const mixed = farmAnswer(q, '', false, data)
+  assert.match(mixed.text, /no single winner/)
+  assert.equal(mixed.winner, undefined)
+})
+
+test('fallback keeps the requested timeframe and never substitutes counts for a directory query', () => {
+  const sales = verifiedFallbackQuestion("What's my lifetime sells?", [], owner)
+  assert.deepEqual(sales, { sections: ['sales'], period: 'allTime' })
+  assert.equal(verifiedFallbackQuestion('Who are my workers?', [], owner), null)
+  assert.equal(verifiedFallbackQuestion('Sales last quarter', [], owner), null)
+  assert.equal(verifiedFallbackQuestion('Why did sales go down?', [], owner), null)
+  assert.equal(verifiedFallbackQuestion('Sales today for all branches', [], owner, 'selected-branch'), null)
+  const lifetime = farmAnswer(sales, '', false, { from: null, to: '2026-12-20', today: '2026-12-20',
+    allBranches: true, results: { sales: { sales: 4321, received: 4321, due: 0, count: 2 } } })
+  assert.match(lifetime.text, /all recorded sales.*4,321/)
+  assert.match(lifetime.report.date, /All time/)
 })
 
 test('missing sources never invent a winner and partial coverage is explicit', () => {

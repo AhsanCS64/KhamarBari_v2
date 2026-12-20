@@ -262,6 +262,24 @@ test('reviewed help respects role, works without Gemini and keeps credentials ou
   assert.equal((await send({ message: 'my password is test' }, noModel, supervisor)).data.mode, 'blocked')
 })
 
+test('account guidance and missing-provider responses do not confuse unsupported requests with reports', async () => {
+  const noModel = { settings: { enabled: true, key: '' } }
+  const help = await send({ message: 'Can I update my phone number?' }, noModel)
+  assert.equal(help.data.mode, 'guide')
+  assert.deepEqual(help.data.routes, ['profile'])
+  assert.equal((await send({ message: 'Can I update my phone number to 01700000000?' }, noModel)).data.mode, 'blocked')
+  const directory = await send({ message: 'Who are my workers?' }, noModel)
+  assert.deepEqual(directory.data.routes, ['workers'])
+  const fallback = await send({ message: 'Compare our production and outstanding sales for the quarter' }, noModel)
+  assert.equal(fallback.data.reason, 'not_configured')
+  const busy = await send({ message: 'How did production compare with our recent orders?' }, {
+    allow: async () => true, generate: async () => { throw Object.assign(new Error('provider limited'), { status: 429 }) },
+  })
+  assert.equal(busy.data.reason, 'busy')
+  const limited = await send({ message: 'How did production compare with our recent orders?' }, { allow: async () => false })
+  assert.equal(limited.data.reason, 'app_limit')
+})
+
 test('a review response shows the verified count and uses an approved page link', async () => {
   const result = await runFarmAgent({ ...base, user: { ...user, role: 'supervisor' },
     read: async (_user, _scope, query) => {

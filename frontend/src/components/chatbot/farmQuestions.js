@@ -66,6 +66,7 @@ const products = {
 }
 
 const periods = [
+  ['allTime', /\b(?:lifetime|all[- ]time|since (?:the beginning|(?:i|we) started)|ever recorded)\b|শুরু থেকে|এখন পর্যন্ত/],
   ['yesterday', /\b(yesterday|gotokal|gatokal)\b|গতকাল/],
   ['lastMonth', /\b(last|previous) month\b|গত\s*মাস|goto mash/],
   ['month', /this month|monthly|এ(ই)? মাস|চলতি মাস|ei mash/],
@@ -284,6 +285,7 @@ export function farmQuestion(message, history, user) {
   if (currentOnly && times.length && times[0] !== 'today' && !alerts && !summary) return { kind: 'snapshot' }
   const compareWith = follow && previous && times.length === 1 && /\b(?:compare (?:it |that |this )?(?:with|to)|vs|versus|(?:more|less|higher|lower) than)\b/.test(q)
   const period = (!compareWith && times[0]) || ((follow || continuation || clarified) && previous?.period) || 'today'
+  if (period === 'allTime' && (sections.length !== 1 || sections[0] !== 'sales' || compare || daily)) return { kind: 'dates' }
   const question = { sections, period: currentOnly ? 'today' : period }
   if (species) question.species = species
   if (alerts) question.alerts = true
@@ -308,4 +310,24 @@ export function farmQuestion(message, history, user) {
     }
   }
   return question
+}
+
+// This interpreter is only for straightforward lookups when Gemini is unavailable.
+// Never answer a different operation or silently discard a requested time or scope.
+export function verifiedFallbackQuestion(message, history, user, branchId = 'all') {
+  const q = message.normalize('NFKC').toLowerCase().trim()
+  const withoutMonth = q.replace(calendarMonth, '')
+  if (/^(?:who|which (?:people|workers|employees)|list|show (?:me )?(?:the )?(?:names|details|records)|tell me about|describe)\b|(?:কারা|নামগুলো|তালিকা)/u.test(q) ||
+      /\b(?:why|forecast|predict|estimate|if|what caused|by each|per branch|across each|quarter|fiscal|season|between branches|since)\b|কেন|পূর্বাভাস/u.test(q.replace(/\bsince (?:the beginning|(?:i|we) started)\b/g, '')) ||
+      /\b(?:in|at|from|for) (?:the )?(?:branch|enclosure|shed|pen|pond)\s+\S|\b(?:by|per) (?:branch|enclosure|worker)\b/u.test(q) ||
+      (branchId !== 'all' && /\b(?:all branches|farm[- ]wide|whole farm)\b|সব শাখা/u.test(q)) ||
+      /\b(?:in|at|from|for)\s+(?!(?:the )?(?:last\b|past\b|this\b|today\b|yesterday\b|all\b|my\b|our\b|a\b|an\b|selected branch\b|assigned branch\b|farm\b))\p{L}/u.test(withoutMonth)) return null
+  const lookup = farmQuestion(message, history, user)
+  if (!lookup || lookup.kind) return lookup
+  if (lookup.period === 'allTime' && lookup.ranking) return null
+  const datedLookup = lookup.sections.some(key => dated.has(key))
+  const last = history.findLast(turn => turn.answer?.mode !== 'social')?.answer
+  if (datedLookup && !lookup.ranking && lookup.period === 'today' &&
+      !readPeriods(q)?.includes('today') && last?.question?.period !== 'today') return null
+  return lookup
 }

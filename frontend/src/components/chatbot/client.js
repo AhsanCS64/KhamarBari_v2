@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { apiFetch, queryString } from '@/lib/api'
 import { farmAnswer } from './farmAnswers'
-import { allowed, destination, enclosureLookupName, farmQuestion, isApplicationQuestion } from './farmQuestions'
+import { allowed, destination, enclosureLookupName, verifiedFallbackQuestion } from './farmQuestions'
 import { agentAnswer, agentRequest, roleAccessAnswer } from './agentAnswer'
 import { teamProfiles } from '@/lib/teamProfiles'
 import en from '@/i18n/en.json'
@@ -93,16 +93,18 @@ export async function askDashboard(message, history, user, branchId, bn, signal)
         enclosure.lastCheck && `Last checked: ${enclosure.lastCheck}`]
     return { ...reply, text: details.filter(Boolean).join('\n') }
   }
-  const question = farmQuestion(message, history, user)
+  const question = verifiedFallbackQuestion(message, history, user, branchId)
   if (question) {
     if (question.kind === 'access') return roleAccessAnswer(language)
     const answer = await askFarm(question, branchId, message, bn, signal)
-    return { ...answer, partial: Boolean(answer.report), canRetry: Boolean(answer.report) }
+    return { ...answer, reason: result.reason, partial: Boolean(answer.report), canRetry: Boolean(answer.report) }
   }
-  if (isApplicationQuestion(message) || asksAboutCreator(message)) return offline(message, bn)
+  if (asksAboutCreator(message)) return offline(message, bn)
   return {
-    ...local, help: true, canRetry: true, text: bn ? 'এখন শুধু সরাসরি রিপোর্ট দেখতে পারছি। নিচের একটি প্রশ্ন বাছুন বা একটু পরে আবার চেষ্টা করুন।'
-      : 'I can only check individual reports right now. Try one below, or ask again in a moment.',
+    ...local, reason: result.reason, help: true, canRetry: true, text: bn
+      ? 'এখন আপনার প্রশ্নের নির্ভরযোগ্য উত্তর দিতে পারছি না। নিচে যে হিসাবগুলো দেখতে পারি, তার কিছু উদাহরণ আছে।'
+      : language === 'latin' ? 'Ekhon ei proshner thik uttor dite parchhi na. Niche je reportgulo dekhte pari tar kichhu udahoron ache.'
+        : 'I couldn’t answer this question reliably right now. You can retry it or choose one of the reports below.',
   }
 }
 

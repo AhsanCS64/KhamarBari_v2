@@ -31,6 +31,7 @@ export function agentAnswer(result, message, bn, linkIds) {
     mode: 'farm', language, context, text, topics: [], routes: result.routes || [],
     links: (result.links || []).filter(link => linkIds.includes(link)),
     form: result.form, anchor: result.anchor, partial: result.mode === 'partial', canRetry: result.mode === 'partial',
+    reason: result.mode === 'partial' ? result.reason : undefined,
     help: result.kind === 'unavailable' && !reports.length && !result.routes?.length,
     choices: result.choices, clarification: result.clarification?.slice(0, 500),
   }

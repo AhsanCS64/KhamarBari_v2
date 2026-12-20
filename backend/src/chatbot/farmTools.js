@@ -29,6 +29,10 @@ const compareTo = string('Optional comparison period in the same format, or prev
 period.schema = z.union([z.enum(periodNames), z.string().regex(/^(?:\d{1,3}d|\d{4}-\d\d-\d\d\/\d{4}-\d\d-\d\d)$/)])
 compareTo.schema = z.union([period.schema, z.literal('previous')])
 const dates = { period, compareTo }
+const salesPeriod = {
+  ...period, schema: z.union([period.schema, z.literal('allTime')]),
+  spec: { ...period.spec, description: period.spec.description + ' Use allTime for lifetime sales totals without a comparison.' },
+}
 const categories = new Set(['animal_purchase', 'feed', 'medicine', 'salaries', 'transport', 'equipment', 'maintenance', 'rent', 'utilities', 'other'])
 
 function parsePeriod(value) {
@@ -144,7 +148,7 @@ export function farmTools({ user, scope, branchId, now, alias, resolveLabel, lan
     }))
   if (dated.length) add('period_totals',
     'Read one or more dated sections together. Sales value, paid and outstanding in BDT. Expenses includes payroll and bills and returns net = sales minus costs. Workers gives attendance entries and current workforce. Production includes milk L, eggs pcs, harvest/fish/meat kg, births and deaths.',
-    { sections: many(dated, dated.length), ...dates }, ['sections', 'period'], report)
+    { sections: many(dated, dated.length), ...dates, ...(permitted('sales') && { period: salesPeriod }) }, ['sections', 'period'], report)
   if (dated.length) add('farm_trends',
     'Compare up to five metrics side by side over time. Maximum 31 buckets, choose a coarser interval for longer periods. Calendar weeks start Sunday. First and last buckets can be partial. Zeros include days with no records. Use for trends, peaks and unusual changes.',
     { period, metrics: many(dated.flatMap(section => trendMetrics[section]), 5), interval: choice(['day', 'week', 'month']) },
@@ -181,7 +185,7 @@ export function farmTools({ user, scope, branchId, now, alias, resolveLabel, lan
       } }
     })
   if (permitted('sales')) add('product_sales', 'One product’s quantity sold, gross sales, payments and outstanding balance.',
-    { product: choice(saleProducts), ...dates }, ['product', 'period'], args => report({ ...args, sections: ['sales'] }))
+    { product: choice(saleProducts), ...dates, period: salesPeriod }, ['product', 'period'], args => report({ ...args, sections: ['sales'] }))
 
   for (const source of ['sales', 'production'].filter(permitted)) {
     const sales = source === 'sales'

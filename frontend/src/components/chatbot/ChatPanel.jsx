@@ -23,7 +23,9 @@ const copy = {
     welcome: 'Tell me what you raise or grow. I’ll help you find your way around KhamarBari.',
     notice: 'General questions may go to Gemini. Leave out private details.',
     farmNotice: 'Gemini may see your current and last question, filters and permitted farm summaries. Leave out private details.',
-    sources: 'Check the figures', partial: 'I could verify these figures. The full analysis is unavailable.',
+    sources: 'Check the figures', partial: 'Verified report · Full analysis unavailable',
+    providerBusy: 'Gemini is limiting requests right now. Try again shortly.',
+    appLimit: 'Chashi’s request limit was reached.',
     stop: 'Stop', stopped: 'Request stopped',
     allBranches: 'All branches', selectedBranch: 'Selected branch', assignedBranch: 'Your branch',
     signInAgain: 'Sign in again', sessionEnded: 'Your session ended. Sign in again to continue.',
@@ -47,7 +49,9 @@ const copy = {
     welcome: 'আপনার খামারে কী চাষ করেন বা কী পালন করেন বলুন। খামারবাড়িতে শুরু করতে সাহায্য করব।',
     notice: 'সাধারণ প্রশ্ন Gemini-তে যেতে পারে। ব্যক্তিগত তথ্য দেবেন না।',
     farmNotice: 'বর্তমান ও আগের প্রশ্ন, ফিল্টার এবং অনুমোদিত খামারের সারাংশ Gemini-তে যেতে পারে। ব্যক্তিগত তথ্য দেবেন না।',
-    sources: 'হিসাব যাচাই করুন', partial: 'এই হিসাবগুলো যাচাই করেছি। পুরো বিশ্লেষণ এখন পাওয়া যাচ্ছে না।',
+    sources: 'হিসাব যাচাই করুন', partial: 'যাচাই করা রিপোর্ট · পুরো বিশ্লেষণ পাওয়া যায়নি',
+    providerBusy: 'Gemini এখন অনুরোধ সীমিত করছে। একটু পরে আবার চেষ্টা করুন।',
+    appLimit: 'চাষির অনুরোধের সীমা শেষ হয়েছে।',
     stop: 'থামান', stopped: 'অনুরোধ থামানো হয়েছে',
     allBranches: 'সব শাখা', selectedBranch: 'নির্বাচিত শাখা', assignedBranch: 'আপনার শাখা',
     signInAgain: 'আবার লগইন করুন', sessionEnded: 'আপনার সেশনের মেয়াদ শেষ হয়েছে। চালিয়ে যেতে আবার লগইন করুন।',
@@ -105,6 +109,8 @@ const Turn = memo(function Turn({ turn, ui, inDashboard, onClose }) {
     {a && <div className={a.report || a.reports?.length ? 'kb-answer kb-results' : 'kb-answer'} lang={a.language === 'bn' ? 'bn' : a.language === 'latin' ? 'bn-Latn' : 'en'}>
       {a.mode === 'offline' && <small>{ui.offline}</small>}
       {a.partial && <small>{ui.partial}</small>}
+      {a.reason === 'busy' && <small>{ui.providerBusy}</small>}
+      {a.reason === 'app_limit' && <small>{ui.appLimit}</small>}
       {a.text && <Markdown text={a.text} />}
       {a.report && <FarmReport answer={a} user={inDashboard ? user : null} onClose={onClose} />}
       {!!a.reports?.length && <details className="kb-sources">
@@ -287,7 +293,7 @@ export default function ChatPanel({ open, onClose, bn, branchId, view, setView }
       else followUps.push(query.ranking.metric === 'entries' ? labels.quantity : labels.entries)
       if (query.ranking.metric === 'quantity' && !query.ranking.unit && !query.ranking.item) followUps.push(labels.kg)
       else if (!query.compareTo) followUps.push(labels.compare)
-    } else if (!query.compareTo && !query.daily) {
+    } else if (!query.compareTo && !query.daily && query.period !== 'allTime') {
       followUps.push(labels.compare)
       if (query.period !== 'today' && query.period !== 'yesterday' && query.sections.length === 1 && query.sections[0] !== 'workers') {
         followUps.push(labels.average)

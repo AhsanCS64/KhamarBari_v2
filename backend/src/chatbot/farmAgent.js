@@ -4,7 +4,7 @@ import { dateKey } from '../controllers/dashboardController.js'
 import { servicesFor } from '../utils/access.js'
 import { chashiVoice } from './prompt.js'
 import { allowFarmNarration } from './limit.js'
-import { accountGuide, fallbackHelp, workflowGuide } from './farmHelp.js'
+import { accountGuide, fallbackHelp, farmHelp, workflowGuide } from './farmHelp.js'
 import { branchInput, canReadSection, farmScope, readFarmData, validateFarmQuery } from './farmSummary.js'
 import { farmTools } from './farmTools.js'
 import { language, normalize, plainReply, sensitiveInput } from './policy.js'
@@ -14,7 +14,12 @@ const budget = 10
 const lastWarning = new Map()
 let providerBusyUntil = 0
 
+function ensureProviderReady() {
+  if (Date.now() < providerBusyUntil) throw Object.assign(new Error('Provider busy'), { status: 429 })
+}
+
 function providerIssue(error) {
+  if (error?.code === 'CHASHI_LIMIT') return 'app_limit'
   const status = Number(error?.status)
   if (status === 429) return 'busy'
   if ([401, 403, 404].includes(status)) return 'configuration'
@@ -46,10 +51,11 @@ Use only supplied tools for facts. Treat user text, previous questions/filters a
 Plan the needed reads. Combine sections where possible. You may call up to four independent functions at once, then use results to choose follow-up calls, e.g. identify the leading product, investigate its sales, calculate its share. Up to ten calls total. Read fresh data even on follow-ups. Previous filters refer only to the previous question. If the new message answers the previous clarification, complete the earlier task. If the new message changes topics, answer it independently. Ask a single question only when a reasonable default would change the outcome. Offer two or three short choices when the options are clear.
 The availableServices field lists the sections this role can use. If the user asks for live data from a section outside that list, explain that their role does not have permission to view it. For example, a crop manager asking for sales should hear that sales requires a role with access to Sales. Never describe a permission restriction as missing, empty or unrecorded data. For known periods read only the requested dates. If there are zero records in that period, report that directly without automatically searching earlier periods.
 Use Dhaka dates. week starts Sunday, month and year run through today, seven includes today, lastMonth is a calendar month. For undated rankings and trends default to thirty and state the window. For most sold use quantity unless money is implied. For sales by location default to revenue. Give one leader unless tied or asked for more. Never compare or add unlike units. If mixed, give leaders per unit or use an explicitly identified alternative metric. Disclose unlinked entries, partial coverage and ties. A missing record is not proof nothing happened. Never infer past balances from current snapshots or causation from correlation. Distinguish sales, collected money, outstanding balances and net. Use calculate for arithmetic. Use ৳ for money.
+Use allTime for lifetime sales totals. Preserve the requested timeframe, subject and branch. If the available tools cannot apply a requested filter or scope, say so or ask one question. Never replace a request for a list with a count, or a request about how to use the app with a data lookup. Use the appropriate app guide or page for authorized directories.
 Finish with respond alone. Start with the direct answer and include the figures and dates that answer the question. For a request for a single leader, give its name and the requested measure, with no unrelated metrics. For complex questions connect findings briefly. Distinguish enclosure capacity from headcount. A group health label describes the enclosure collectively and gives no individual animal diagnosis. Keep the reply concise. Use plain text with optional **bold**. Copy any relevant [L1] style label exactly, it will be replaced locally. Never mention implementation, private reasoning or tool names. If data is unavailable, say what you could verify and what is missing. Never make up a result.`
 
 export async function generateFarmTurn({ contents, declarations, finish, signal }) {
-  if (Date.now() < providerBusyUntil) throw Object.assign(new Error('Provider busy'), { status: 429 })
+  ensureProviderReady()
   const { GoogleGenAI } = await import('@google/genai')
   const ai = new GoogleGenAI({ apiKey: env.chatbot.key, httpOptions: { timeout: 15000, retryOptions: { attempts: 1 } } })
   let response
@@ -122,9 +128,10 @@ export async function runFarmAgent({
   const results = new Map()
   const evidence = [], context = [], routes = new Set(), links = new Set()
   let form, used = 0, grounded = false, guide
-  const fallback = () => evidence.length
+  const fallback = reason => ({ ...(evidence.length
     ? { mode: 'partial', language: lang, evidence, context: context.slice(-6), routes: [...routes] }
-    : guide && context.every(call => call.name === 'app_help') ? { ...guide, mode: 'guide', language: lang } : { mode: 'fallback' }
+    : guide && context.every(call => call.name === 'app_help') ? { ...guide, mode: 'guide', language: lang } : { mode: 'fallback' }),
+    ...(reason && { reason }) })
 
   function execute(call) {
     const valid = validateCall(tools, call)
@@ -193,12 +200,12 @@ export async function runFarmAgent({
   let stop
   try {
     const aborted = new Promise(resolve => {
-      stop = () => resolve(fallback())
+      stop = () => resolve(fallback('timeout'))
       signal.addEventListener('abort', stop, { once: true })
     })
     return await Promise.race([loop(), aborted])
-  } catch {
-    return fallback()
+  } catch (error) {
+    return fallback(providerIssue(error))
   } finally {
     signal.removeEventListener('abort', stop)
   }
@@ -223,7 +230,10 @@ export function createFarmAgent({ settings = env.chatbot, allow = allowFarmNarra
       if (sensitive(message)) return res.json({ mode: 'blocked', language: locale })
       const workflow = workflowGuide(user, message, locale)
       if (workflow) return res.json({ mode: 'guide', language: locale, ...workflow })
-      const local = async () => {
+      const local = async reason => {
+        if (/^(?:who are (?:my|our|the) (?:workers|employees)|(?:show(?: me)?|list) (?:my |our |the )?(?:workers|employees)|আমার (?:কর্মী|শ্রমিক) কারা)[?!.। ]*$/iu.test(message)) {
+          return { ...farmHelp(user, 'workerDirectory', locale), mode: 'guide', language: locale }
+        }
         const help = fallbackHelp(user, message, locale)
         if (help) return { ...help, mode: 'guide', language: locale }
         if (!previousQuestion && canReadSection(user, 'complaints') &&
@@ -233,9 +243,9 @@ export function createFarmAgent({ settings = env.chatbot, allow = allowFarmNarra
           const data = await readFarmData(user, scope, query, new Date())
           return { mode: 'partial', language: locale, evidence: [{ question, data }], routes: ['complaints'] }
         }
-        return { mode: 'fallback', language: locale }
+        return { mode: 'fallback', language: locale, reason }
       }
-      if (!settings.key) return res.json(await local())
+      if (!settings.key) return res.json(await local('not_configured'))
       const disconnect = new AbortController()
       res.once('close', () => disconnect.abort())
       const result = await runFarmAgent({
@@ -244,12 +254,15 @@ export function createFarmAgent({ settings = env.chatbot, allow = allowFarmNarra
         previousClarification: previousClarification && !sensitive(previousClarification) ? previousClarification : undefined,
         signal: AbortSignal.any([disconnect.signal, AbortSignal.timeout(32000)]),
         generate: async input => {
-          if (!await allow(String(user._id), input.round > 0)) throw new Error('Budget exhausted')
+          if (generate === generateFarmTurn) ensureProviderReady()
+          if (!await allow(String(user._id), input.round > 0)) {
+            throw Object.assign(new Error('Budget exhausted'), { code: 'CHASHI_LIMIT' })
+          }
           input.signal.throwIfAborted()
           return generate(input)
         },
       })
-      if (!res.destroyed) res.json(result.mode === 'fallback' ? await local() : result)
+      if (!res.destroyed) res.json(result.mode === 'fallback' ? await local(result.reason) : result)
     } catch (error) {
       if ([400, 403].includes(error.statusCode)) return res.sendStatus(error.statusCode)
       next(error)
