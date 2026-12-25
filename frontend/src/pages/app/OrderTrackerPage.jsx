@@ -84,7 +84,7 @@ function SourceName({ record }) {
   </span>
 }
 
-function StockAssignment({ row, item, label, amount, busy }) {
+function StockAssignment({ row, item, label, amount, busy, adding = false }) {
   const { t } = useTranslation()
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -100,13 +100,16 @@ function StockAssignment({ row, item, label, amount, busy }) {
     staleTime: 0,
     refetchOnWindowFocus: false,
   })
-  const sources = options.data?.sources || []
+  const sources = (options.data?.sources || []).filter(record => !adding || record.maximum > record.assigned)
+  const limit = record => adding ? Number((record.maximum - record.assigned).toFixed(9)) : record.maximum
   const changes = sources.map(({ productionId, assigned }) => ({
-    productionId, previous: assigned, quantity: Number(inputs[productionId] ?? assigned),
+    productionId, previous: assigned, quantity: adding ? Number((assigned + Number(inputs[productionId] || 0)).toFixed(9)) : Number(inputs[productionId] ?? assigned),
   })).filter(change => change.previous !== change.quantity)
   const total = Number(changes.reduce((n, c) => n + c.quantity - c.previous, item.actual).toFixed(9))
   const available = item.actual + item.unassigned
   const maximum = available + 1e-9 >= item.quantity ? item.quantity : Number(available.toPrecision(14))
+  const inputMax = adding ? Number((maximum - item.actual).toFixed(9)) : maximum
+  const next = manual ? total : Number(((adding ? item.actual : 0) + Number(value)).toFixed(9))
   const assignment = useMutation({
     mutationFn: quantity => apiFetch(endpoint + '/assignment', {
       method: 'PUT', body: JSON.stringify({ quantity, previous: item.actual, changes: manual ? changes : undefined }),
@@ -117,20 +120,20 @@ function StockAssignment({ row, item, label, amount, busy }) {
     },
     onSettled() { return client.invalidateQueries({ queryKey: ['order-tracker'] }) },
   })
-  const action = t(item.actual ? 'ops.adjustStock' : 'ops.assignStock')
+  const action = t(adding ? 'ops.addStock' : item.actual ? 'ops.adjustStock' : 'ops.assignStock')
   function changeOpen(next) {
     if (assignment.isPending) return
     if (next) {
       assignment.reset()
       setManual(false)
       setInputs({})
-      setValue(String(item.actual || maximum))
+      setValue(String(adding ? inputMax : item.actual || maximum))
     }
     setOpen(next)
   }
   return <Dialog open={open} onOpenChange={changeOpen}>
     <DialogTrigger asChild>
-      <Button size="sm" className="order-assign-button" variant={item.actual ? 'outline' : 'default'}
+      <Button size="sm" className="order-assign-button" variant={!adding && item.actual ? 'outline' : 'default'}
         disabled={busy || assignment.isPending || maximum <= 0}>
         <PackageCheck size={16} />{action}
       </Button>
@@ -140,7 +143,7 @@ function StockAssignment({ row, item, label, amount, busy }) {
         <DialogTitle>{action} · {label}</DialogTitle>
         <DialogDescription>{row.reference} · {row.buyer}</DialogDescription>
       </DialogHeader>
-      <form onSubmit={event => { event.preventDefault(); assignment.mutate(manual ? total : Number(value)) }}>
+      <form onSubmit={event => { event.preventDefault(); assignment.mutate(next) }}>
         <dl>
           <div><dt>{t('ops.orderQuantity')}</dt><dd>{amount(item.quantity)}</dd></div>
           <div><dt>{t('ops.currentAssignment')}</dt><dd>{amount(item.actual)}</dd></div>
@@ -150,6 +153,7 @@ function StockAssignment({ row, item, label, amount, busy }) {
           <button type="button" aria-pressed={!manual} onClick={() => setManual(false)}>{t('ops.oldestFirst')}</button>
           <button type="button" aria-pressed={manual} onClick={() => setManual(true)}>{t('ops.pickSources')}</button>
         </div>
+        {adding && manual && <p>{t('ops.extraStock', { unit: item.unit })}</p>}
         {manual ? <>
           {options.isLoading && <p>{t('common.loading')}</p>}
           {options.isSuccess && !sources.length && <p>{t('ops.noSources')}</p>}
@@ -158,32 +162,33 @@ function StockAssignment({ row, item, label, amount, busy }) {
           <div className="source-options">
             {sources.map(record => <label key={record.productionId}>
               <span><SourceName record={record} />
-                <small>{t('ops.splitMax', { amount: amount(record.maximum) })}</small>
+                <small>{t('ops.splitMax', { amount: amount(limit(record)) })}</small>
               </span>
-              <Input type="number" min="0" max={record.maximum} step={item.product === 'egg' ? 1 : 'any'}
-                placeholder="0" value={inputs[record.productionId] ?? (record.assigned || '')}
+              <Input type="number" min="0" max={limit(record)} step={item.product === 'egg' ? 1 : 'any'}
+                placeholder="0" value={inputs[record.productionId] ?? (adding ? '' : record.assigned || '')}
                 onChange={event => setInputs({ ...inputs, [record.productionId]: event.target.value })} />
             </label>)}
           </div>
-          <strong className={total > maximum ? 'text-red-800' : 'text-forest-800'}>
-            {t('ops.assignmentTotal', { unit: item.unit })} · {amount(total)} / {amount(maximum)}
-          </strong>
-          {total > maximum && <p role="alert">{t('ops.excessSources')}</p>}
         </> : <>
-        <Field label={t('ops.assignmentTotal', { unit: item.unit })}>
-          <Input type="number" min={0} max={maximum} step={item.product === 'egg' ? 1 : 'any'}
+        <Field label={t(adding ? 'ops.extraStock' : 'ops.assignmentTotal', { unit: item.unit })}>
+          <Input type="number" min={0} max={inputMax} step={item.product === 'egg' ? 1 : 'any'}
             value={value} onChange={event => setValue(event.target.value)} required />
         </Field>
         <div className="assignment-presets">
-          <button type="button" onClick={() => setValue(String(maximum))}>{t('ops.useMaximum', { amount: amount(maximum) })}</button>
-          {item.actual > 0 && <button type="button" onClick={() => setValue('0')}>{t('ops.releaseAll')}</button>}
+          <button type="button" onClick={() => setValue(String(inputMax))}>{t('ops.useMaximum', { amount: amount(inputMax) })}</button>
+          {!adding && item.actual > 0 && <button type="button" onClick={() => setValue('0')}>{t('ops.releaseAll')}</button>}
         </div>
-        <p>{t('ops.assignmentHint')}</p>
+        {!adding && <p>{t('ops.assignmentHint')}</p>}
         </>}
+        <div className="stock-result" aria-live="polite">
+          <strong>{t('ops.quantityAvailable', { actual: next, required: item.quantity, unit: item.unit })}</strong>
+          {next > maximum ? <p role="alert">{t('ops.excessSources')}</p>
+            : <span>{t('ops.uncovered', { amount: amount(Math.max(0, item.quantity - next)) })}</span>}
+        </div>
         <Notice error={assignment.error?.message} />
         <footer>
           <Button variant="outline" type="button" disabled={assignment.isPending} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
-          <Button disabled={assignment.isPending || (manual ? options.isFetching || options.isError || !changes.length || total > maximum : !value || Number(value) === item.actual)}>
+          <Button disabled={assignment.isPending || (manual ? options.isFetching || options.isError || !changes.length || total > maximum : !value || next === item.actual || next > maximum)}>
             <PackageCheck size={16} />{t('ops.saveAssignment')}
           </Button>
         </footer>
@@ -192,7 +197,61 @@ function StockAssignment({ row, item, label, amount, busy }) {
   </Dialog>
 }
 
-function OrderQuantities({ row, canAssign, busy }) {
+function EstimatePreview({ row, item, today, amount, label }) {
+  const { t, i18n } = useTranslation()
+  const [rate, setRate] = useState('')
+  const [extra, setExtra] = useState('0')
+  const max = Number(Math.min(item.unassigned, item.quantity - item.actual).toFixed(9))
+  const remaining = Number((item.quantity - item.actual - Number(extra)).toFixed(9))
+  const valid = Number(extra) >= 0 && Number(extra) <= max &&
+    (item.product !== 'egg' || [extra, rate].every(n => Number.isInteger(Number(n))))
+  const days = asDay(row.readyBy) - asDay(today)
+  const required = days > 0 ? Math.ceil(remaining / days * (item.product === 'egg' ? 1 : 1000)) / (item.product === 'egg' ? 1 : 1000) : null
+  const duration = remaining === 0 ? 0 : Number(rate) > 0 ? Math.max(1, Math.ceil(remaining / Number(rate) - 1e-9)) : null
+  const date = duration !== null && duration < 2900000 ? new Date(timestamp(today) + duration * day) : null
+  const step = item.product === 'egg' ? 1 : 'any'
+  return <Dialog onOpenChange={open => {
+    if (open) {
+      setExtra('0')
+      setRate('')
+    }
+  }}>
+    <DialogTrigger asChild><Button size="sm" variant="outline"><CalendarDays size={15} />{t('ops.tryEstimate')}</Button></DialogTrigger>
+    <DialogContent className="stock-assignment space-y-3">
+      <DialogHeader>
+        <DialogTitle>{t('ops.tryEstimate')} · {label}</DialogTitle>
+        <DialogDescription>{row.reference} · {row.buyer} · {t('ops.readyBy')} {row.readyBy}</DialogDescription>
+      </DialogHeader>
+      <p className="text-sm text-forest-700">{t('ops.previewHint')}</p>
+      <dl>
+        <div><dt>{t('ops.currentAssignment')}</dt><dd>{amount(item.actual)} / {amount(item.quantity)}</dd></div>
+        <div><dt>{t('ops.freeStock')}</dt><dd>{amount(item.unassigned)}</dd></div>
+      </dl>
+      {max > 0 && <div className="space-y-2">
+        <Field label={t('ops.extraStock', { unit: item.unit })}>
+          <Input type="number" min="0" step={step} max={max} value={extra} onChange={e => setExtra(e.target.value)} />
+        </Field>
+        <button className="text-sm font-semibold text-forest-700 underline" onClick={() => setExtra(String(max))}>
+          {t('ops.useMaximum', { amount: amount(max) })}
+        </button>
+      </div>}
+      <Field label={t('ops.dailyForOrder', { unit: item.unit })}>
+        <Input type="number" min="0" step={step} value={rate} placeholder={item.rate ? String(Number(item.rate.toFixed(3))) : '0'} onChange={e => setRate(e.target.value)} />
+      </Field>
+      <div className="stock-result" aria-live="polite">
+        {!valid || Number(rate) < 0 ? <p role="alert">{t('ops.checkEstimate')}</p> : <>
+          <span>{t('ops.uncovered', { amount: amount(remaining) })}</span>
+          {required > 0 && <span>{t('ops.requiredDaily', { amount: amount(required) })}</span>}
+          {date ? <strong>{t('ops.estimatedReady')} · {date.toLocaleDateString(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' })}
+            {' · '}{t(duration > days ? 'ops.forecast_late' : 'ops.forecast_on_track')}</strong>
+            : <strong>{t('ops.enterDaily')}</strong>}
+        </>}
+      </div>
+    </DialogContent>
+  </Dialog>
+}
+
+function OrderQuantities({ row, canAssign, busy, today }) {
   const { t, i18n } = useTranslation()
   const numbers = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 })
   return <ul className="order-line-quantities">
@@ -202,11 +261,23 @@ function OrderQuantities({ row, canAssign, busy }) {
         actual: numbers.format(item.actual), required: numbers.format(item.quantity), unit: item.unit,
       })
       const amount = n => numbers.format(n) + ' ' + item.unit
+      const active = row.orderStatus !== 'ready'
+      const props = { row, item, label, amount, busy }
       return <li className="order-quantity" key={item.id}>
+        <div className="order-progress">
         <div className="order-quantity-heading"><strong>{label}</strong><span>{stock}</span></div>
         <span className="order-quantity-meter" aria-hidden="true">
           <i style={{ width: item.actual / item.quantity * 100 + '%' }} />
         </span>
+        {active && <small>{t('ops.freeStock')} · {amount(item.unassigned)}</small>}
+        </div>
+        {active && <div className="order-assignment">
+          {item.quantity > item.actual && <EstimatePreview {...props} today={today} />}
+          {canAssign && item.quantity > item.actual && item.unassigned > 0 &&
+            <StockAssignment {...props} adding={item.actual > 0} key={'add' + JSON.stringify([item.actual, item.sources])} />}
+        </div>}
+        {(item.actual > 0 || item.planned > 0 || item.projected > 0) && <details className="order-breakdown">
+          <summary>{t('ops.stockDetails')}{item.sources?.length > 0 && <> · {t('ops.productionSources')} ({item.sources.length})</>}</summary>
         {item.actual > 0 && <div className="order-sources">
           <strong>{t('ops.productionSources')}</strong>
           {item.sources?.map(record => <div key={record.productionId}>
@@ -214,16 +285,17 @@ function OrderQuantities({ row, canAssign, busy }) {
           </div>)}
           {item.pooled > 0 && <div><span>{t('ops.pooledStock')}</span><strong>{amount(item.pooled)}</strong></div>}
         </div>}
-        {row.orderStatus !== 'ready' && <div className="order-assignment">
-          <span>{t('ops.freeStock')} · <strong>{amount(item.unassigned)}</strong></span>
-          {canAssign && <StockAssignment key={JSON.stringify([item.actual, item.sources])} row={row} item={item} label={label} amount={amount} busy={busy} />}
+        {active && item.actual > 0 && <div className="order-assignment">
+          <span>{t('ops.currentAssignment')} · <strong>{amount(item.actual)}</strong></span>
+          {canAssign && item.actual > 0 && <StockAssignment key={JSON.stringify([item.actual, item.sources])} row={row} item={item} label={label} amount={amount} busy={busy} />}
         </div>}
         {item.planned > 0 && <span>{t('ops.plannedAmount', { amount: amount(item.planned) })}</span>}
         {item.projected > 0 && <span>{t('ops.projectedAmount', { amount: amount(item.projected), rate: amount(item.rate) })}</span>}
         {item.batchEstimate && <span>{t('ops.fishBatchEstimate')}</span>}
         {item.estimatedOn && row.status !== 'ready' && <span>{t('ops.estimatedReady')} · {item.estimatedOn}</span>}
         {item.deadlineGap > 0 && item.estimatedOn && <b>{t('ops.deadlineGap', { amount: amount(item.deadlineGap) })}</b>}
-        {item.missing > 0 && <b>{t('ops.uncovered', { amount: amount(item.missing) })}</b>}
+        </details>}
+        {item.missing > 0 && <b className="order-shortfall">{t('ops.uncovered', { amount: amount(item.missing) })}</b>}
       </li>
     })}
   </ul>
@@ -287,7 +359,7 @@ function Timeline({ rows, today, branches, onReady, onStart, busy }) {
           {onStart && row.orderStatus === 'confirmed' && <Button size="sm" variant="outline" onClick={() => onStart(row.id)} disabled={busy}>{t('ops.action_start')}</Button>}
           {readyAllowed && <Button size="sm" variant="outline" onClick={() => onReady(row.id)} disabled={busy}>{t('ops.action_ready')}</Button>}
         </div>
-        <OrderQuantities row={row} canAssign={Boolean(onReady)} busy={busy} />
+        <OrderQuantities today={today} row={row} canAssign={Boolean(onReady)} busy={busy} />
       </article>
     })}
   </section>
