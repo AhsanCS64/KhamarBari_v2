@@ -34,19 +34,18 @@
 [data-light=night] .after-dark { opacity: 1; }
 [data-light=night] .farm-clouds { opacity: .08; }
 [data-light=night] :is(.farm-birds, .farm-sun) { display: none; }
-[data-light=night] .pond-spray { opacity: .55; }
-.farm-haul { transform: translateX(1120px); }
-.farm-tanker { transform: translateX(-300px); }
-.pond-spray { stroke-dasharray: 4 7; }
+.farm-haul { transform: translateX(810px); }
+.farm-tanker { transform: translateX(245px); }
+.farm-delivery { transform: translateX(1284px); }
 @media (prefers-reduced-motion: no-preference) {
-  .farm-haul { animation: farm-drive 30s linear -10s infinite; }
-  .farm-tanker { animation-delay: -22s; }
+  /* Three evenly spaced vehicles share the same 30-second road loop. */
+  .farm-haul { animation: farm-drive 30s linear -18s infinite; }
+  .farm-tanker { animation-delay: -28s; }
+  .farm-delivery { animation-delay: -8s; }
   .farm-wheel { animation: farm-roll linear infinite; }
   .farm-clouds { animation: farm-drift 34s ease-in-out infinite alternate; }
   .farm-birds { animation: farm-fly 19s ease-in-out infinite alternate; }
   .farm-wing { animation: farm-flap .8s ease-in-out infinite alternate; }
-  .pond-spray { animation: farm-spray .48s linear infinite; }
-  .pond-ripple { animation: farm-ripple 2.7s ease-out infinite; }
   [data-paused=true] .farm-panorama * { animation-play-state: paused; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -60,8 +59,3 @@
 @keyframes farm-drift { from { transform: translateX(-105px); } to { transform: translateX(116px); } }
 @keyframes farm-fly { to { transform: translate(380px, -43px); } }
 @keyframes farm-flap { to { transform: scaleY(.25); } }
-@keyframes farm-spray { to { stroke-dashoffset: -33; } }
-@keyframes farm-ripple {
-  from { opacity: .9; transform: scale(.75); }
-  to { opacity: 0; transform: scale(1.65); }
-}

@@ -61,6 +61,63 @@ function MilkTanker() {
   </g>
 }
 
+// Painted cargo-box graphics keep the products visible with the refrigerated doors shut.
+function ProductMural() {
+  return <g transform="translate(82 578)" strokeWidth="1.8" strokeLinejoin="round">
+    {/* Steak and poultry */}
+    <path fill="#c84839" stroke="#912e23" d="M2 39C0 23 14 15 25 19S33 33 42 40Q46 52 29 52C14 51 4 56 2 39Z"/>
+    <path stroke="#ffcd9e" strokeWidth="4" d="M6 39Q4 25 18 23Q24 22 28 29"/>
+    <ellipse cx="17" cy="37" rx="6" ry="5" fill="#fff0c1"/>
+    <path fill="#fff9e0" stroke="#835732" d="M48 25L55 12C50 5 60 1 62 9C72 8 69 19 61 15L55 30Z"/>
+    <path fill="#ec913f" stroke="#993e22" d="M53 20L61 25C54 31 65 43 50 49C32 53 26 32 40 28Q50 26 53 20Z"/>
+    {/* Whole fish */}
+    <path fill="#33879b" stroke="#155267" d="M61 39Q75 18 100 35L111 26L110 50L99 43Q75 59 61 39Z"/>
+    <path fill="#a6dce1" d="M63 40Q81 42 99 38Q81 56 63 40"/>
+    <circle cx="71" cy="37" r="2.7" fill="#133c40"/>
+    <path stroke="#155267" d="M77 31Q85 40 77 48"/>
+    {/* Milk and eggs */}
+    <path fill="#fff" stroke="#507580" d="M117 12H129V21L135 30V51H111V30L117 21Z"/>
+    <rect x="115" y="7" width="16" height="7" rx="2" fill="#21809a"/>
+    <path fill="#57b1ca" d="M112 31H134V43H112Z"/>
+    <path fill="#fff" d="M123 32Q115 42 123 42T123 32"/>
+    <g fill="#fff4d0" stroke="#ab6731">
+      {[143, 155, 167].map(x => <ellipse key={x} cx={x} cy="37" rx="6.5" ry="10"/>)}
+    </g>
+    <path fill="#d79044" stroke="#8a4c27" d="M134 41H176L172 52H138Z"/>
+    {/* Field harvest */}
+    <path fill="#40823d" stroke="#23663b" d="M179 40Q160 16 173 18Q176 2 184 20Q199 3 197 23Q207 27 189 42Z"/>
+    <path fill="#f38523" d="M183 25L168 4L181 1L190 26Z"/>
+    <circle cx="186" cy="42" r="11" fill="#db4124" stroke="#993821"/>
+    <path fill="#327345" d="M174 32L184 33L187 27L189 33L197 32L186 38Z"/>
+  </g>
+}
+
+function DeliveryTruck() {
+  return <g className="farm-haul farm-delivery">
+    <ellipse cx="144" cy="686" rx="144" ry="7" fill="#5a391d" opacity=".32"/>
+    <path className="after-dark" d="M9 645L-135 675V688L11 654Z" fill="url(#headlight)"/>
+    <g stroke="#193c39" strokeWidth="3" strokeLinejoin="round">
+      <path fill="#303e3d" d="M7 650H286V667H7Z"/>
+      <rect x="76" y="570" width="209" height="84" rx="5" fill="#fff2cc"/>
+      <path fill="#158077" d="M76 636H285V654H76Z"/>
+      <path stroke="#efa438" strokeWidth="5" d="M78 635H283"/>
+      <path stroke="#fff3c7" strokeDasharray="10 19" d="M86 646H279"/>
+      <path fill="#e4e7da" d="M76 576H48Q39 576 39 586V596H76Z"/>
+      <path stroke="#60827c" d="M47 583H68M47 589H68"/>
+      <path fill="#148078" d="M6 661V634L23 598H70V663H56Q34 633 14 661Z"/>
+      <path fill="#a6d6dc" d="M15 632L28 604H60V632Z"/>
+      <path stroke="#fff9dc" strokeWidth="4" d="M33 628L45 606M45 628L55 609"/>
+      <path stroke="#ffb33f" strokeWidth="5" d="M8 638H68"/>
+      <path d="M49 645H61M21 620H11V629"/>
+      <path fill="#fef2a2" d="M5 645H17V656H5Z"/>
+      <path fill="#d94c2e" d="M277 650H287V661H277Z"/>
+      <path fill="#566e6b" d="M2 658H16V668H2ZM90 658H150V675H90Z"/>
+    </g>
+    <ProductMural/>
+    <Wheel x={35} radius={18}/><Wheel x={207} radius={18}/><Wheel x={247} radius={18}/>
+  </g>
+}
+
 export default function HomeLandscape() {
   return <div className="farm-panorama" aria-hidden="true">
     <img src={panorama} width="1840" height="855" alt="" fetchpriority="high"/>
@@ -107,15 +164,10 @@ export default function HomeLandscape() {
               d="M-20-9Q-5-9 0-2Q8-14 21-11Q6-7 0 3Q-8-6-20-9"/>
           </g>)}
       </g>
-      <g transform="translate(674 565)" stroke="#fbffe4">
-        <ellipse className="pond-ripple" rx="57" ry="7" strokeWidth="2"/>
-        <path className="pond-spray" strokeWidth="2.5" strokeLinecap="round"
-          d="M0 0Q-14-42-34-1M-2 1Q-23-31-47 0M3 0Q13-33 39-1M1 1Q29-31 50 0M0 0Q5-49 19-1"/>
-        <ellipse rx="19" ry="3" fill="#32655c"/>
-      </g>
       <g clipPath="url(#farm-road)">
         <FeedTractor/>
         <MilkTanker/>
+        <DeliveryTruck/>
       </g>
     </svg>
   </div>
