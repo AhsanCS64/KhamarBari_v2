@@ -89,10 +89,22 @@
   box-shadow: 0 6px 16px -4px rgba(9, 34, 24, 0.08), 0 20px 36px -14px rgba(14, 48, 35, 0.22);
 }
 .habitat-card > header {
-  position: relative; padding: 16px 37% 16px 18px; border-radius: 17px 17px 0 0;
-  color: var(--ink); background: linear-gradient(115deg,var(--wash),#fff9e9); min-height: 105px;
+  position: relative; overflow: hidden; padding: 18px 45% 18px 18px; border-radius: 17px 17px 0 0;
+  color: var(--ink); background:
+    radial-gradient(circle at 82% 18%, rgba(255,255,255,.9) 0 12%, transparent 13%),
+    linear-gradient(115deg,var(--wash) 0%, #fdfcf4 62%, var(--wash) 100%);
+  min-height: 136px;
 }
-.habitat-scene { position: absolute; width: 38%; max-width: 155px; right: 0; bottom: 0; }
+.habitat-card > header::after {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, var(--ink), color-mix(in srgb, var(--ink) 20%, transparent)); opacity: .85;
+}
+.habitat-scene {
+  position: absolute; width: 52%; max-width: 190px; right: -2px; bottom: -5px;
+  filter: drop-shadow(0 8px 12px rgba(27, 74, 51, .05));
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1);
+}
+.habitat-card:hover .habitat-scene { transform: translateY(-3px) scale(1.025); }
 .habitat-card svg { flex-shrink: 0; }
 .habitat-card > header span, .habitat-card > header p, .habitat-card button,
 .habitat-capacity span:has(svg), .habitat-check, .habitat-alert { display: flex; align-items: center; gap: 6px; }

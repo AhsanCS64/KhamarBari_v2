@@ -146,28 +146,62 @@ const OccupancyBar = ({ occupied, capacity }) => {
    Enclosure card
 ──────────────────────────────────────────────────────────── */
 function HabitatScene({ type }) {
-  return <svg aria-hidden="true" className="habitat-scene" viewBox="0 0 142 90" fill="none">
-    <circle cx="104" cy="26" r="18" fill="#ffcc72" />
-    <path d="M38 38q5-2 8 3 2-6 8-6m4-13q4-1 6 3 1-5 6-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    <path d="M0 79Q50 39 88 52T142 41V90H0" fill="currentColor" opacity=".16" />
-    <path d="M0 90Q50 69 142 57V90" fill="currentColor" opacity=".26" />
-    <g stroke="currentColor" strokeLinejoin="round" strokeWidth="2.4" strokeLinecap="round">
-      <path d="M125 66V44m-8 5q8-41 16 0 1 10-8 10t-8-10Z" fill="currentColor" fillOpacity=".45" />
-      {type === 'pond' ? <>
-        <path d="M22 74Q48 50 96 60T152 77Q115 94 22 74" fill="#99d9dd" />
-        <path d="M45 68h20m20 5h18m-33-8h9" stroke="white" />
-        <path d="M36 72l-2-16m7 15 3-12m-14 13-6-7m91 15 4-17m0 17 9-9" />
-      </> : type === 'line' ? <>
-        <path d="M30 55 123 39v7L30 64Zm0 15 93-15v6L30 78Z" fill="#fff2ce" />
-        {[36,73,110].map((x,i) => <path key={x} transform={`translate(${x} ${48-i*6})`} d="M0 34V0L4-4 8 0V34Z" fill="#d49b54" />)}
-      </> : <>
-        <path d="M38 73V50l22-15 24 15v23Z" fill="#fff9e4" />
-        <path d="M84 73V50h28v23Z" fill="#a9c9a2" />
-        <path d="M32 52 60 31h31l25 21H84L60 37 39 52Z" fill="currentColor" />
-        <path d="M51 72V55h20v17m-20-17 20 17m0-17L51 72m8-26h4m31 14h8v5h-8Z" />
-      </>}
+  return <svg aria-hidden="true" className="habitat-scene" viewBox="0 0 220 140" fill="none">
+    <defs>
+      <linearGradient id={`scene-sky-${type}`} x1="110" y1="8" x2="110" y2="140" gradientUnits="userSpaceOnUse">
+        <stop stopColor="white" stopOpacity=".92" />
+        <stop offset="1" stopColor="white" stopOpacity=".18" />
+      </linearGradient>
+      <filter id={`scene-shadow-${type}`} x="-20%" y="-20%" width="140%" height="150%">
+        <feDropShadow dx="0" dy="5" stdDeviation="4" floodColor="currentColor" floodOpacity=".16" />
+      </filter>
+    </defs>
+    <rect x="2" y="4" width="216" height="132" rx="28" fill={`url(#scene-sky-${type})`} opacity=".78" />
+    <circle cx="178" cy="35" r="18" fill="#f7c86d" opacity=".9" />
+    <circle cx="178" cy="35" r="24" fill="#f7c86d" opacity=".12" />
+    <path d="M14 95C43 72 72 80 96 91C124 104 156 82 206 97V136H14Z" fill="currentColor" opacity=".10" />
+    <path d="M2 116C48 99 79 112 112 119C151 128 184 105 218 112V140H2Z" fill="currentColor" opacity=".16" />
+
+    {type === 'pond' ? <>
+      <path d="M32 102C52 79 91 78 125 88C159 98 180 89 205 105C189 128 149 132 111 124C72 116 47 128 32 102Z" fill="#89ccd1" stroke="currentColor" strokeWidth="3" />
+      <path d="M49 107C75 119 100 107 126 114C151 121 174 111 193 111" stroke="#f4ffff" strokeWidth="3" strokeLinecap="round" opacity=".9" />
+      <path d="M83 91C95 84 110 84 122 92C109 100 94 100 83 91Z" fill="#f8fbf3" stroke="currentColor" strokeWidth="2.4" />
+      <path d="M122 92L135 84V100Z" fill="#f8fbf3" stroke="currentColor" strokeWidth="2.4" />
+      <circle cx="94" cy="90" r="2" fill="currentColor" />
+      <path d="M22 119L27 82M31 123L40 92M190 121L183 88M202 118L207 96" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <path d="M27 82L18 74M27 82L35 74M183 88L174 78M183 88L194 79M40 92L32 84M207 96L199 87" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M143 68Q153 60 163 68M151 78Q161 70 171 78" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity=".55" />
+    </> : type === 'line' ? <>
+      <g filter={`url(#scene-shadow-${type})`}>
+        <path d="M34 96L92 71L150 91L95 116Z" fill="#f7edc8" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M92 71L92 35L150 55L150 91Z" fill="#fffaf0" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M34 96L34 60L92 35L92 71Z" fill="#cfb276" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M34 60L92 35L150 55L92 80Z" fill="#aa6f3b" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M48 64L92 48L136 59M48 64V96M92 48V80M136 59V91" stroke="#f7edc8" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M80 92V78H105V101" fill="#fffaf0" stroke="currentColor" strokeWidth="3" />
+      </g>
+      <path d="M23 119V87M58 119V98M176 119V84M204 119V91" stroke="#9a7043" strokeWidth="5" strokeLinecap="round" />
+      <path d="M23 100L176 89M58 112L204 101M23 111L176 100M58 122L204 111" stroke="#8f653a" strokeWidth="3" />
+      <circle cx="166" cy="70" r="8" fill="#debd78" stroke="currentColor" strokeWidth="2" />
+      <circle cx="163" cy="67" r="2" fill="currentColor" />
+    </> : <>
+      <g filter={`url(#scene-shadow-${type})`}>
+        <path d="M54 111V69L92 43L130 69V111Z" fill="#fffaf0" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M130 111V69L176 57V111Z" fill="#c9dfbd" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+        <path d="M43 70L92 35L140 69L130 77L92 48L53 77Z" fill="currentColor" />
+        <path d="M92 35L140 69L176 57L123 27Z" fill="var(--ink)" opacity=".88" />
+        <path d="M75 111V81H105V111M75 81L105 111M105 81L75 111" stroke="currentColor" strokeWidth="3" />
+        <path d="M145 71H162V84H145Z" fill="#fffaf0" stroke="currentColor" strokeWidth="2.5" />
+        <path d="M153 71V84" stroke="currentColor" strokeWidth="2" />
+      </g>
+      <path d="M36 119V82M36 82L29 72M36 82L43 72M194 119V77M194 77Q205 62 194 48Q183 62 194 77Z" fill="currentColor" fillOpacity=".18" stroke="currentColor" strokeWidth="2.5" />
+      <path d="M14 126H206" stroke="currentColor" strokeWidth="3" strokeLinecap="round" opacity=".28" />
+    </>}
+
+    <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity=".62">
+      <path d="M20 48Q24 43 28 48Q32 43 36 48" />
+      <path d="M154 35Q158 30 162 35Q166 30 170 35" />
     </g>
-    <path d="M0 90Q57 69 142 82V90" fill="currentColor" opacity=".44" />
   </svg>
 }
 
