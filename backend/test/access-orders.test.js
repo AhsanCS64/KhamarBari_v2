@@ -99,6 +99,42 @@ test('releases preserve older batch links and respect the crop and legacy pooled
   assert.deepEqual([...productionLinks({ history }, item)], [['second', 1], ['first', 4]])
 })
 
+test('fish picker and oldest-first assignment include both processed yield and pond harvest', async t => {
+  const farmId = new mongoose.Types.ObjectId()
+  const branchId = new mongoose.Types.ObjectId()
+  const scope = { farmId, branchId }
+  const row = new BuyerOrder({ ...scope, status: 'confirmed', items: [{ product: 'fish', quantity: 150, unit: 'kg' }] })
+  const records = [
+    { type: 'slaughter', meatType: 'fish', quantity: 200, meatYieldKg: 36 },
+    { type: 'harvest', meatType: 'fish', quantity: 35 },
+    { type: 'harvest', cropKey: 'rice', quantity: 50 },
+    { type: 'slaughter', meatType: 'beef', quantity: 1, meatYieldKg: 80 },
+  ].map((data, index) => ({ ...scope, _id: new mongoose.Types.ObjectId(), date: '2024-01-0' + (index + 1), ...data }))
+  t.mock.method(mongoose.connection, 'transaction', async work => work({}))
+  t.mock.method(Farm, 'updateOne', async () => ({ modifiedCount: 1 }))
+  t.mock.method(Branch, 'exists', () => ({ session: async () => true }))
+  t.mock.method(BuyerOrder, 'findOne', () => ({ session: async () => row, then: resolve => resolve(row) }))
+  t.mock.method(BuyerOrder, 'find', () => ({ session() { return this }, lean: async () => [] }))
+  t.mock.method(row, 'save', async () => row)
+  t.mock.method(Production, 'find', filter => ({
+    sort(sort) { this.sortOrder = sort; return this },
+    session() { return this },
+    lean() { return aggregate(records, [{ $match: filter }, { $sort: this.sortOrder }]) },
+  }))
+  t.mock.method(Production, 'aggregate', pipeline => ({ session: async () => aggregate(records, pipeline) }))
+  t.mock.method(Sale, 'aggregate', () => ({ session: async () => [] }))
+  t.mock.method(BuyerOrder, 'aggregate', pipeline => ({ session: async () => aggregate([row.toObject()], pipeline) }))
+  const req = { farmId, user: { ...scope, role: 'manager' }, params: { id: row.id, itemId: row.items[0].id },
+    body: { previous: 0, quantity: 71 } }
+  const fail = error => { throw error }
+  await assignmentSources(req, { set() { return this }, json({ sources }) {
+    assert.deepEqual(sources.map(source => source.maximum), [36, 35])
+  } }, fail)
+  await assignStock(req, { json() {} }, fail)
+  assert.equal(row.items[0].assigned, 71)
+  assert.deepEqual([...productionLinks(row, row.items[0]).values()], [36, 35])
+})
+
 test('stock assignments protect sales, survive edits and require full coverage for readiness', async t => {
   const farmId = new mongoose.Types.ObjectId()
   const branchId = new mongoose.Types.ObjectId()

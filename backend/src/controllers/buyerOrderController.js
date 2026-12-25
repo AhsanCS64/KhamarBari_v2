@@ -207,7 +207,7 @@ async function matchingBatches(row, line, session = null) {
   const scope = { farmId: row.farmId, branchId: row.branchId }
   const product = line.product
   const filter = product === 'harvest' ? { type: 'harvest', cropKey: line.cropKey, meatType: { $ne: 'fish' } }
-    : product === 'fish' ? { type: 'harvest', meatType: 'fish' }
+    : product === 'fish' ? { type: { $in: ['harvest', 'slaughter'] }, meatType: 'fish' }
     : ['milk', 'egg'].includes(product) ? { type: product } : { type: 'slaughter', meatType: product }
   const records = await Production.find({ ...scope, ...filter, date: { $lte: cropDate() } },
     sourceFields + ' branchId type quantity meatType meatYieldKg cropKey').sort({ date: 1, _id: 1 }).session(session).lean()
