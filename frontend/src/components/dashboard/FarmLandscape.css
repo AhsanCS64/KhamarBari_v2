@@ -1,0 +1,100 @@
+.farm-scene {
+  position: absolute;
+  inset: 0 0 0 max(26%, 440px - 16cqw);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.farm-scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+/* Keep the greeting legible while leaving the feed lane in view. */
+.farm-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0d3226, rgba(13, 50, 38, 0.86) 15%, transparent 43%),
+    var(--farm-light, transparent);
+  transition: background-color 0.8s ease;
+}
+
+.farm-scene[data-light="sunrise"] { --farm-light: rgba(255, 172, 88, 0.14); }
+.farm-scene[data-light="sunset"] { --farm-light: rgba(159, 60, 24, 0.24); }
+.farm-scene[data-light="night"] { --farm-light: rgba(5, 28, 56, 0.48); }
+
+.farm-scene-controls {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  gap: 3px;
+  z-index: 3;
+  pointer-events: auto;
+  border-radius: 999px;
+  padding: 4px;
+  background: rgba(11, 42, 34, 0.58);
+  border: 1px solid rgba(255, 250, 220, 0.26);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  color: #fff9db;
+  box-shadow: 0 6px 18px rgba(5, 22, 16, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.farm-scene-controls button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+
+.farm-scene-controls button:is(:hover, :focus-visible) {
+  background: rgba(255, 255, 255, 0.22);
+  transform: scale(1.06);
+}
+
+.farm-scene-controls button:focus-visible {
+  outline: 2px solid #f7f9e8;
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .farm-scene img {
+    animation: farm-zoom 36s ease-in-out infinite alternate;
+  }
+
+  .farm-scene[data-paused="true"] img { animation-play-state: paused; }
+
+  @keyframes farm-zoom {
+    to { transform: scale(1.04); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .farm-scene-controls button:last-child { display: none; }
+  .farm-scene::after { transition: none; }
+}
+
+@container farm-content (max-width: 710px) {
+  .farm-dashboard .farm-hero {
+    --scene-height: min(46cqw, 224px);
+    padding-bottom: var(--scene-height);
+  }
+
+  .farm-scene {
+    inset: auto 0 0;
+    height: var(--scene-height);
+  }
+
+  .farm-scene::after {
+    background-image: linear-gradient(180deg, #0d3226, transparent 29%);
+  }
+
+  .farm-scene-controls { bottom: 10px; right: 10px; }
+}

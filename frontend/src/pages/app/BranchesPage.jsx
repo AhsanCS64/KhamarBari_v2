@@ -91,6 +91,7 @@ export default function BranchesPage() {
     <main className="ws-page">
       <WorkspaceHero
         photo={banner}
+        theme="panorama"
         eyebrow="Farm structure"
         icon={GitBranch}
         title="Branches"

@@ -149,7 +149,7 @@ export default function SalesPage() {
         icon={ShoppingBasket}
         title={t('sidebar.sales')}
         description={t('sales.subtitle')}
-        theme="finance"
+        theme="panorama"
         actions={
           <>
             <Button variant="outline" className="ws-btn-glass" onClick={exportCsv} disabled={rows.length === 0}>

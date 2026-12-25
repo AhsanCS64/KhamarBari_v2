@@ -14,7 +14,7 @@ import { getDashboardSummary } from '@/services/dashboardService'
 import { FARM_TIME_ZONE, farmDate } from '@/lib/farmDates'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
-import RiverLandscape from '@/components/dashboard/RiverLandscape'
+import FarmLandscape from '@/components/dashboard/FarmLandscape'
 import './DashboardPage.css'
 
 const forms = {
@@ -406,7 +406,7 @@ export default function DashboardPage() {
   return (
     <article className="farm-dashboard">
       <header className="farm-hero">
-        <RiverLandscape />
+        <FarmLandscape />
         <div className="farm-hero-content">
           <div className="farm-hero-eyebrow">
             {farm?.name && (
