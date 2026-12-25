@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import LanguageToggle from '@/components/common/LanguageToggle'
 import FarmBrand from './FarmBrand'
-import fieldSmall from '@/assets/account-fields-640.webp'
-import fieldLarge from '@/assets/account-fields-1280.webp'
+import sunriseSmall from '@/assets/account-sunrise-640.webp'
+import sunriseLarge from '@/assets/account-sunrise-1122.webp'
 import './AuthLayout.css'
 
 export default function AuthLayout({ title, subtitle, children, wide = false }) {
@@ -21,7 +21,7 @@ export default function AuthLayout({ title, subtitle, children, wide = false }) 
         </div>
       </header>
       <aside className="account-photo">
-        <img src={fieldLarge} srcSet={`${fieldSmall} 640w, ${fieldLarge} 1280w`}
+        <img src={sunriseLarge} srcSet={`${sunriseSmall} 640w, ${sunriseLarge} 1122w`}
           sizes="(max-width: 760px) 100vw, 48vw" alt="" fetchPriority="high" />
         <div className="account-photo-caption">
           <p>{t('authExtra.farmWorkspace')}</p>

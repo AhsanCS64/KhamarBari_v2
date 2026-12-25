@@ -37,24 +37,25 @@ function mockBranches(t, filter, result) {
 
 test('shortfalls use the full allocation and the readiness deadline', () => {
   const deadline = '2024-03-07'
-  const older = order(today, 30)
+  const asOf = '2024-03-06'
+  const older = order(asOf, 30)
   const atRisk = order(deadline, 100)
   older.items[0].assigned = 30
   atRisk.items[0].assigned = 30
+  atRisk.history = [{ action: 'assign', product: 'egg', at: new Date(asOf), assigned: 30 }]
   const supplies = [
-    { date: today, product: 'egg', quantity: 60, actual: true },
+    { date: asOf, product: 'egg', quantity: 60, actual: true },
     { date: deadline, product: 'egg', quantity: 30 },
-    { date: '2024-03-08', product: 'egg', quantity: 40, projected: true },
   ]
-  const [first, forecast] = allocateOrders([older, atRisk], supplies, today)
-  assert.equal(orderAttention(first, today, through), null)
-  const alert = orderAttention(forecast, today, through)
+  const [first, forecast] = allocateOrders([older, atRisk], supplies, asOf)
+  assert.equal(orderAttention(first, asOf, through), null)
+  const alert = orderAttention(forecast, asOf, through)
   assert.equal(alert.reason, 'shortfall')
-  assert.equal(alert.estimatedOn, '2024-03-08')
+  assert.equal(alert.estimatedOn, '2024-03-09')
   assert.deepEqual(alert.items, [
     { product: 'egg', cropName: undefined, unit: 'pcs', actual: 30, planned: 30, projected: 40, gap: 40 },
   ])
-  assert.equal(orderAttention(forecast, today, '2024-03-06'), null)
+  assert.equal(orderAttention(forecast, asOf, asOf), null)
 })
 
 test('overdue, insufficient-history and already-ready orders have distinct results', () => {

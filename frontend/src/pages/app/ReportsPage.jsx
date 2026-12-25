@@ -1,3 +1,4 @@
+import reportBanner from '@/assets/banner-reports.webp'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -140,6 +141,7 @@ export default function ReportsPage() {
   return (
     <div className="ws-page">
       <WorkspaceHero
+        photo={reportBanner}
         eyebrow={farm?.name || t('overview.workspace')}
         icon={BarChart3}
         title={t('sidebar.reports')}

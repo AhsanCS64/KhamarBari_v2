@@ -14,7 +14,7 @@ import { Sale } from '../src/models/Sale.js'
 import { canAccess, STAFF_ROLES } from '../src/utils/access.js'
 import { scoped } from '../src/controllers/herdRecords.js'
 import { complaintActions, complaintScope } from '../src/controllers/complaintController.js'
-import { allocateOrders, dailyOutput, projectedSupply } from '../src/controllers/orderForecast.js'
+import { allocateOrders, dailyOutput } from '../src/controllers/orderForecast.js'
 
 const user = role => ({ _id: role, role, farmId: 'farm-a', branchId: 'branch-a' })
 const today = '2026-11-15'
@@ -27,19 +27,9 @@ test('fish processing uses meat yield and pond harvest uses kg, excluding unrela
     { type: 'harvest', date: today, quantity: 500 },
     { type: 'slaughter', meatType: 'beef', date: today, meatYieldKg: 80 },
   ]
-  const estimate = () => allocateOrders([{ ...order('fish', 'in_production', '2026-11-30', 150), items: [fish] }], [
-    { ...fish, actual: true, quantity: 76, date: today },
-    ...projectedSupply(dailyOutput(records), [], today),
-  ], today)[0]
-  for (const sameDay of [true, false]) {
-    const row = estimate()
-    assert.equal(row.estimatedOn, '2026-11-17')
-    assert.equal(row.items[0].actual, 76)
-    assert.equal(row.items[0].projected, 74)
-    assert.equal(row.items[0].rate, 38)
-    assert.equal(row.items[0].batchEstimate, sameDay)
-    records[1] = { type: 'harvest', meatType: 'fish', date: '2026-11-14', quantity: 40 }
-  }
+  assert.equal(dailyOutput(records).find(row => row._id.product === 'fish').quantity, fish.assigned)
+  records[1] = { type: 'harvest', meatType: 'fish', date: '2026-11-14', quantity: 40 }
+  assert.deepEqual(dailyOutput(records).filter(row => row._id.product === 'fish').map(row => row.quantity), [36, 40])
 })
 
 test('every staff role must have exactly one branch, and staff provisioning is owner-only', () => {
@@ -272,38 +262,57 @@ test('past plans cannot cover a shortage and missed deadlines are late even with
   assert.equal(row.items[0].missing, 16)
 })
 
-test('daily averages include zero days, skip scheduled dates and never count as actual stock', () => {
-  const history = [10, 11, 14].map(d => ({ _id: { product: 'milk', date: '2026-11-' + d }, quantity: 14 }))
-  const plan = { ...milk(1), date: '2026-11-16' }
-  const projected = projectedSupply(history, [plan], today)
-  assert.equal(projected.length, 89)
-  assert.equal(projected[0].date, '2026-11-17')
-  assert.equal(projected[0].quantity, 8.4)
-  const [first, second] = allocateOrders([
-    order('a', 'in_production', '2026-11-17', 4),
-    order('b', 'confirmed', '2026-11-18', 6),
-  ], [plan, ...projected], today)
-  assert.equal(first.estimatedOn, '2026-11-17')
-  assert.equal(first.items[0].actual, 0)
-  assert.equal(first.items[0].projected, 3)
-  assert.equal(second.estimatedOn, '2026-11-18')
+const assigned = (date, quantity, product = 'milk') => ({
+  action: 'assign', at: new Date(date + 'T09:00:00Z'), product, assigned: quantity,
 })
 
-test('projections start with two dates including today and use the latest four dates', () => {
-  const history = [15, 14, 13, 12, 11].map(d => ({ _id: { product: 'milk', date: '2026-11-' + d }, quantity: d }))
-  assert.deepEqual(projectedSupply(history.slice(0, 1), [], today), [])
-  for (const size of [2, 3, 4, 5]) {
-    const supply = projectedSupply(history.slice(0, size).reverse(), [], today)
-    assert.equal(supply[0].rate, [14.5, 14, 13.5, 13.5][size - 2])
-    const [row] = allocateOrders([order('a', 'confirmed', '2026-11-17', 27)], supply, today)
-    assert.equal(row.estimatedOn, '2026-11-17')
-    assert.equal(row.items[0].actual, 0)
-  }
+test('assignment forecasts use only this order and product, including same-day changes and gaps', () => {
+  const fish = { product: 'fish', unit: 'kg', quantity: 150, assigned: 20 }
+  const a = { ...order('a', 'in_production', '2026-11-21', 150), items: [fish],
+    history: [assigned(today, 6.5, 'fish'), assigned(today, 20, 'fish'), assigned(today, 90)] }
+  const b = { ...a, _id: 'b', history: [assigned('2026-11-13', 10, 'fish'), assigned(today, 20, 'fish')] }
+  const stock = [{ ...fish, actual: true, quantity: 91 }]
+  const [first, second] = allocateOrders([a, b], stock, today)
+  assert.equal(first.estimatedOn, '2026-11-22')
+  assert.equal(first.items[0].rate, 20)
+  assert.equal(first.items[0].unassigned, 51)
+  assert.equal(first.items[0].deadlineGap, 10)
+  assert.equal(first.items[0].provisional, true)
+  assert.equal(second.items[0].provisional, false)
+  assert.equal(second.estimatedOn, '2026-12-05')
+  assert.equal(allocateOrders([a], stock, today, false)[0].estimatedOn, null)
+  fish.assigned = 71
+  a.history.push(assigned(today, 71, 'fish'))
+  assert.equal(allocateOrders([a], stock, today)[0].estimatedOn, '2026-11-17')
 })
 
-test('eggs are allocated whole across the observed seven-day span', () => {
-  const history = [8, 9, 10, 14].map(d => ({ _id: { product: 'egg', date: '2026-11-' + String(d).padStart(2, '0') }, quantity: 5 }))
-  const days = projectedSupply(history, [], today)
-  assert.ok(days.every(row => Number.isInteger(row.quantity)))
-  assert.equal(days.slice(0, 7).reduce((total, row) => total + row.quantity, 0), 20)
+test('a plan replaces that day of projections and never gets shared twice', () => {
+  const a = { ...order('a', 'confirmed', '2026-11-17', 10, 3), history: [assigned(today, 3)] }
+  const b = order('b', 'confirmed', '2026-11-18', 2)
+  const [first, second] = allocateOrders([a, b], [{ ...milk(2), date: '2026-11-17' }], today)
+  assert.equal(first.items[0].planned, 2)
+  assert.equal(first.items[0].projected, 5)
+  assert.equal(first.estimatedOn, '2026-11-18')
+  assert.equal(first.items[0].deadlineGap, 2)
+  assert.equal(second.estimatedOn, null)
+})
+
+test('releases, swaps and restarting after a full release use net assignments in Dhaka time', () => {
+  const a = { ...order('a', 'confirmed', '2026-11-17', 20, 5),
+    history: [assigned('2026-11-09', 9), assigned('2026-11-11', 0),
+      { ...assigned(today, 8), at: new Date('2026-11-13T19:00:00Z') },
+      assigned(today, 0), assigned(today, 5)] }
+  assert.equal(allocateOrders([a], [], today)[0].items[0].rate, 2.5)
+  a.history.push(assigned(today, 0))
+  a.items[0].assigned = 0
+  assert.equal(allocateOrders([a], [], today)[0].estimatedOn, null)
+})
+
+test('egg forecasts count whole eggs across gaps and skip planned dates', () => {
+  const a = { ...order('a', 'confirmed', '2026-11-16', 10),
+    items: [{ product: 'egg', quantity: 10, assigned: 5, unit: 'pcs' }],
+    history: [assigned('2026-11-14', 5, 'egg')] }
+  const [row] = allocateOrders([a], [{ product: 'egg', date: '2026-11-17', quantity: 1 }], today)
+  assert.equal(row.items[0].deadlineGap, 3)
+  assert.equal(row.estimatedOn, '2026-11-18')
 })

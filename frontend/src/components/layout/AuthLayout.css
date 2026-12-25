@@ -77,10 +77,10 @@
   height: 100%;
 }
 
-.account-photo img { object-fit: cover; object-position: 50% 51%; }
+.account-photo img { object-fit: cover; object-position: 60% 40%; }
 .account-photo::after {
   content: '';
-  background: linear-gradient(180deg, #06191019 0%, transparent 31%, #102d2050 56%, #0a261beb 100%);
+  background: linear-gradient(180deg, #06191019 0%, transparent 31%, #102d202b 51%, #0a261b99 70%, #0a261beb 100%);
 }
 
 .account-photo-caption {
@@ -359,8 +359,8 @@ a.account-submit { justify-content: center; }
   .account-brand .farm-brand { font-size: 1.15rem; }
   .account-home, .account-nav button { padding-inline: 10px; }
   .account-photo { position: relative; height: clamp(116px, 20vw, 170px); min-height: 0; }
-  .account-photo img { object-position: 50% 27%; }
-  .account-photo::after { background: linear-gradient(90deg, #0b281ae6 0%, #0b281a55 80%); }
+  .account-photo img { object-position: 50% 40%; }
+  .account-photo::after { background: linear-gradient(90deg, #0b281ae6 0%, #0b281a88 58%, #0b281a22 100%); }
   .account-photo-caption { bottom: 18px; }
   .account-photo-caption p, .account-wide .account-photo-caption p { font-size: clamp(1.65rem, 4.5vw, 2.35rem); max-width: none; letter-spacing: -.045em; }
   .account-photo-caption a { margin-top: 6px; padding: 5px 0; border-color: transparent; background: transparent; font-size: .76rem; }

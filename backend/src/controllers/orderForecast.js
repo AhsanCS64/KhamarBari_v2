@@ -3,10 +3,10 @@ import { OutputPlan } from '../models/OutputPlan.js'
 import { CropCycle } from '../models/CropCycle.js'
 import { Production } from '../models/Production.js'
 import { cropStock, productionOutput, productionStock, stockKey } from './productionStock.js'
-
+import { cropDate } from './cropRecords.js'
 import { productionLinks, rounded } from './recordAllocations.js'
+
 const epsilon = 1e-9
-const forecastProducts = ['milk', 'egg', 'fish']
 
 export function dailyOutput(records) {
   const totals = new Map()
@@ -15,41 +15,43 @@ export function dailyOutput(records) {
     const output = productionOutput(record)
     if (!output || !(output.quantity > 0)) continue
     const key = output.item + ':' + record.date
-    const row = totals.get(key) || { _id: { product: output.item, date: record.date }, quantity: 0, batches: 0 }
+    const row = totals.get(key) || { _id: { product: output.item, date: record.date }, quantity: 0 }
     row.quantity += output.quantity
-    row.batches++
     totals.set(key, row)
   }
   return [...totals.values()]
 }
 const offset = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10)
 
-// Each row is a branch/product daily total. Include gaps between observations,
-// without assuming zero production before the first recorded day.
-export function projectedSupply(history, plans, today) {
-  const supplies = []
-  const scheduled = new Set(plans.map(plan => plan.product + ':' + plan.date))
-  for (const product of forecastProducts) {
-    const days = history.filter(row => row._id.product === product && row.quantity > 0)
-      .sort((a, b) => b._id.date.localeCompare(a._id.date)).slice(0, 4)
-    const batchEstimate = product === 'fish' && days.length === 1 && days[0].batches >= 2
-    if (days.length < 2 && !batchEstimate) continue
-    const span = batchEstimate ? days[0].batches
-      : 1 + (Date.parse(days[0]._id.date) - Date.parse(days.at(-1)._id.date)) / 86400000
-    const rate = days.reduce((sum, row) => sum + row.quantity, 0) / span
-    let n = 0
-    for (let i = 1; i <= 90; i++) {
-      const date = offset(today, i)
-      if (scheduled.has(product + ':' + date)) continue
-      const quantity = product === 'egg' ? Math.floor(rate * (n + 1)) - Math.floor(rate * n) : rate
-      supplies.push({ product, date, quantity, projected: true, rate, batchEstimate })
-      n++
-    }
+const dayCount = (from, to) => (Date.parse(to) - Date.parse(from)) / 86400000
+
+// Group changes by farm day before measuring pace. Moving stock between records
+// on the same day has zero net effect. A full release ends the previous run.
+function assignmentPace(order, item, today) {
+  const balances = new Map()
+  for (const event of order.history ?? []) {
+    if (event.action !== 'assign' || !event.at || stockKey(event) !== stockKey(item)) continue
+    const date = cropDate(new Date(event.at))
+    if (date <= today) balances.set(date, event.assigned)
   }
-  return supplies
+  let start = null
+  let previous = 0
+  let additions = 0
+  for (const [date, balance] of balances) {
+    if (!balance) {
+      start = null
+      additions = 0
+    } else if (balance > previous) {
+      start ??= date
+      additions++
+    }
+    previous = balance
+  }
+  if (!start || !item.assigned) return null
+  return { rate: item.assigned / (dayCount(start, today) + 1), provisional: additions === 1 }
 }
 
-export function allocateOrders(orders, supplies, today) {
+export function allocateOrders(orders, supplies, today, includeHistory = true) {
   const bins = new Map()
   const free = new Map()
   for (const supply of supplies) {
@@ -80,29 +82,45 @@ export function allocateOrders(orders, supplies, today) {
       let needed = item.quantity - actual
       let planned = 0
       let projected = 0
-      let rate = null
-      let batchEstimate = false
+      const pace = includeHistory && needed > epsilon ? assignmentPace(order, item, today) : null
+      const rate = pace?.rate ?? null
       let byDeadline = actual
       let last = actual > 0 ? today : null
+      let cursor = today
+      let elapsed = 0
+      // Forecast only the gaps between scheduled dates. Plans are shared in
+      // deadline order, while a product's assignment pace belongs to this order.
+      function project(days) {
+        if (!rate || days <= 0 || needed <= epsilon) return
+        const finish = Math.max(1, Math.ceil((projected + needed) / rate - epsilon) - elapsed)
+        const count = Math.min(finish, days)
+        const output = n => item.product === 'egg' ? Math.floor(n * rate + epsilon) : n * rate
+        const amount = n => Math.min(needed, Math.max(0, output(elapsed + n) - projected))
+        const used = amount(count)
+        byDeadline += amount(Math.max(0, Math.min(count, dayCount(cursor, order.readyBy))))
+        elapsed += count
+        projected += used
+        needed -= used
+        if (used > 0) last = offset(cursor, count)
+      }
       for (const supply of bins.get(stockKey(item)) ?? []) {
+        project(dayCount(cursor, supply.date) - 1)
         if (needed <= epsilon) break
+        cursor = supply.date
         const used = Math.min(needed, supply.remaining)
         if (used <= epsilon) continue
         supply.remaining -= used
         needed -= used
-        if (supply.projected) {
-          projected += used
-          rate = supply.rate
-          batchEstimate = supply.batchEstimate
-        } else planned += used
+        planned += used
         last = supply.date
         if (last <= order.readyBy) byDeadline += used
       }
+      project(dayCount(cursor, '9999-12-31'))
       return {
         sources: [...productionLinks(order, item)].map(([productionId, quantity]) => ({ productionId, quantity })),
         id: item._id, unassigned: Math.max(0, free.get(stockKey(item))),
         product: item.product, cropKey: item.cropKey, cropName: item.cropName, unit: item.unit, quantity: item.quantity,
-        actual, planned, projected, rate, batchEstimate, missing: needed > epsilon ? needed : 0,
+        actual, planned, projected, rate, provisional: Boolean(pace?.provisional && projected), missing: needed > epsilon ? needed : 0,
         deadlineGap: order.readyBy >= today && item.quantity - byDeadline > epsilon ? item.quantity - byDeadline : 0,
         estimatedOn: needed <= epsilon ? last : null,
       }
@@ -137,16 +155,10 @@ export async function branchForecast(scope, today, includeHistory = true) {
   ]) : []
   const actualByCycle = new Map(harvested.map(row => [String(row._id), row.quantity]))
   const postedToday = new Map()
-  const forecast = includeHistory && orders.some(order => order.items.some(item => forecastProducts.includes(item.product)))
-  let history = []
-  if (forecast || plans.some(plan => plan.date === today)) {
-    const date = forecast ? { $gte: offset(today, -13), $lte: today } : today
-    const records = await Production.find({ ...scope, date, type: { $in: ['milk', 'egg', 'slaughter', 'harvest'] } },
+  if (plans.some(plan => plan.date === today)) {
+    const records = await Production.find({ ...scope, date: today, type: { $in: ['milk', 'egg', 'slaughter', 'harvest'] } },
       'date type quantity meatType meatYieldKg').lean()
-    history = dailyOutput(records)
-    for (const row of history) {
-      if (row._id.date === today) postedToday.set(row._id.product, row.quantity)
-    }
+    for (const row of dailyOutput(records)) postedToday.set(row._id.product, row.quantity)
   }
   const supplies = [
     ...Object.entries(stock).filter(([product]) => product !== 'harvest')
@@ -161,8 +173,7 @@ export async function branchForecast(scope, today, includeHistory = true) {
     ...plans.map(plan => ({ ...plan, quantity: plan.date === today
       ? Math.max(0, plan.quantity - (postedToday.get(plan.product) ?? 0)) : plan.quantity })),
   ]
-  if (forecast) supplies.push(...projectedSupply(history, plans, today))
-  const rows = allocateOrders(orders, supplies, today)
+  const rows = allocateOrders(orders, supplies, today, includeHistory)
   const items = rows.flatMap(row => row.items)
   const ids = [...new Set(items.flatMap(item => item.sources.map(source => source.productionId)))]
   const records = ids.length ? await Production.find({ ...scope, _id: { $in: ids } }, sourceFields).lean() : []

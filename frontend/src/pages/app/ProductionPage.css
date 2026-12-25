@@ -13,7 +13,7 @@
   background:
     radial-gradient(ellipse 68% 120% at 0% 50%, #0b2d21 0%, rgba(11, 45, 33, 0.88) 42%, transparent 80%),
     linear-gradient(104deg, #0d3225 4%, rgba(16, 54, 40, 0.85) 36%, rgba(20, 52, 40, 0.28)),
-    url('../../assets/farm-fields-1280.avif') center 55% / cover;
+    url('../../assets/banner-production.webp') 72% 67% / cover;
 }
 .prod-hero h1 { color: #fffef5; font: 400 clamp(2rem, 3.1vw, 3rem)/1.1 var(--display, Georgia, serif); letter-spacing: -0.038em; text-shadow: 0 2px 14px rgba(6, 26, 19, 0.34); }
 .prod-hero button:first-child {

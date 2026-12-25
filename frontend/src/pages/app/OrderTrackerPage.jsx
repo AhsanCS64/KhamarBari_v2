@@ -291,11 +291,11 @@ function OrderQuantities({ row, canAssign, busy, today }) {
         </div>}
         {item.planned > 0 && <span>{t('ops.plannedAmount', { amount: amount(item.planned) })}</span>}
         {item.projected > 0 && <span>{t('ops.projectedAmount', { amount: amount(item.projected), rate: amount(item.rate) })}</span>}
-        {item.batchEstimate && <span>{t('ops.fishBatchEstimate')}</span>}
+        {item.provisional && <span>{t('ops.firstAssignment')}</span>}
         {item.estimatedOn && row.status !== 'ready' && <span>{t('ops.estimatedReady')} · {item.estimatedOn}</span>}
         {item.deadlineGap > 0 && item.estimatedOn && <b>{t('ops.deadlineGap', { amount: amount(item.deadlineGap) })}</b>}
         </details>}
-        {item.missing > 0 && <b className="order-shortfall">{t('ops.uncovered', { amount: amount(item.missing) })}</b>}
+        {item.quantity > item.actual && <b className="order-shortfall">{t('ops.uncovered', { amount: amount(item.quantity - item.actual) })}</b>}
       </li>
     })}
   </ul>
@@ -351,6 +351,8 @@ function Timeline({ rows, today, branches, onReady, onStart, busy }) {
           <strong className="order-status"><StatusIcon size={14} aria-hidden="true" />
             {t(row.status !== 'ready' && row.readyBy < today ? 'ops.pastDeadline' : 'ops.forecast_' + row.status)}
           </strong>
+          {row.items.some(item => item.provisional) && row.estimatedOn &&
+            <small className="text-forest-700">{t('ops.provisional')}</small>}
           <dl className="order-forecast-dates">
             <div><dt>{t('ops.readyBy')}</dt><dd><time dateTime={row.readyBy}>{dates.format(timestamp(row.readyBy))}</time></dd></div>
             {row.estimatedOn && <div><dt>{dateLabel}</dt><dd><time dateTime={row.estimatedOn}>{dates.format(timestamp(row.estimatedOn))}</time></dd></div>}
@@ -393,7 +395,7 @@ export default function OrderTrackerPage() {
   const user = useAuthStore(state => state.user)
   const branchId = useAppStore(state => state.selectedBranchId)
   const [filter, setFilter] = useState('all')
-  const [history, setHistory] = useState(false)
+  const [history, setHistory] = useState(true)
   const [search, setSearch] = useState('')
   const [planning, setPlanning] = useState(false)
   const [product, setProduct] = useState('milk')
