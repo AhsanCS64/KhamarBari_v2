@@ -33,7 +33,7 @@ export default function LoginPage() {
   }[serverError] || serverError
 
   return (
-    <AuthLayout title={t('auth.login.title')} subtitle={t('publicSite.loginIntro')}>
+    <AuthLayout photo="login" title={t('auth.login.title')} subtitle={t('publicSite.loginIntro')}>
       <form className="account-fields" onSubmit={handleSubmit(onSubmit)} noValidate>
         {params.has('registered') && <p className="account-notice" role="status">
           <CircleCheck size={19} aria-hidden="true" />{t('authExtra.signupSuccess')}

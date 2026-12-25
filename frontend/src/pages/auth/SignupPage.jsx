@@ -76,7 +76,7 @@ export default function SignupPage() {
   }
 
   return (
-    <AuthLayout wide title={t('auth.signup.title')} subtitle={t('publicSite.signupIntro')}>
+    <AuthLayout wide photo="signup" title={t('auth.signup.title')} subtitle={t('publicSite.signupIntro')}>
       <ol className="signup-steps" aria-label={t('authExtra.registrationProgress')}>
         <li aria-current={step === 1 ? 'step' : undefined} className={step === 2 ? 'done' : undefined}>
           <span className="signup-step-number">

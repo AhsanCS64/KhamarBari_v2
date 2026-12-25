@@ -78,6 +78,8 @@
 }
 
 .account-photo img { object-fit: cover; object-position: 60% 40%; }
+.account-photo[data-photo="signup"] img { object-position: 44% 32%; }
+.account-photo[data-photo="login"] img { object-position: 60% 22%; }
 .account-photo::after {
   content: '';
   background: linear-gradient(180deg, #06191019 0%, transparent 31%, #102d202b 51%, #0a261b99 70%, #0a261beb 100%);
@@ -360,9 +362,23 @@ a.account-submit { justify-content: center; }
   .account-home, .account-nav button { padding-inline: 10px; }
   .account-photo { position: relative; height: clamp(116px, 20vw, 170px); min-height: 0; }
   .account-photo img { object-position: 50% 40%; }
+  .account-photo:is([data-photo="login"], [data-photo="signup"]) {
+    height: clamp(166px, 37vw, 232px);
+  }
+  .account-photo[data-photo="login"] img { object-position: 50% 16%; }
   .account-photo::after { background: linear-gradient(90deg, #0b281ae6 0%, #0b281a88 58%, #0b281a22 100%); }
+  .account-photo[data-photo="login"]::after {
+    background: linear-gradient(90deg, #0b281ae6, #0b281a99 42%, transparent 70%);
+  }
   .account-photo-caption { bottom: 18px; }
   .account-photo-caption p, .account-wide .account-photo-caption p { font-size: clamp(1.65rem, 4.5vw, 2.35rem); max-width: none; letter-spacing: -.045em; }
+  .account-photo:is([data-photo="login"], [data-photo="signup"]) .account-photo-caption p {
+    max-width: 56%;
+  }
+  :lang(bn) .account-photo:is([data-photo="login"], [data-photo="signup"]) .account-photo-caption p {
+    font-size: clamp(1.25rem, 6vw, 2rem);
+    letter-spacing: 0;
+  }
   .account-photo-caption a { margin-top: 6px; padding: 5px 0; border-color: transparent; background: transparent; font-size: .76rem; }
   .account-body, .account-wide .account-body { min-height: 0; padding: 29px var(--account-gutter) 38px; }
   .account-form h1, .account-wide .account-form h1 { font-size: clamp(2.35rem, 9vw, 3.5rem); }
