@@ -2,16 +2,16 @@ import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Moon, Sun, Sunrise, Wheat } from 'lucide-react'
-import AtmosphericBackdrop from '@/components/home/AtmosphericBackdrop'
+import HomeLandscape from '@/components/home/HomeLandscape'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import './FarmScenePage.css'
 
 const Pasture = lazy(() => import('@/components/home/AnimatedPastureScene'))
 const lightOptions = [
-  { mood: 'morning', icon: Sunrise },
-  { mood: 'meadow', icon: Sun },
-  { mood: 'harvest', icon: Wheat },
-  { mood: 'dusk', icon: Moon },
+  { mood: 'morning', light: 'sunrise', icon: Sunrise },
+  { mood: 'meadow', light: 'daylight', icon: Sun },
+  { mood: 'harvest', light: 'sunset', icon: Wheat },
+  { mood: 'dusk', light: 'night', icon: Moon },
 ]
 
 export default function FarmScenePage() {
@@ -39,8 +39,9 @@ export default function FarmScenePage() {
           </Dialog>
         </header>
         <div className="gallery-frame">
-          <div className="gallery-landscape" role="img" aria-label={t('publicSite.landscapeDescription')}>
-            <AtmosphericBackdrop key={staticLandscape ? 'still' : 'animated'} mood={mood} still={staticLandscape} />
+          <div className="gallery-landscape" role="img" aria-label={t('publicSite.landscapeDescription')}
+            data-light={lightOptions.find(option => option.mood === mood).light} data-paused={staticLandscape}>
+            <HomeLandscape />
           </div>
           <div className="gallery-controls">
             <div className="gallery-light" role="group" aria-label={t('home.mood.atmosphere')}>

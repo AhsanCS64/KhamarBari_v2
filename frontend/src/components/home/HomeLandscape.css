@@ -1,0 +1,67 @@
+.farm-panorama {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  aspect-ratio: 1840 / 855;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+}
+.farm-panorama :is(img, svg), .farm-panorama::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.farm-panorama::before {
+  content: '';
+  z-index: 1;
+  mix-blend-mode: multiply;
+  transition: background-color .6s;
+}
+.farm-panorama svg { z-index: 2; }
+.farm-panorama img { transition: filter .6s; }
+.farm-sun { transform: translate(1070px, 122px); transition: transform .85s; }
+.farm-clouds { opacity: .46; }
+.after-dark { opacity: 0; transition: opacity .6s; }
+[data-light=sunrise] .farm-sun { transform: translate(938px, 243px); }
+[data-light=sunset] .farm-sun { transform: translate(1620px, 143px); }
+[data-light=sunrise] .farm-panorama::before { background-color: #ffdbb7; }
+[data-light=sunset] .farm-panorama::before { background-color: #ffa280; }
+[data-light=night] .farm-panorama img { filter: grayscale(.55) brightness(.84); }
+[data-light=night] .farm-panorama::before { background-color: #376396; }
+[data-light=night] .after-dark { opacity: 1; }
+[data-light=night] .farm-clouds { opacity: .08; }
+[data-light=night] :is(.farm-birds, .farm-sun) { display: none; }
+[data-light=night] .pond-spray { opacity: .55; }
+.farm-haul { transform: translateX(1120px); }
+.farm-tanker { transform: translateX(-300px); }
+.pond-spray { stroke-dasharray: 4 7; }
+@media (prefers-reduced-motion: no-preference) {
+  .farm-haul { animation: farm-drive 30s linear -10s infinite; }
+  .farm-tanker { animation-delay: -22s; }
+  .farm-wheel { animation: farm-roll linear infinite; }
+  .farm-clouds { animation: farm-drift 34s ease-in-out infinite alternate; }
+  .farm-birds { animation: farm-fly 19s ease-in-out infinite alternate; }
+  .farm-wing { animation: farm-flap .8s ease-in-out infinite alternate; }
+  .pond-spray { animation: farm-spray .48s linear infinite; }
+  .pond-ripple { animation: farm-ripple 2.7s ease-out infinite; }
+  [data-paused=true] .farm-panorama * { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .farm-panorama *, .farm-panorama::before { transition: none; }
+}
+@keyframes farm-drive {
+  from { transform: translateX(1860px); }
+  to { transform: translateX(-300px); }
+}
+@keyframes farm-roll { to { transform: rotate(-360deg); } }
+@keyframes farm-drift { from { transform: translateX(-105px); } to { transform: translateX(116px); } }
+@keyframes farm-fly { to { transform: translate(380px, -43px); } }
+@keyframes farm-flap { to { transform: scaleY(.25); } }
+@keyframes farm-spray { to { stroke-dashoffset: -33; } }
+@keyframes farm-ripple {
+  from { opacity: .9; transform: scale(.75); }
+  to { opacity: 0; transform: scale(1.65); }
+}
