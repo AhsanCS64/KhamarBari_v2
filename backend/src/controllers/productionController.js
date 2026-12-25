@@ -1,3 +1,5 @@
+import { canAccess } from '../utils/access.js'
+import { recordAllocations } from './recordAllocations.js'
 import mongoose from 'mongoose'
 import { z } from 'zod'
 import { Animal } from '../models/Animal.js'
@@ -8,6 +10,7 @@ import { ACTIVITY_SPECIES, FEMALE_ACTIVITIES, PRODUCTION_UNITS, headcountDelta, 
 import { checkStock, checkSourceStock, lockStock, productionOutput } from './productionStock.js'
 import { limitQuery, literalSearch, objectId, pageQuery, searchQuery } from './recordFilters.js'
 import { cropDate, getCropCycle, touchCropCycle, validateCropEntry } from './cropRecords.js'
+import { assignProduction } from './buyerOrderController.js'
 
 const types = z.enum(Object.keys(PRODUCTION_UNITS))
 const dateKey = z.string().date()
@@ -27,6 +30,9 @@ export const productionInput = z.object({
   branchId: objectId.nullish(),
 })
 const cropInput = productionInput.pick({ date: true, quantity: true, recorder: true, notes: true })
+const splitInput = z.array(z.object({
+  orderId: objectId, itemId: objectId, quantity: z.number().positive().finite(),
+})).default([])
 
 async function addHabitatNames(rows, farmId) {
   const ids = [...new Set(rows.filter(row => row.enclosureId && !row.enclosureName).map(row => String(row.enclosureId)))]
@@ -80,6 +86,10 @@ export async function listProduction(req, res, next) {
       query.skip((page - 1) * limit).limit(limit), Production.countDocuments(filter),
     ]) : [await query, undefined]
     await addHabitatNames(production, req.user.farmId)
+    if (canAccess(req.user, 'tracker')) {
+      const allocations = await recordAllocations(scoped(req.user), production)
+      for (const row of production) row.allocation = allocations.get(String(row._id))
+    }
     res.json({ production, total })
   } catch (err) { next(err) }
 }
@@ -127,6 +137,8 @@ async function resolveSource(row, user, session) {
 
 export async function writeProduction(req, operation, cropCycleId = null, currentSession = null) {
   const scope = scoped(req.user)
+  const assignments = operation === 'create' && !currentSession && !cropCycleId
+    ? splitInput.parse(req.body.assignments) : []
   const schema = cropCycleId ? cropInput : productionInput
   const input = operation === 'delete' ? null : (operation === 'create' ? schema : schema.partial()).parse(req.body)
   const write = async session => {
@@ -139,6 +151,7 @@ export async function writeProduction(req, operation, cropCycleId = null, curren
     const oldDelta = row.isNew ? 0 : headcountDelta(row)
     const oldAnimalId = row.animalId
     const oldOutput = row.isNew ? null : productionOutput(row)
+    const original = oldOutput && row.toObject()
     if (input) row.set(input)
     if (input?.date && row.isModified('date') && row.date > cropDate()) reject(400, 'Use a date on or before today for actual production')
     if (cycle) {
@@ -198,8 +211,13 @@ export async function writeProduction(req, operation, cropCycleId = null, curren
     }
     if (input) await row.save({ session })
     else await row.deleteOne({ session })
+    if (assignments.length) await assignProduction(req, row, newOutput, assignments, session)
     if (oldOutput && (!sameStock || oldOutput.quantity > newOutput.quantity)) {
       await checkStock(row.farmId, oldOutput.branchId, oldOutput.item, session, oldOutput.cropKey)
+      const allocation = (await recordAllocations(scope, [original], session)).get(String(row._id))
+      if (allocation && allocation.quantity - allocation.unassigned > (sameStock ? newOutput.quantity : 0) + 1e-9) {
+        reject(409, 'Release the linked order assignments before reducing or removing this production.')
+      }
     }
     if (sourceReduced) await checkSourceStock(row.farmId, oldOutput.branchId, oldId, oldOutput.item, session)
     return row

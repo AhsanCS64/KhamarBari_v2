@@ -29,7 +29,7 @@ export const wsTooltipItemStyle = {
 export function WorkspaceHero({ eyebrow, icon: Icon, title, description, actions, theme, photo = true }) {
   return (
     <header className="ws-hero" data-theme={theme}>
-      {photo && <img className="ws-hero-bg" src={farmFields} alt="" aria-hidden="true" />}
+      {photo && <img className={photo === true ? 'ws-hero-bg' : 'ws-hero-bg ws-hero-art'} src={photo === true ? farmFields : photo} alt="" aria-hidden="true" />}
       <div className="ws-hero-copy">
         {eyebrow && (
           <p className="ws-hero-eyebrow">

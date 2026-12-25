@@ -1,3 +1,4 @@
+import banner from '@/assets/banner-complaints.webp'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -82,6 +83,7 @@ export default function ComplaintsPage() {
 
   return (
     <OperationsPage
+      photo={banner}
       eyebrow={t('overview.operations')}
       icon={MessageSquare}
       title={t('sidebar.complaints')}

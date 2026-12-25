@@ -5,6 +5,8 @@ import { Sale } from '../models/Sale.js'
 import { reject } from './herdRecords.js'
 import { cropDate } from './cropRecords.js'
 
+export const stockKey = item => item.product === 'harvest' ? 'crop:' + item.cropKey : item.product
+
 export const STOCK_UNITS = {
   milk: 'L', egg: 'pcs', harvest: 'kg', beef: 'kg', mutton: 'kg',
   chicken_meat: 'kg', fish: 'kg', meat: 'kg',
@@ -100,6 +102,21 @@ export async function cropStock(scope, session) {
   return [...entries.values()].map(row => ({ ...row, available: Math.max(0, row.produced - row.sold) }))
 }
 
+// Ready orders created before assignments were introduced reserve their full quantities.
+export function stockReservations(scope, line = {}) {
+  return BuyerOrder.aggregate([
+    { $match: { ...scope, status: { $in: ['confirmed', 'in_production', 'ready'] } } },
+    { $unwind: '$items' },
+    { $match: line },
+    { $group: {
+      _id: { product: '$items.product', cropKey: '$items.cropKey' },
+      quantity: { $sum: { $cond: [
+        { $eq: ['$status', 'ready'] }, '$items.quantity', { $ifNull: ['$items.assigned', 0] },
+      ] } },
+    } },
+  ])
+}
+
 export async function checkStock(farmId, branchId, item, session, cropKey = null) {
   const scope = { farmId, branchId: branchId ?? null }
   const entry = item === 'harvest' ? (await cropStock({ ...scope, cropKey }, session))[0]
@@ -109,13 +126,9 @@ export async function checkStock(farmId, branchId, item, session, cropKey = null
   }
   if (!branchId) return
   const line = { 'items.product': item, ...(item === 'harvest' && { 'items.cropKey': cropKey }) }
-  const [reservation] = await BuyerOrder.aggregate([
-    { $match: { ...scope, status: 'ready' } },
-    { $unwind: '$items' },
-    { $match: line },
-    { $group: { _id: null, quantity: { $sum: '$items.quantity' } } },
-  ]).session(session)
-  if ((reservation?.quantity ?? 0) - (entry?.available ?? 0) > 1e-9) {
-    reject(409, 'Stock is reserved for ready buyer orders or there is not enough recorded stock')
+  const reservations = await stockReservations(scope, line).session(session)
+  const reserved = reservations.reduce((sum, row) => sum + row.quantity, 0)
+  if (reserved - (entry?.available ?? 0) > 1e-9) {
+    reject(409, 'Insufficient unassigned stock in this branch. Check the order tracker and refresh availability.')
   }
 }

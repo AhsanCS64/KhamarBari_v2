@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import mongoose from 'mongoose'
-import { listAnimals } from '../src/controllers/animalController.js'
+import 'mingo/init/system'
+import { aggregate } from 'mingo'
+import { addAnimalPhoto, deleteAnimalPhoto, getAnimal, listAnimals } from '../src/controllers/animalController.js'
 import { listEnclosures } from '../src/controllers/enclosureController.js'
 import { createProduction, deleteProduction, listProduction } from '../src/controllers/productionController.js'
 import { createSale, updateSale } from '../src/controllers/saleController.js'
@@ -22,7 +24,9 @@ async function request(handler, options) {
   const result = { status: 200 }
   const response = {
     status(code) { result.status = code; return this },
+    set(name, value) { result.headers = { ...result.headers, [name]: value }; return this },
     json(body) { result.body = body; return this },
+    end() { return this },
   }
   await handler({ user, params: {}, ...options }, response, error => { throw error })
   return result
@@ -58,6 +62,74 @@ test('the animal register combines literal breed search with health and assigned
   }))
   await request(listAnimals, { query: { search: 'A.B', health: 'watch', page: '1', branchId: String(new mongoose.Types.ObjectId()) } })
   await assert.rejects(request(listAnimals, { query: { health: 'invalid' } }), { name: 'ZodError' })
+})
+
+test('register cards show the newest general portrait and keep health photos out of search results', async t => {
+  const health = { kind: 'health', image: 'private', note: 'observation' }
+  const old = { kind: 'general', image: 'old' }
+  const current = { kind: 'general', image: 'full', thumbnail: 'small' }
+  const rows = [
+    { tag: 'A', photos: [health, current, old], photo: 'legacy' },
+    { tag: 'B', photos: [health, old] },
+    { tag: 'C', photos: [health], photo: null },
+    { tag: 'D', photo: 'legacy' },
+  ]
+  t.mock.method(Animal, 'countDocuments', async () => rows.length)
+  t.mock.method(Animal.collection, 'find', (filter, { projection }) => {
+    assert.deepEqual(filter, { farmId, branchId })
+    return { toArray: async () => aggregate(rows, [{ $project: projection }]) }
+  })
+  const query = { page: '1', includePortrait: 'true' }
+  const result = await request(listAnimals, { query })
+  assert.deepEqual(result.body.animals.map(row => row.photo), ['small', 'old', null, 'legacy'])
+  assert.ok(result.body.animals.every(row => !('photos' in row)))
+  const production = await request(listAnimals, { query, user: { ...user, role: 'production_manager' } })
+  const picker = await request(listAnimals, { query: { page: '1' } })
+  for (const response of [production, picker]) {
+    assert.ok(response.body.animals.every(row => !('photo' in row) && !('photos' in row)))
+  }
+})
+
+test('animal galleries are loaded only on scoped profiles and may be absent on older records', async t => {
+  const id = String(new mongoose.Types.ObjectId())
+  const legacy = { _id: id, tag: 'C-01', photo: null }
+  t.mock.method(Animal, 'findOne', filter => {
+    assert.deepEqual(filter, { _id: id, farmId, branchId })
+    return { select(fields) { assert.equal(fields, '+photos'); return this }, lean: async () => legacy }
+  })
+  const result = await request(getAnimal, { params: { id } })
+  assert.equal(result.body.animal, legacy)
+  assert.equal(result.headers['Cache-Control'], 'no-store')
+  assert.equal(Animal.schema.path('photos').options.select, false)
+})
+
+test('adding and removing health photos uses scoped atomic updates and enforces the gallery limit', async t => {
+  const id = String(new mongoose.Types.ObjectId())
+  const image = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAABP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AO//Z'
+  const scope = { _id: id, farmId, branchId }
+  let matchedCount = 1
+  const update = t.mock.method(Animal, 'updateOne', async () => ({ matchedCount }))
+  const exists = t.mock.method(Animal, 'exists', async () => true)
+  const input = { params: { id }, body: { kind: 'health', image, note: '  Left leg  ' } }
+  const result = await request(addAnimalPhoto, input)
+  assert.equal(result.status, 201)
+  const photo = result.body.photo
+  assert.equal(photo.note, 'Left leg')
+  assert.equal(photo.kind, 'health')
+  assert.deepEqual(update.mock.calls[0].arguments, [
+    { ...scope, 'photos.7': { $exists: false } }, { $push: { photos: { $each: [photo], $position: 0 } } },
+  ])
+  const photoId = String(photo._id)
+  assert.equal((await request(deleteAnimalPhoto, { params: { id, photoId } })).status, 204)
+  assert.deepEqual(update.mock.calls[1].arguments, [
+    { ...scope, 'photos._id': photoId }, { $pull: { photos: { _id: photoId } } },
+  ])
+  await assert.rejects(request(addAnimalPhoto, { ...input, body: { ...input.body, image: 'data:image/jpeg;base64,PHN2Zz4=' } }), { name: 'ZodError' })
+  assert.equal(update.mock.callCount(), 2)
+  matchedCount = 0
+  await assert.rejects(request(addAnimalPhoto, input), { statusCode: 409 })
+  assert.deepEqual(exists.mock.calls[0].arguments, [scope])
+  await assert.rejects(request(deleteAnimalPhoto, { params: { id, photoId } }), { statusCode: 404 })
 })
 
 test('enclosures include active tag and health counts within assigned branch', async t => {
@@ -116,6 +188,33 @@ function mockHabitat(t, speciesId, occupied, tagged) {
   t.mock.method(habitat, 'save', async () => habitat)
   return habitat
 }
+
+test('production splits add to matching orders in the production transaction and are bounded by meat yield', async t => {
+  const habitat = mockHabitat(t, 'cow', 10, 0)
+  const orders = [2, 0].map(assigned => new BuyerOrder({
+    farmId, branchId, status: 'in_production', items: [{ product: 'beef', quantity: 10, assigned }],
+  }))
+  let transaction
+  t.mock.method(Farm, 'updateOne', async () => ({ modifiedCount: 1 }))
+  t.mock.method(Production.prototype, 'save', async function ({ session }) { transaction = session; return this })
+  t.mock.method(BuyerOrder, 'findOne', filter => {
+    assert.deepEqual(filter, { farmId, branchId, _id: filter._id, status: { $in: ['confirmed', 'in_production'] } })
+    return { session: async session => {
+      assert.equal(session, transaction)
+      return orders.find(order => order.id === filter._id)
+    } }
+  })
+  for (const order of orders) t.mock.method(order, 'save', async ({ session }) => assert.equal(session, transaction))
+  t.mock.method(Production, 'aggregate', () => ({ session: async () => [{ _id: 'beef', amount: 12 }] }))
+  t.mock.method(Sale, 'aggregate', () => ({ session: async () => [] }))
+  t.mock.method(BuyerOrder, 'aggregate', pipeline => ({ session: async () => aggregate(orders.map(row => row.toObject()), pipeline) }))
+  const assignments = orders.map((order, i) => ({ orderId: order.id, itemId: order.items[0].id, quantity: [6, 4][i] }))
+  const body = { type: 'slaughter', enclosureId: habitat.id, date, quantity: 1, unit: 'head', meatYieldKg: 10, assignments }
+  await assert.rejects(request(createProduction, { body: { ...body, meatYieldKg: 9 } }), { statusCode: 400 })
+  const result = await request(createProduction, { body })
+  assert.deepEqual(orders.map(order => order.items[0].assigned), [8, 4])
+  for (const order of orders) assert.equal(String(order.history[0].productionId), result.body.production.id)
+})
 
 test('processing a tagged shrimp assigns seafood and retires exactly one animal', async t => {
   const habitat = mockHabitat(t, 'shrimp', 2, 1)

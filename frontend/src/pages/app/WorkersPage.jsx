@@ -1,3 +1,4 @@
+import banner from '@/assets/banner-workers.webp'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -93,6 +94,7 @@ export default function WorkersPage() {
   return (
     <div className="ws-page">
       <WorkspaceHero
+        photo={banner}
         eyebrow={t('overview.operations')}
         icon={Users}
         title={t('sidebar.workers')}

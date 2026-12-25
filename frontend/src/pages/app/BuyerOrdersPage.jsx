@@ -1,8 +1,9 @@
+import banner from '@/assets/banner-buyerorders.webp'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, CalendarDays, ClipboardList, MapPin, Phone, Plus, Trash2 } from 'lucide-react'
+import { PackageCheck, CalendarDays, ClipboardList, MapPin, Phone, Plus, Trash2 } from 'lucide-react'
 import OperationsPage, { Field, Notice, Pagination, panelClass, selectClass } from '@/components/common/OperationsPage'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -116,7 +117,9 @@ export default function BuyerOrdersPage() {
     onSuccess() {
       setEditor(null)
       client.invalidateQueries({ queryKey: prefix })
+      client.invalidateQueries({ queryKey: ['production-records'] })
       client.invalidateQueries({ queryKey: ['order-tracker'] })
+      client.invalidateQueries({ queryKey: ['daily-brief'] })
       client.invalidateQueries({ queryKey: ['sale-stock'] })
       client.invalidateQueries({ queryKey: ['sales'] })
     },
@@ -125,6 +128,7 @@ export default function BuyerOrdersPage() {
 
   return (
     <OperationsPage
+      photo={banner}
       eyebrow={t('overview.finance')}
       icon={ClipboardList}
       title={t('sidebar.orders')}
@@ -133,7 +137,7 @@ export default function BuyerOrdersPage() {
       action={
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" className="ws-btn-glass" asChild>
-            <Link to="/dashboard/tracker"><BarChart3 size={16} />{t('sidebar.tracker')}</Link>
+            <Link to="/dashboard/tracker"><PackageCheck size={16} />{t('sidebar.tracker')}</Link>
           </Button>
           <Button className="ws-btn-primary" disabled={!branches.data?.branches.length} onClick={() => setEditor({})}>
             <Plus size={17} />{t('ops.newOrder')}
@@ -163,6 +167,7 @@ export default function BuyerOrdersPage() {
       <div className="grid gap-4">
         {records.data?.orders.map(row => {
           const action = nextOrderAction[row.status]
+          const needsStock = action === 'ready' && row.items.some(item => item.assigned !== item.quantity)
           const tone = orderTone[row.status] || { accent: 'slate', badge: 'neutral' }
           const orderTotal = row.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
           return (
@@ -198,9 +203,11 @@ export default function BuyerOrdersPage() {
                   {['draft', 'confirmed', 'in_production'].includes(row.status) && (
                     <Button variant="outline" size="sm" className="rounded-xl bg-white" onClick={() => setEditor(row)}>{t('common.edit')}</Button>
                   )}
-                  <Button size="sm" className="rounded-xl" disabled={mutation.isPending} onClick={() => {
+                  {needsStock ? <Button size="sm" className="rounded-xl" asChild>
+                    <Link to={'/dashboard/tracker?order=' + row.id}><PackageCheck size={16} />{t('ops.assignStock')}</Link>
+                  </Button> : <Button size="sm" className="rounded-xl" disabled={mutation.isPending} onClick={() => {
                     if (action !== 'fulfill' || window.confirm(t('ops.confirmFulfillment'))) mutation.mutate({ id: row.id, action })
-                  }}>{t('ops.action_' + action)}</Button>
+                  }}>{t('ops.action_' + action)}</Button>}
                   <Button variant="outline" size="sm" className="rounded-xl border-rose-200 bg-white text-rose-700 hover:bg-rose-50" disabled={mutation.isPending}
                     onClick={() => window.confirm(t('ops.confirmCancelOrder')) && mutation.mutate({ id: row.id, action: 'cancel' })}>{t('ops.cancelOrder')}</Button>
                 </div>

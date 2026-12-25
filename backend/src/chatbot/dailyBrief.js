@@ -38,7 +38,7 @@ async function orderAlerts(farmId, branchIds, today, through) {
   }).maxTimeMS(4000)
   const alerts = []
   for (const branchId of branches) {
-    // Allocate stock across the branch's full order queue before selecting alerts.
+    // Forecast planned supply across the full order queue before selecting alerts.
     const { orders } = await branchForecast({ farmId, branchId }, today)
     for (const order of orders) {
       const alert = orderAttention(order, today, through)

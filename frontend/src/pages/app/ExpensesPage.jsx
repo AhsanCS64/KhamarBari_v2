@@ -1,3 +1,4 @@
+import banner from '@/assets/banner-expenses.webp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Download, Filter, Pencil, Plus, Search, Trash2, Wallet } from 'lucide-react'
@@ -101,6 +102,7 @@ export default function ExpensesPage() {
   return (
     <div className="ws-page">
       <WorkspaceHero
+        photo={banner}
         eyebrow={t('overview.finance')}
         icon={Wallet}
         title={t('sidebar.expenses')}

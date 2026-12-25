@@ -1,3 +1,4 @@
+import banner from '@/assets/banner-staffaccounts.webp'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -48,6 +49,7 @@ export default function StaffAccountsPage() {
 
   return (
     <OperationsPage
+      photo={banner}
       eyebrow={t('overview.operations')}
       icon={ShieldCheck}
       title={t('sidebar.staff')}

@@ -1,0 +1,264 @@
+.animal-register, .animal-profile, .animal-photo-preview {
+  --animal-ink: #18382a;
+  --animal-muted: #52675a;
+  --animal-line: #dbe6da;
+  --animal-green: #20573e;
+  --animal-tint: #eef5eb;
+  color: var(--animal-ink);
+}
+.animal-register {
+  display: grid;
+  gap: 18px;
+}
+.animal-register-header, .animal-profile-section-header, .animal-register-pagination, .animal-profile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.animal-register-header h2, .animal-card h3, .animal-profile-identity h2 {
+  font-family: var(--display, Georgia, serif);
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+.animal-register-header h2 { font-size: clamp(1.45rem, 2.5vw, 2rem); }
+.animal-register-header p { margin-top: 3px; color: var(--animal-muted); font-size: .84rem; }
+.animal-register-header p:empty { display: none; }
+.animal-register-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 13px;
+  border: 1px solid var(--animal-line);
+  border-radius: 10px;
+  background: white;
+  color: var(--animal-green);
+  font-size: .83rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color .16s, border-color .16s;
+}
+.animal-register-button svg, .animal-health svg, .animal-card-location svg, .animal-gallery-tabs svg { flex-shrink: 0; }
+.animal-register-button:hover { background: var(--animal-tint); border-color: #bad3be; }
+.animal-register-button:disabled, .animal-gallery-tabs button:disabled { cursor: default; opacity: .55; }
+.animal-register-primary { background: var(--animal-green); border-color: var(--animal-green); color: white; }
+.animal-register-primary:hover { background: #18442f; border-color: #18442f; }
+.animal-register :is(button,input,select):focus-visible, .animal-tabs button:focus-visible,
+.animal-profile :is(button,input,select,textarea):focus-visible, .animal-photo-preview button:focus-visible {
+  outline: 2px solid #23744e;
+  outline-offset: 3px;
+}
+.animal-register-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 13px 15px;
+  border: 1px solid var(--animal-line);
+  border-radius: 14px;
+  background: #f2f6ef;
+}
+.animal-register-filters label, .animal-profile-form label {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 5px;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.animal-register-search { position: relative; }
+.animal-register-search svg { position: absolute; top: 13px; left: 12px; color: var(--animal-muted); pointer-events: none; }
+.animal-register-filters :is(input, select), .animal-profile-form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #cddccd;
+  border-radius: 9px;
+  background: white;
+  color: var(--animal-ink);
+  font-size: .87rem;
+  font-weight: 500;
+}
+.animal-register-search input { padding-left: 36px; }
+.animal-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 265px), 1fr)); gap: 14px; }
+.animal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--animal-line);
+  border-radius: 16px;
+  background: linear-gradient(155deg, #fff, #fafcf8);
+  box-shadow: 0 7px 18px -15px #17452f59;
+  overflow-wrap: anywhere;
+  transition: border-color .16s, box-shadow .16s;
+}
+.animal-card:hover, .animal-card:focus-within { border-color: #a5c6aa; box-shadow: 0 9px 21px -14px #17452f70; }
+.animal-card-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.animal-portrait {
+  display: block;
+  flex-shrink: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 14px;
+  background-color: #f7ecd6;
+  box-shadow: 0 0 0 1px #18382a12, 0 3px 8px #18382a0d;
+}
+.animal-illustration {
+  background-image: url('../../assets/animal-portraits.webp');
+  background-repeat: no-repeat;
+}
+.animal-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #20573e;
+  background: #e5f3e7;
+  font-size: .73rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.animal-health[data-health=watch] { color: #7e4b14; background: #faedcf; }
+.animal-health[data-health=treatment] { color: #963622; background: #fbe8e1; }
+.animal-health[data-health=quarantine] { color: #235b73; background: #e6f1f7; }
+.animal-card-identity {
+  flex: 1;
+  display: grid;
+  grid-template-columns: min(40%, 108px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.animal-card-tag, .animal-profile-identity > span:first-child:not(.animal-health) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--animal-muted);
+  font-size: .76rem;
+  font-weight: 700;
+}
+.animal-card-identity h3 { margin: 3px 0; font-size: 1.35rem; color: var(--animal-ink); }
+.animal-card-identity p { font-size: .83rem; color: var(--animal-muted); }
+.animal-card-location {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 9px;
+  border-radius: 9px;
+  background: #f0f4ee;
+  color: #365545;
+  font-size: .8rem;
+}
+.animal-card-location button { color: var(--animal-green); font-weight: 700; text-align: left; }
+.animal-card-location button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.animal-card-location small { display: block; color: var(--animal-muted); font-size: .73rem; }
+.animal-card-action { justify-content: space-between; }
+.animal-register-empty, .animal-gallery-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 24px 14px;
+  border: 1px dashed #cbdccb;
+  border-radius: 12px;
+  background: #f6f9f4;
+  color: var(--animal-muted);
+  font-size: .86rem;
+}
+.animal-register-pagination { justify-content: center; color: var(--animal-muted); font-size: .84rem; }
+.animal-profile {
+  max-width: 720px;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.animal-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 20px 44px 20px 20px;
+  border-bottom: 1px solid var(--animal-line);
+  background: linear-gradient(130deg, #e8f2e5, #f9f6ea);
+}
+.animal-profile-cover { width: 85px; flex-shrink: 0; }
+.animal-profile-identity h2 { font-size: clamp(1.45rem, 4vw, 2rem); }
+.animal-profile-identity .animal-health { margin-top: 7px; }
+.animal-profile-body { display: grid; gap: 14px; padding: 16px; }
+.animal-profile-section {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--animal-line);
+  border-radius: 13px;
+  background: #fff;
+}
+.animal-profile-section h3 { font-size: 1rem; font-weight: 750; }
+.animal-profile-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 10px; }
+.animal-profile-details > div { padding: 8px 10px; border-radius: 8px; background: #f2f6ef; }
+.animal-profile-details dt, .animal-profile-notes strong { display: block; font-size: .76rem; font-weight: 700; color: var(--animal-muted); }
+.animal-profile-details dd, .animal-profile-notes p { margin: 2px 0 0; font-size: .87rem; }
+.animal-profile-notes p, .animal-photo-preview p { white-space: pre-wrap; }
+.animal-profile-form { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--animal-line); border-radius: 11px; background: #f6f9f3; }
+.animal-profile-form input[type=file]::file-selector-button {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  margin-inline-end: 8px;
+  background: var(--animal-tint);
+  color: var(--animal-green);
+  cursor: pointer;
+}
+.animal-profile-actions { justify-content: flex-end; }
+.animal-profile-error { color: #9b3022; font-size: .85rem; }
+.animal-gallery-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.animal-gallery-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid var(--animal-line);
+  border-radius: 9px;
+  color: var(--animal-green);
+  background: #fff;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.animal-gallery-tabs button:hover, .animal-gallery-tabs button[aria-pressed=true] { background: var(--animal-tint); border-color: #b4cbb5; }
+.animal-gallery-tabs button[aria-pressed=true] { box-shadow: inset 0 -2px #43845b; }
+.animal-gallery-tabs span { padding: 1px 6px; border-radius: 999px; background: #e1ece0; font-size: .72rem; }
+.animal-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 127px), 1fr)); gap: 9px; }
+.animal-gallery-grid li { min-width: 0; padding: 6px; border: 1px solid var(--animal-line); border-radius: 10px; background: #fafcf9; }
+.animal-gallery-grid button { position: relative; display: block; width: 100%; background: var(--animal-tint); border-radius: 6px; overflow: hidden; }
+.animal-gallery-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.animal-gallery-grid svg { position: absolute; right: 6px; bottom: 6px; padding: 4px; width: 24px; height: 24px; color: white; background: #17392edb; border-radius: 5px; }
+.animal-gallery-grid p { margin: 5px 2px 0; font-size: .8rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.animal-gallery-grid time, .animal-photo-preview time, .animal-gallery-limit { margin: 4px 2px 0; color: var(--animal-muted); font-size: .76rem; }
+.animal-photo-preview { max-width: 640px; }
+.animal-photo-preview img { width: 100%; max-height: 55dvh; object-fit: contain; border-radius: 10px; background: #edf3ed; }
+.animal-photo-preview > p, .animal-photo-preview > time { display: block; margin-top: 9px; overflow-wrap: anywhere; }
+.animal-photo-preview-actions { display: grid; gap: 8px; margin-top: 12px; font-size: .85rem; }
+.animal-photo-remove { color: #923925; }
+.animal-photo-remove:hover { background: #fdf0ec; border-color: #e6b8ad; }
+@media (max-width: 600px) {
+  .animal-register-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 11px; gap: 9px; }
+  .animal-register-filters label:first-child { grid-column: 1 / -1; }
+  .animal-profile-header { padding: 15px 38px 15px 13px; gap: 11px; }
+  .animal-profile-cover { width: 64px; }
+  .animal-profile-body { padding: 10px; }
+  .animal-profile-section { padding: 10px; }
+  .animal-gallery-tabs { gap: 4px; }
+  .animal-gallery-tabs button { gap: 5px; padding-inline: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animal-card, .animal-register-button { transition: none; }
+}

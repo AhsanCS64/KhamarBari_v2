@@ -1,5 +1,7 @@
 import { adjustHabitat, reject, scoped, writeRecord } from './herdRecords.js'
 import { z } from 'zod'
+import { Types } from 'mongoose'
+import { canAccess } from '../utils/access.js'
 import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
 import { Production } from '../models/Production.js'
@@ -28,16 +30,89 @@ const updateSchema = createSchema.partial().extend({
   status: z.enum(['active', 'sold', 'dead']).optional(),
 })
 
+const maxPhotos = 8
+const jpegPrefix = 'data:image/jpeg;base64,'
+function jpegInput(maxBytes) {
+  return z.string().max(jpegPrefix.length + 4 * Math.ceil(maxBytes / 3)).refine(value => {
+    if (!value.startsWith(jpegPrefix)) return false
+    const encoded = value.slice(jpegPrefix.length)
+    if (encoded.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return false
+    const bytes = Buffer.from(encoded, 'base64')
+    return bytes.length >= 5 && bytes.length <= maxBytes &&
+      bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) &&
+      bytes.readUInt16BE(bytes.length - 2) === 0xffd9
+  }, 'Invalid JPEG image or file size')
+}
+
+const photoInput = z.object({
+  kind: z.enum(['general', 'health']),
+  note: z.string().trim().max(300).optional(),
+  image: jpegInput(320 * 1024),
+  thumbnail: jpegInput(32 * 1024).optional(),
+})
+
+function animalScope(req) {
+  return { ...scoped(req.user), _id: objectId.parse(req.params.id) }
+}
+
+export async function getAnimal(req, res, next) {
+  try {
+    const animal = await Animal.findOne(animalScope(req)).select('+photos').lean()
+    if (!animal) reject(404, 'Animal not found')
+    res.set('Cache-Control', 'no-store').json({ animal })
+  } catch (err) { next(err) }
+}
+
+export async function addAnimalPhoto(req, res, next) {
+  try {
+    const filter = animalScope(req)
+    const photo = { ...photoInput.parse(req.body), _id: new Types.ObjectId(), addedAt: new Date() }
+    const result = await Animal.updateOne({ ...filter, [`photos.${maxPhotos - 1}`]: { $exists: false } }, {
+      $push: { photos: { $each: [photo], $position: 0 } },
+    })
+    if (!result.matchedCount) {
+      if (!await Animal.exists(filter)) reject(404, 'Animal not found')
+      reject(409, 'This animal already has eight photos')
+    }
+    res.status(201).json({ photo })
+  } catch (err) { next(err) }
+}
+
+export async function deleteAnimalPhoto(req, res, next) {
+  try {
+    const photoId = objectId.parse(req.params.photoId)
+    const result = await Animal.updateOne({ ...animalScope(req), 'photos._id': photoId }, {
+      $pull: { photos: { _id: photoId } },
+    })
+    if (!result.matchedCount) reject(404, 'Photo not found')
+    res.status(204).end()
+  } catch (err) { next(err) }
+}
+
+// Photos are prepended. Older general photos may predate thumbnails or the gallery.
+const registerPortrait = {
+  $let: {
+    vars: {
+      portrait: { $arrayElemAt: [
+        { $filter: { input: '$photos', as: 'photo', cond: { $eq: ['$$photo.kind', 'general'] } } },
+        0,
+      ] },
+    },
+    in: { $ifNull: ['$$portrait.thumbnail', { $ifNull: ['$$portrait.image', '$photo'] }] },
+  },
+}
+
 // GET /api/animals
 export async function listAnimals(req, res, next) {
   try {
-    const { branchId, enclosureId, search, status, health, activity, page, limit } = z.object({
+    const { branchId, enclosureId, search, status, health, activity, page, limit, includePortrait } = z.object({
       branchId: objectId.or(z.literal('all')).optional(),
       enclosureId: objectId.optional(),
       search: searchQuery.optional(),
       status: z.enum(['active', 'sold', 'dead']).optional(),
       health: createSchema.shape.health,
       activity: z.enum(Object.keys(PRODUCTION_UNITS)).optional(),
+      includePortrait: z.enum(['true', 'false']).optional(),
       page: pageQuery.optional(),
       limit: limitQuery.default(20),
     }).parse(req.query)
@@ -71,8 +146,13 @@ export async function listAnimals(req, res, next) {
       return res.json({ animals: await Animal.find(filter).sort({ createdAt: -1, _id: -1 }) })
     }
 
+    const fields = { tag: 1, name: 1, species: 1, breed: 1, gender: 1, health: 1, status: 1, branchId: 1, enclosureId: 1 }
+    if (includePortrait === 'true' && canAccess(req.user, 'animals')) {
+      fields.photo = registerPortrait
+      res.set('Cache-Control', 'private, no-store')
+    }
     const [animals, total] = await Promise.all([
-      Animal.find(filter, 'tag name species breed gender health status branchId enclosureId')
+      Animal.find(filter, fields)
         .sort({ tag: 1, _id: 1 }).skip(((page ?? 1) - 1) * limit).limit(limit).lean(),
       Animal.countDocuments(filter),
     ])

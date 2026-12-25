@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import AnimalRegister, { animalLabel } from '@/components/animals/AnimalRegister'
+import AnimalRegister from '@/components/animals/AnimalRegister'
+import { animalLabel } from '@/components/animals/animalLabels'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { checkDate, occupancyPercent, filterHabitats, needsAttention } from '@/lib/habitats'
 import { farmDate } from '@/lib/farmDates'
@@ -789,7 +790,7 @@ function AnimalWorkspace({ selectedBranchId }) {
           <h1>{a('title')}</h1>
           <div className="animal-actions">
             {canEdit && <button onClick={() => { setError(''); setOpenCreate(true) }}><Plus size={17} />{a('newEnclosure')}</button>}
-            {canEdit && habitats.length > 0 && <button onClick={() => setChoosing(true)}><Tag size={16} />{a('addAnimal')}</button>}
+            {!register && canEdit && habitats.length > 0 && <button onClick={() => setChoosing(true)}><Tag size={16} />{a('addAnimal')}</button>}
             <button aria-label={t('overview.refresh')} title={t('overview.refresh')} disabled={source.isFetching}
               onClick={() => { setError(''); refetch(); queryClient.invalidateQueries({ queryKey: ['animal-search', farm.id] }) }}>
               <RefreshCw size={16} className={source.isFetching ? 'animate-spin' : ''} />
@@ -814,7 +815,8 @@ function AnimalWorkspace({ selectedBranchId }) {
           <button aria-pressed={register} onClick={() => setRegister(true)}><Tag size={17} />{a('register')}</button>
         </nav>
         {register ? <AnimalRegister branchId={selectedBranchId} habitats={habitats} branches={branches}
-          onOpen={openEnclosure} canEdit={canEdit} refresh={refreshLivestock} /> : <>
+          onOpen={openEnclosure} onAdd={canEdit && habitats.length > 0 ? () => setChoosing(true) : undefined}
+          canEdit={canEdit} refresh={refreshLivestock} /> : <>
           <div className="animal-panel">
             <div className="animal-tools">
               <input type="search" aria-label={a('searchPlaceholder')} placeholder={a('searchPlaceholder')}

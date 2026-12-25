@@ -1,5 +1,13 @@
 import mongoose from 'mongoose'
 
+const animalPhotoSchema = new mongoose.Schema({
+  kind: { type: String, enum: ['general', 'health'], required: true },
+  image: { type: String, required: true },
+  thumbnail: String,
+  note: { type: String, trim: true, maxlength: 300 },
+  addedAt: { type: Date, default: Date.now },
+})
+
 const animalSchema = new mongoose.Schema(
   {
     farmId: {
@@ -32,6 +40,7 @@ const animalSchema = new mongoose.Schema(
     },
     source: { type: String, trim: true },
     photo: { type: String, default: null },
+    photos: { type: [animalPhotoSchema], select: false },
     notes: { type: String },
     status: {
       type: String,

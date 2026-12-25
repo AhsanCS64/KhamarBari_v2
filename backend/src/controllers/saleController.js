@@ -6,7 +6,7 @@ import { Animal } from '../models/Animal.js'
 import { Enclosure } from '../models/Enclosure.js'
 import { Production } from '../models/Production.js'
 import { adjustHabitat, checkBranch, reject, scoped, writeRecord } from './herdRecords.js'
-import { checkStock, checkSourceStock, cropStock, lockStock, productionStock, sourceStock, STOCK_UNITS } from './productionStock.js'
+import { checkStock, checkSourceStock, cropStock, lockStock, productionStock, sourceStock, stockReservations, STOCK_UNITS } from './productionStock.js'
 import { literalSearch, objectId, searchQuery } from './recordFilters.js'
 
 const createSchema = z.object({
@@ -37,7 +37,16 @@ export async function getSaleStock(req, res, next) {
     if (!scope.branchId && branchId && branchId !== 'all') {
       scope.branchId = branchId === 'unassigned' ? null : new mongoose.Types.ObjectId(branchId)
     }
-    const [stock, crops, sources] = await Promise.all([productionStock(scope), cropStock(scope), sourceStock(scope)])
+    const [stock, crops, sources, reservations] = await Promise.all([
+      productionStock(scope), cropStock(scope), sourceStock(scope), stockReservations(scope),
+    ])
+    for (const { _id, quantity } of reservations) {
+      const entry = _id.product === 'harvest' ? crops.find(row => row.key === _id.cropKey) : stock[_id.product]
+      if (entry) {
+        entry.reserved = (entry.reserved ?? 0) + quantity
+        entry.available = Math.max(0, entry.available - quantity)
+      }
+    }
     for (const source of sources) (stock[source.item].sources ??= []).push({ enclosureId: source.enclosureId, remaining: source.remaining })
     stock.harvest.crops = crops.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
     stock.harvest.available = crops.reduce((available, crop) => available + crop.available, 0)

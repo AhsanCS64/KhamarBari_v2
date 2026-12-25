@@ -1,3 +1,4 @@
+import banner from '@/assets/banner-branches.webp'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Archive, ArrowRight, CheckCircle2, GitBranch, MapPin, Pencil, Plus, Users, Warehouse } from 'lucide-react'
@@ -89,6 +90,7 @@ export default function BranchesPage() {
   return (
     <main className="ws-page">
       <WorkspaceHero
+        photo={banner}
         eyebrow="Farm structure"
         icon={GitBranch}
         title="Branches"

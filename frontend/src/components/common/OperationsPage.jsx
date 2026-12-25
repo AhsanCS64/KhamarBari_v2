@@ -2,10 +2,11 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { WorkspaceHero } from '@/components/common/WorkspaceUI'
 
-export default function OperationsPage({ title, description, action, eyebrow, icon, theme, children }) {
+export default function OperationsPage({ title, description, action, eyebrow, icon, theme, photo, children }) {
   return (
     <div className="ops-page ws-page max-w-[1360px]">
       <WorkspaceHero
+        photo={photo}
         eyebrow={eyebrow}
         icon={icon}
         title={title}

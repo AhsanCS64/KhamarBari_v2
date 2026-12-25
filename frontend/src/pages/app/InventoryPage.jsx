@@ -1,3 +1,4 @@
+import banner from '@/assets/banner-inventory.webp'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -107,6 +108,7 @@ export default function InventoryPage() {
   return (
     <div className="ws-page">
       <WorkspaceHero
+        photo={banner}
         eyebrow={t('overview.operations')}
         icon={Boxes}
         title={t('sidebar.inventory')}

@@ -1,3 +1,4 @@
+import banner from '@/assets/banner-sales.webp'
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -143,6 +144,7 @@ export default function SalesPage() {
   return (
     <div className="ws-page">
       <WorkspaceHero
+        photo={banner}
         eyebrow={t('overview.finance')}
         icon={ShoppingBasket}
         title={t('sidebar.sales')}

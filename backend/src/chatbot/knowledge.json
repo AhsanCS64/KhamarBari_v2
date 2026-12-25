@@ -196,9 +196,9 @@
   },
   "orders": {
     "keywords": "order|tracker|forecast|planning|অর্ডার|পরিকল্পনা|orders",
-    "en": "Create a buyer order with products, quantities and deadline. Confirm it, start production, mark it ready when stock permits, then fulfil it. The tracker compares deadlines with stock, planned output and expected harvests. Readiness dates are estimates.",
-    "bn": "পণ্য, পরিমাণ ও সময়সীমা দিয়ে অর্ডার খুলুন। নিশ্চিত করে উৎপাদন শুরু করুন। মজুত হলে প্রস্তুত চিহ্নিত করে সরবরাহ শেষ করুন। ট্র্যাকার মজুত, পরিকল্পিত উৎপাদন ও সম্ভাব্য ফলন দেখে প্রস্তুতির তারিখ অনুমান করে।",
-    "latin": "Product, quantity ar deadline diye order khulun. Confirm kore production shuru korun. Stock thakle ready kore fulfil korun. Tracker stock, output plan ar expected harvest dekhe ready date estimate kore.",
+    "en": "Create a buyer order with products, quantities and deadline. Confirm it and start production. In Order Tracker, assign stock to each product. Once every quantity is fully assigned, mark the order ready and then fulfil it.",
+    "bn": "পণ্য, পরিমাণ ও সময়সীমা দিয়ে অর্ডার খুলুন। নিশ্চিত করে উৎপাদন শুরু করুন। অর্ডার ট্র্যাকারে প্রতিটি পণ্যের মজুত বরাদ্দ করুন। পুরো বরাদ্দ হলে প্রস্তুত চিহ্নিত করে সরবরাহ শেষ করুন।",
+    "latin": "Product, quantity ar deadline diye order khulun. Confirm kore production shuru korun. Order Tracker-e protiti product-er stock boraddo korun. Puro boraddo hole ready kore fulfil korun.",
     "links": []
   },
   "reports": {

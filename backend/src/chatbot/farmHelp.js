@@ -6,9 +6,9 @@ import { accountHelpIntent, asksAboutCreator, matchFaq } from './policy.js'
 const copy = (en, bn, latin) => ({ en, bn, latin })
 const workflows = {
   tracker: copy(
-    'Open Order Tracker and choose the branch. Check the ready-by date, available stock and projected shortfall for each active order. A projected date is an estimate.',
-    'অর্ডার ট্র্যাকার খুলে শাখা বাছুন। চলমান অর্ডারের প্রস্তুতির সময়, মজুত আর সম্ভাব্য ঘাটতি দেখুন। পূর্বাভাসের তারিখ আনুমানিক।',
-    'Order Tracker khule branch bachhun. Active order-er ready-by date, stock ar possible shortfall dekhun. Projected date ekta estimate.'),
+    'In Order Tracker, choose a branch and check the assigned amount for each product. Use Assign stock or Adjust assignment to save a new total if you have access. Production plans and forecasts only estimate dates.',
+    'অর্ডার ট্র্যাকারে শাখা বেছে প্রতিটি পণ্যের বরাদ্দ দেখুন। অনুমতি থাকলে মজুত বরাদ্দ করুন বা বরাদ্দ পরিবর্তন করুন থেকে নতুন মোট পরিমাণ সংরক্ষণ করুন। পরিকল্পনা ও পূর্বাভাস থেকে তারিখ অনুমান করা হয়।',
+    'Order Tracker-e branch bechhe product-er boraddo dekhun. Access thakle Assign stock ba Adjust assignment diye notun total save korun. Plan ar forecast theke tarikh onuman kora hoy.'),
   utilities: copy(
     'Open Utilities to see bills and their payment status. Choose the branch and look for overdue bills or bills with an upcoming due date.',
     'বিল ও পরিশোধের অবস্থা দেখতে ইউটিলিটি খুলুন। শাখা বেছে বকেয়া বিল ও শিগগির পরিশোধ করতে হবে এমন বিল দেখুন।',

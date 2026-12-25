@@ -39,6 +39,8 @@ test('shortfalls use the full allocation and the readiness deadline', () => {
   const deadline = '2024-03-07'
   const older = order(today, 30)
   const atRisk = order(deadline, 100)
+  older.items[0].assigned = 30
+  atRisk.items[0].assigned = 30
   const supplies = [
     { date: today, product: 'egg', quantity: 60, actual: true },
     { date: deadline, product: 'egg', quantity: 30 },
@@ -56,8 +58,10 @@ test('shortfalls use the full allocation and the readiness deadline', () => {
 })
 
 test('overdue, insufficient-history and already-ready orders have distinct results', () => {
+  const past = order('2024-02-29', 10)
+  past.items[0].assigned = 10
   const [ready, overdue, unknown] = allocateOrders([
-    order(today, 10, 'ready'), order('2024-02-29', 10), order(today, 20),
+    order(today, 10, 'ready'), past, order(today, 20),
   ], [{ date: today, product: 'egg', quantity: 20, actual: true }], today)
   assert.equal(orderAttention(ready, today, through), null)
   const missed = orderAttention(overdue, today, through)

@@ -93,6 +93,15 @@
   opacity: 0.9;
 }
 
+@media (min-width: 900px) {
+  .ws-hero-art {
+    left: auto;
+    width: 68%;
+    object-position: right 35%;
+    mask-image: linear-gradient(to right, transparent, black 26%);
+  }
+}
+
 .ws-hero::before {
   content: "";
   position: absolute;

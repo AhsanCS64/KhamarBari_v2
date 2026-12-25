@@ -15,6 +15,7 @@ import SproutLoader from '@/components/common/SproutLoader'
 import EmptyState from '@/components/common/EmptyState'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ProductionReview from '@/components/production/ProductionReview'
+import ProductionAssignments from '@/components/production/ProductionAssignments'
 import ProductionDialog from '@/components/production/ProductionDialog'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
@@ -234,6 +235,7 @@ export default function ProductionPage() {
                     <th className="px-4 py-3 font-semibold">{t('crops.source')}</th>
                     <th className="px-4 py-3 text-right font-semibold">{t('production.quantity')}</th>
                     <th className="px-4 py-3 text-right font-semibold">{a('meatYield')}</th>
+                    {canEdit && <th className="px-4 py-3 font-semibold">{t('ops.recordSplits')}</th>}
                     <th className="px-4 py-3 font-semibold">{t('production.session')}</th>
                     <th className="px-4 py-3 font-semibold">{t('production.recorder')}</th>
                     <th className="px-4 py-3"></th>
@@ -246,7 +248,10 @@ export default function ProductionPage() {
                     const sess = SESSIONS.find((s) => s.id === r.session)
                     return (
                       <tr key={r.id} className="border-t border-forest-50 hover:bg-sage/20">
-                        <td data-label={a('date')} className="px-4 py-3 text-forest-700/80 whitespace-nowrap">{r.date}</td>
+                        <td data-label={a('date')} className="px-4 py-3 text-forest-700/80 whitespace-nowrap">
+                          {r.date}
+                          {r.allocation && <small className="block text-forest-700">#{r.id.slice(-6).toUpperCase()}</small>}
+                        </td>
                         <td data-label={a('type')} className="px-4 py-3">
                           <span className="inline-flex items-center gap-1.5 text-xs">
                             <span className="h-6 w-6 rounded-lg flex items-center justify-center" style={{ background: `${p?.color}15` }}>
@@ -275,6 +280,9 @@ export default function ProductionPage() {
                             </span>
                           ) : <span className="text-forest-700/40">—</span>}
                         </td>
+                        {canEdit && <td data-label={t('ops.recordSplits')} className="col-span-2 px-4 py-3">
+                          <ProductionAssignments record={r} fmt={fmt} />
+                        </td>}
                         <td data-label={a('session')} className="px-4 py-3 text-xs text-forest-700/60">{sess ? label(sess) : '—'}</td>
                         <td data-label={a('recorder')} className="px-4 py-3 text-xs text-forest-700/60">{r.recorder || '—'}</td>
                         <td className="px-4 py-3 text-right">

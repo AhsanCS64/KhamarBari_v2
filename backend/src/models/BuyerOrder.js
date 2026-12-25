@@ -6,6 +6,7 @@ const item = new mongoose.Schema({
   cropName: String,
   unit: { type: String, required: true },
   quantity: { type: Number, required: true },
+  assigned: { type: Number, min: 0, default: 0 },
   unitPrice: { type: Number, required: true },
 })
 const schema = new mongoose.Schema({
@@ -25,7 +26,10 @@ const schema = new mongoose.Schema({
   history: [{
     _id: false, action: String, actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     actorName: String, at: { type: Date, default: Date.now },
+    product: String, cropKey: String, previous: Number, assigned: Number,
+    productionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Production' },
   }],
 }, { timestamps: true })
 schema.index({ farmId: 1, branchId: 1, status: 1, readyBy: 1, _id: 1 })
+schema.index({ farmId: 1, 'history.productionId': 1 })
 export const BuyerOrder = mongoose.model('BuyerOrder', schema)

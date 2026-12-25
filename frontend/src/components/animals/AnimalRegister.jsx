@@ -1,113 +1,153 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Pencil, Tag } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { searchAnimals, updateAnimal } from '@/services/animalsService'
+import { ChevronLeft, ChevronRight, HeartPulse, MapPin, Plus, Search, Tag } from 'lucide-react'
+import { searchAnimals } from '@/services/animalsService'
 import { useAuthStore } from '@/store/authStore'
+import AnimalProfile from './AnimalProfile'
+import AnimalPortrait from './AnimalPortrait'
+import { animalLabel, healthStates } from './animalLabels'
+import './AnimalRegister.css'
 
-const pageSize = 12
-const healthStates = ['healthy', 'watch', 'treatment', 'quarantine']
-export function animalLabel(t, group, key) {
-  const name = key.charAt(0).toUpperCase() + key.slice(1)
-  return t('animalsPage.' + group + name, { defaultValue: name })
+// Leave room for older photos that were saved without a thumbnail.
+const pageSize = 8
+const initialFilters = { page: 1, health: 'all', enclosureId: 'all', search: '' }
+
+function AnimalCard({ animal, habitat, branch, onOpen, onProfile }) {
+  const { t } = useTranslation()
+  const health = animal.health || 'healthy'
+  return <article className="animal-card">
+    <div className="animal-card-top">
+      <span className="animal-card-tag"><Tag size={13} aria-hidden="true" />{animal.tag}</span>
+      <span className="animal-health" data-health={health}>
+        <HeartPulse size={14} aria-hidden="true" />{animalLabel(t, 'health', health)}
+      </span>
+    </div>
+    <div className="animal-card-identity">
+      <AnimalPortrait animal={animal} photo={animal.photo} />
+      <div>
+        <h3>{animal.name || animalLabel(t, 'species', animal.species)}</h3>
+        <p>{[animal.name && animalLabel(t, 'species', animal.species), animal.breed].filter(Boolean).join(' · ')}</p>
+      </div>
+    </div>
+    <div className="animal-card-location">
+      <MapPin size={16} aria-hidden="true" />
+      <div>
+        {habitat ? <button type="button" onClick={() => onOpen(habitat)}>{habitat.name}</button>
+          : <span>{t('animalsPage.noEnclosure')}</span>}
+        {branch && <small>{branch}</small>}
+      </div>
+    </div>
+    <button type="button" className="animal-register-button animal-card-action" aria-haspopup="dialog"
+      aria-label={t('animalsPage.openProfileFor', { tag: animal.tag })} onClick={onProfile}>
+      {t('animalsPage.openProfile')}<ChevronRight size={16} aria-hidden="true" />
+    </button>
+  </article>
 }
 
-function EditTag({ animal, close, refresh }) {
-  const { t } = useTranslation()
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  async function save(event) {
-    event.preventDefault()
-    if (saving) return
-    const patch = Object.fromEntries(new FormData(event.currentTarget))
-    setSaving(true)
-    const result = await updateAnimal(animal.id, patch)
-    setSaving(false)
-    if (result.error) return setError(result.error)
-    refresh()
-    close()
-  }
-  return <Dialog open onOpenChange={open => { if (!saving && !open) close() }}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{t('animalsPage.editTag')} · {animal.tag}</DialogTitle></DialogHeader>
-      <form className="animal-edit" onSubmit={save}>
-        {['name', 'breed'].map(key => <label key={key}>{t('animalsPage.' + key)}
-          <input name={key} defaultValue={animal[key]} maxLength={120} />
-        </label>)}
-        <label>{t('animalsPage.tableHealth')}
-          <select name="health" defaultValue={animal.health}>
-            {healthStates.map(key => <option key={key} value={key}>{animalLabel(t, 'health', key)}</option>)}
-          </select>
-        </label>
-        {error && <p role="alert" className="text-red-700">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" disabled={saving} onClick={close}>{t('common.cancel')}</Button>
-          <Button disabled={saving}>{t('common.save')}</Button>
-        </div>
-      </form>
-    </DialogContent>
-  </Dialog>
-}
-
-export default function AnimalRegister({ branchId, habitats, branches, onOpen, canEdit, refresh }) {
-  const { t } = useTranslation()
+export default function AnimalRegister({ branchId, habitats, branches, onOpen, onAdd, canEdit, refresh }) {
+  const { t, i18n } = useTranslation()
+  const a = (key, options) => t('animalsPage.' + key, options)
+  const number = value => value.toLocaleString(i18n.language)
   const user = useAuthStore(state => state.user)
   const [text, setText] = useState('')
-  const [filters, setFilters] = useState({ page: 1, health: 'all', enclosureId: 'all', search: '' })
-  const [editing, setEditing] = useState(null)
+  const [filters, setFilters] = useState(initialFilters)
+  const [selected, setSelected] = useState(null)
+  const trigger = useRef(null)
+  const searchInput = useRef(null)
   useEffect(() => {
-    const timer = setTimeout(() => setFilters(old => ({ ...old, search: text.trim(), page: 1 })), 250)
+    const timer = setTimeout(() => {
+      const search = text.trim()
+      setFilters(old => search === old.search ? old : { ...old, search, page: 1 })
+    }, 250)
     return () => clearTimeout(timer)
   }, [text])
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ['animal-search', user.farmId, user.id, 'register', branchId, filters],
-    queryFn: ({ signal }) => searchAnimals({ ...filters, branchId, limit: pageSize }, signal),
+    queryFn: ({ signal }) => searchAnimals({ ...filters, branchId, limit: pageSize, includePortrait: true }, signal),
   })
   const pages = Math.max(1, Math.ceil((data?.total || 0) / pageSize))
   useEffect(() => {
     if (data && filters.page > pages) setFilters(old => ({ ...old, page: pages }))
   }, [data, filters.page, pages])
-  const byId = new Map(habitats.map(e => [e.id, e]))
-  const branchNames = new Map(branches.map(b => [b.id, b.name]))
-  return <section className="animal-panel">
-    <div className="animal-tools">
-      <input type="search" value={text} maxLength={120} placeholder={t('animalsPage.findTag')}
-        aria-label={t('animalsPage.findTag')} onChange={e => setText(e.target.value)} />
-      <select aria-label={t('animalsPage.tableHealth')} value={filters.health}
-        onChange={e => setFilters({ ...filters, health: e.target.value, page: 1 })}>
-        <option value="all">{t('animalsPage.allHealth')}</option>
-        {healthStates.map(key => <option key={key} value={key}>{animalLabel(t, 'health', key)}</option>)}
-      </select>
-      <select aria-label={t('animalsPage.tableEnclosure')} value={filters.enclosureId}
-        onChange={e => setFilters({ ...filters, enclosureId: e.target.value, page: 1 })}>
-        <option value="all">{t('animalsPage.allHabitats')}</option>
-        {habitats.map(e => <option key={e.id} value={e.id}>{e.name} · {branchNames.get(e.branchId)}</option>)}
-      </select>
+  const byId = new Map(habitats.map(row => [row.id, row]))
+  const branchNames = new Map(branches.map(row => [row.id, row.name]))
+  const filtered = text.trim() || filters.health !== 'all' || filters.enclosureId !== 'all'
+
+  function filter(key, value) {
+    setFilters(old => ({ ...old, [key]: value, page: 1 }))
+  }
+
+  return <section className="animal-register" aria-labelledby="animal-register-heading">
+    <header className="animal-register-header">
+      <div>
+        <h2 id="animal-register-heading">{a('register')}</h2>
+        <p role="status">{data && a('matchingAnimals', { count: data.total, n: number(data.total) })}</p>
+      </div>
+      {onAdd && <button type="button" className="animal-register-button animal-register-primary" onClick={onAdd}>
+        <Plus size={18} aria-hidden="true" />{a('addAnimal')}
+      </button>}
+    </header>
+    <div className="animal-register-filters">
+      <label>
+        <span>{a('searchAnimals')}</span>
+        <div className="animal-register-search">
+          <Search size={17} aria-hidden="true" />
+          <input ref={searchInput} type="search" value={text} maxLength={120} placeholder={a('findTag')}
+            onChange={event => setText(event.target.value)} />
+        </div>
+      </label>
+      <label><span>{a('tableHealth')}</span>
+        <select value={filters.health} onChange={event => filter('health', event.target.value)}>
+          <option value="all">{a('allHealth')}</option>
+          {healthStates.map(key => <option key={key} value={key}>{animalLabel(t, 'health', key)}</option>)}
+        </select>
+      </label>
+      <label><span>{a('tableEnclosure')}</span>
+        <select value={filters.enclosureId} onChange={event => filter('enclosureId', event.target.value)}>
+          <option value="all">{a('allHabitats')}</option>
+          {habitats.map(row => <option key={row.id} value={row.id}>
+            {[row.name, branchNames.get(row.branchId)].filter(Boolean).join(' · ')}
+          </option>)}
+        </select>
+      </label>
     </div>
-    {error ? <p role="alert">{error.message} <Button onClick={() => refetch()}>{t('overview.retry')}</Button></p>
-      : isPending ? <p role="status">{t('common.loading')}</p> : <>
-        <p className="animal-caption" role="status">{t('animalsPage.register')} · {data.total}</p>
-        {data.total === 0 && <p>{t('animalsPage.noTags')}</p>}
-        {data.animals.map(animal => {
-          const habitat = byId.get(animal.enclosureId)
-          return <div key={animal.id} className="animal-row">
-            <div><strong><Tag size={15} />{animal.tag}</strong>{animal.name}</div>
-            <div>{animalLabel(t, 'species', animal.species)}<small>{animal.breed}</small></div>
-            <div>{habitat && <button onClick={() => onOpen(habitat)}>{habitat.name}</button>}
-              <small>{branchNames.get(animal.branchId) || '—'}</small></div>
-            <span className={animal.health === 'healthy' ? 'text-forest-600' : 'text-amber-800'}>{animalLabel(t, 'health', animal.health || 'healthy')}</span>
-            {canEdit && <button className="animal-edit-button" aria-label={t('animalsPage.editTag') + ' ' + animal.tag}
-              onClick={() => setEditing(animal)}><Pencil size={16} /></button>}
-          </div>
-        })}
-        {pages > 1 && <div className="mt-4 flex items-center justify-center gap-3">
-          <Button variant="outline" disabled={filters.page === 1} onClick={() => setFilters({ ...filters, page: filters.page - 1 })}>{t('common.prev')}</Button>
-          {filters.page} / {pages}
-          <Button variant="outline" disabled={filters.page >= pages} onClick={() => setFilters({ ...filters, page: filters.page + 1 })}>{t('common.next')}</Button>
-        </div>}
-      </>}
-    {editing && <EditTag animal={editing} close={() => setEditing(null)} refresh={refresh} />}
+    {error ? <div className="animal-register-empty" role="alert">
+      <p>{error.message}</p>
+      <button type="button" className="animal-register-button" onClick={() => refetch()}>{t('overview.retry')}</button>
+    </div> : isPending ? <p className="animal-register-empty" role="status">{t('common.loading')}</p>
+      : data.total === 0 ? <div className="animal-register-empty">
+        <Tag size={25} aria-hidden="true" />
+        <p>{a(filtered ? 'noMatchingTags' : 'noTags')}</p>
+        {filtered && <button type="button" className="animal-register-button" onClick={() => {
+          setText('')
+          setFilters(initialFilters)
+          searchInput.current?.focus()
+        }}>{a('reset')}</button>}
+      </div> : <div className="animal-card-grid">
+        {data.animals.map(animal => <AnimalCard key={animal.id} animal={animal} habitat={byId.get(animal.enclosureId)}
+          branch={branchNames.get(animal.branchId)} onOpen={onOpen} onProfile={event => {
+            trigger.current = event.currentTarget
+            setSelected(animal)
+          }} />)}
+      </div>}
+    {pages > 1 && <nav className="animal-register-pagination" aria-label={a('register')}>
+      <button type="button" className="animal-register-button" disabled={filters.page <= 1}
+        onClick={() => setFilters({ ...filters, page: filters.page - 1 })}>
+        <ChevronLeft size={16} aria-hidden="true" />{t('common.prev')}
+      </button>
+      <span>{number(filters.page)} / {number(pages)}</span>
+      <button type="button" className="animal-register-button" disabled={filters.page >= pages}
+        onClick={() => setFilters({ ...filters, page: filters.page + 1 })}>
+        {t('common.next')}<ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </nav>}
+    {selected && <AnimalProfile key={selected.id} entry={selected} canEdit={canEdit}
+      habitat={byId.get(selected.enclosureId)} branch={branchNames.get(selected.branchId)}
+      onClose={() => setSelected(null)} onCloseAutoFocus={event => {
+        event.preventDefault()
+        const target = trigger.current?.isConnected ? trigger.current : searchInput.current
+        target?.focus()
+      }} onSaved={refresh} />}
   </section>
 }

@@ -160,7 +160,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
   const editingBack = editing && editing.itemType === itemType && (editing.branchId || '') === currentBranchId &&
     (itemType !== 'harvest' || (editing.cropKey ?? null) === selectedCropKey)
     ? Number(editing.quantity || 0) : 0
-  const effectiveAvailable = currentStock ? Math.max(0, currentStock.produced - currentStock.sold + editingBack) : null
+  const effectiveAvailable = currentStock ? currentStock.available + editingBack : null
 
   // Filter enclosures by branch
   const filteredEnclosures = enclosures.filter((e) => {
@@ -470,6 +470,7 @@ export default function SaleDialog({ open, onOpenChange, editing, onSaved }) {
                   {stockLoading && <span className="ml-1 opacity-60">(loading…)</span>}
                   <div className="mt-0.5 opacity-80">
                     {sourceAvailable == null && t('sales.stockSummary', { produced: currentStock.produced.toLocaleString(), sold: currentStock.sold.toLocaleString() })}
+                    {sourceAvailable == null && currentStock.reserved > 0 && ' · ' + t('sales.reservedStock', { amount: currentStock.reserved.toLocaleString() })}
                     {sourceAvailable != null && isOver && t('sales.sourceLimit')}
                     {qtyVal > 0 && !isOver && (
                       <span>{sourceAvailable == null && ' · '}{t('sales.remainingStock')} <strong>{Math.max(0, available - qtyVal).toLocaleString()}</strong></span>

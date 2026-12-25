@@ -2,9 +2,9 @@ import { BuyerOrder } from '../models/BuyerOrder.js'
 import { OutputPlan } from '../models/OutputPlan.js'
 import { CropCycle } from '../models/CropCycle.js'
 import { Production } from '../models/Production.js'
-import { cropStock, productionOutput, productionStock } from './productionStock.js'
+import { cropStock, productionOutput, productionStock, stockKey } from './productionStock.js'
 
-export const stockKey = item => item.product === 'harvest' ? 'crop:' + item.cropKey : item.product
+import { productionLinks, rounded } from './recordAllocations.js'
 const epsilon = 1e-9
 const forecastProducts = ['milk', 'egg', 'fish']
 
@@ -51,44 +51,57 @@ export function projectedSupply(history, plans, today) {
 
 export function allocateOrders(orders, supplies, today) {
   const bins = new Map()
+  const free = new Map()
   for (const supply of supplies) {
     const key = stockKey(supply)
-    if (supply.quantity <= 0 || (!supply.actual && supply.date < today)) continue
+    if (supply.actual) {
+      free.set(key, (free.get(key) ?? 0) + supply.quantity)
+      continue
+    }
+    if (supply.quantity <= 0 || supply.date < today) continue
     if (!bins.has(key)) bins.set(key, [])
     bins.get(key).push({ ...supply, remaining: supply.quantity })
   }
-  for (const stock of bins.values()) stock.sort((a, b) => Number(!!b.actual) - Number(!!a.actual) || a.date.localeCompare(b.date))
+  // Only future supply is shared in deadline order. Recorded stock belongs to
+  // the order it was assigned to, even when another order is due earlier.
+  for (const order of orders) {
+    for (const item of order.items) {
+      const key = stockKey(item)
+      free.set(key, (free.get(key) ?? 0) - assignedQuantity(order, item))
+    }
+  }
+  for (const stock of bins.values()) stock.sort((a, b) => a.date.localeCompare(b.date))
   const sequence = [...orders].sort((a, b) => Number(b.status === 'ready') - Number(a.status === 'ready') ||
     a.readyBy.localeCompare(b.readyBy) || String(a._id).localeCompare(String(b._id)))
 
   return sequence.map(order => {
     const items = order.items.map(item => {
-      let needed = item.quantity
-      let actual = 0
+      const actual = assignedQuantity(order, item)
+      let needed = item.quantity - actual
       let planned = 0
       let projected = 0
       let rate = null
       let batchEstimate = false
-      let byDeadline = 0
-      let last = null
+      let byDeadline = actual
+      let last = actual > 0 ? today : null
       for (const supply of bins.get(stockKey(item)) ?? []) {
-        if (order.status === 'ready' && !supply.actual) continue
+        if (needed <= epsilon) break
         const used = Math.min(needed, supply.remaining)
         if (used <= epsilon) continue
         supply.remaining -= used
         needed -= used
-        if (supply.actual) actual += used
-        else if (supply.projected) {
+        if (supply.projected) {
           projected += used
           rate = supply.rate
           batchEstimate = supply.batchEstimate
         } else planned += used
-        last = supply.actual ? today : supply.date
+        last = supply.date
         if (last <= order.readyBy) byDeadline += used
-        if (needed <= epsilon) break
       }
       return {
-        product: item.product, cropName: item.cropName, unit: item.unit, quantity: item.quantity,
+        sources: [...productionLinks(order, item)].map(([productionId, quantity]) => ({ productionId, quantity })),
+        id: item._id, unassigned: Math.max(0, free.get(stockKey(item))),
+        product: item.product, cropKey: item.cropKey, cropName: item.cropName, unit: item.unit, quantity: item.quantity,
         actual, planned, projected, rate, batchEstimate, missing: needed > epsilon ? needed : 0,
         deadlineGap: order.readyBy >= today && item.quantity - byDeadline > epsilon ? item.quantity - byDeadline : 0,
         estimatedOn: needed <= epsilon ? last : null,
@@ -104,6 +117,10 @@ export function allocateOrders(orders, supplies, today) {
       orderStatus: order.status, estimatedOn, status, items,
     }
   })
+}
+
+function assignedQuantity(order, item) {
+  return order.status === 'ready' ? item.quantity : item.assigned ?? 0
 }
 
 export async function branchForecast(scope, today, includeHistory = true) {
@@ -145,5 +162,23 @@ export async function branchForecast(scope, today, includeHistory = true) {
       ? Math.max(0, plan.quantity - (postedToday.get(plan.product) ?? 0)) : plan.quantity })),
   ]
   if (forecast) supplies.push(...projectedSupply(history, plans, today))
-  return { orders: allocateOrders(orders, supplies, today), plans }
+  const rows = allocateOrders(orders, supplies, today)
+  const items = rows.flatMap(row => row.items)
+  const ids = [...new Set(items.flatMap(item => item.sources.map(source => source.productionId)))]
+  const records = ids.length ? await Production.find({ ...scope, _id: { $in: ids } }, sourceFields).lean() : []
+  const names = new Map(records.map(record => [String(record._id), sourceInfo(record)]))
+  for (const item of items) {
+    for (const source of item.sources) Object.assign(source, names.get(source.productionId))
+    item.pooled = rounded(item.actual - item.sources.reduce((total, source) => total + source.quantity, 0))
+  }
+  return { orders: rows, plans }
+}
+
+export const sourceFields = 'date enclosureName cropFieldName animalName session'
+
+export function sourceInfo(record) {
+  return {
+    productionId: String(record._id), date: record.date, session: record.session,
+    source: [record.cropFieldName || record.enclosureName, record.animalName].filter(Boolean).join(' · '),
+  }
 }

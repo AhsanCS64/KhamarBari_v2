@@ -12,8 +12,9 @@ import AnimalSearch from '@/components/animals/AnimalSearch'
 import { PRODUCTION_TYPES, SESSIONS, QUALITY_GRADES } from '@/lib/productionTypes'
 import { SALE_ITEM_TYPES } from '@/lib/saleOptions'
 import { farmDate } from '@/lib/farmDates'
-import { companyWide } from '@/lib/access'
-import { apiFetch } from '@/lib/api'
+import { canPlanOutput, companyWide } from '@/lib/access'
+import { apiFetch, queryString } from '@/lib/api'
+import { orderName, orderProducts } from '@/lib/orderOptions'
 import { useAuthStore } from '@/store/authStore'
 import { useAppStore } from '@/store/appStore'
 import { listBranches } from '@/services/branchService'
@@ -49,6 +50,8 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
   const dashboardBranch = useAppStore(s => s.selectedBranchId)
   const queryClient = useQueryClient()
   const [serverError, setServerError] = useState('')
+  const [splitting, setSplitting] = useState(false)
+  const [splits, setSplits] = useState({})
   const [animal, setAnimal] = useState(() => editing?.animalId ? {
     id: editing.animalId, tag: editing.animalName, meatType: editing.meatType,
   } : null)
@@ -67,7 +70,7 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
       harvestedHeads: editing?.harvestedHeads ?? '',
     },
   })
-  const { type, branchId, enclosureId, quantity } = watch()
+  const { type, branchId, enclosureId, quantity, meatYieldKg } = watch()
   const config = PRODUCTION_TYPES.find(row => row.id === type)
   const unit = editing?.type === type && Number(quantity) === editing.quantity ? editing.unit : config?.unit
   const branches = useQuery({
@@ -100,8 +103,35 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
   const stockLabel = SALE_ITEM_TYPES.find(item => item.id === category)?.label
   const aquaticHarvest = type === 'harvest' && Boolean(enclosureId || animal)
   const legacyHarvest = editing?.type === 'harvest' && !editing.enclosureId && !editing.animalId
+  const product = type === 'slaughter' ? category : aquaticHarvest ? 'fish' : type
+  const canSplit = !editing && canPlanOutput(user) && branchId && (animal || habitat) && orderProducts[product]
+  const produced = Number(type === 'slaughter' ? meatYieldKg : quantity) || 0
+  const tracker = useQuery({
+    queryKey: ['order-tracker', user.id, branchId, false],
+    queryFn: ({ signal }) => apiFetch('/orders/tracker' + queryString({ branchId, forecast: 'plans' }), { signal }),
+    enabled: Boolean(canSplit && splitting),
+    refetchOnMount: 'always',
+  })
+  const targets = (tracker.data?.orders || []).flatMap(order => {
+    if (order.orderStatus === 'ready' || order.branchId !== branchId) return []
+    const line = order.items.find(item => item.product === product && item.quantity > item.actual)
+    return line ? [{ order, line, remaining: Number((line.quantity - line.actual).toPrecision(14)) }] : []
+  })
+  const assignments = canSplit && splitting ? targets.map(({ order, line }) => ({
+    orderId: order.id, itemId: line.id, quantity: Number(splits[line.id]),
+  })).filter(split => split.quantity > 0) : []
+  const assigned = assignments.reduce((sum, split) => sum + split.quantity, 0)
+  const stale = splitting && Object.keys(splits).some(id => Number(splits[id]) > 0 && !targets.some(({ line }) => line.id === id))
+  const splitError = stale ? t('ops.splitChanged') : assigned - produced > 1e-9 ? t('ops.splitExceeded') : ''
+  const formatAmount = value => value.toLocaleString(i18n.language, { maximumFractionDigits: 6 }) + ' ' + orderProducts[product]
+
+  function resetSplit() {
+    setSplitting(false)
+    setSplits({})
+  }
 
   function chooseAnimal(next) {
+    resetSplit()
     setServerError('')
     setAnimal(next)
     if (next) {
@@ -114,6 +144,7 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
 
   async function submit(values) {
     setServerError('')
+    if (splitError) return
     const amount = Number(values.quantity)
     const yieldKg = Number(values.meatYieldKg)
     const harvestedHeads = aquaticHarvest ? Number(values.harvestedHeads) : 0
@@ -135,6 +166,7 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
       quality: config?.hasSession ? values.quality : '',
       meatYieldKg: type === 'slaughter' && yieldKg > 0 ? yieldKg : null,
       harvestedHeads: harvestedHeads || null,
+      ...(assignments.length && { assignments }),
     }
     if (editing && Number(editing.quantity) === amount) delete payload.quantity
     onSaving(true)
@@ -142,7 +174,12 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
       const result = submissionOnly
         ? await apiFetch('/production/submissions', { method: 'POST', body: JSON.stringify(payload) }).then(() => ({ error: null }))
         : editing ? await updateProduction(editing.id, payload) : await createProduction(payload)
-      if (result.error) return setServerError(result.error)
+      if (result.error) {
+        if (assignments.length) tracker.refetch()
+        return setServerError(result.error)
+      }
+      queryClient.invalidateQueries({ queryKey: ['buyer-orders'] })
+      queryClient.invalidateQueries({ queryKey: ['daily-brief'] })
       queryClient.invalidateQueries({ queryKey: ['production-records', farmId] })
       queryClient.invalidateQueries({ queryKey: ['order-tracker'] })
       queryClient.invalidateQueries({ queryKey: ['animal-search', farmId] })
@@ -165,6 +202,7 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
         <Label>{t('production.type')}
           <select className={selectClass} value={type} onChange={event => {
             const next = event.target.value
+            resetSplit()
             setServerError('')
             setAnimal(null)
             setValue('type', next)
@@ -244,11 +282,42 @@ function ProductionForm({ editing, defaultType, defaultEnclosure, onSaving, onCa
           {QUALITY_GRADES.map(grade => <option key={grade} value={grade}>{grade.toUpperCase()}</option>)}
         </select>
       </Label>}
+      {canSplit && <section className="space-y-3 rounded-xl border border-forest-100 bg-sage/30 p-3 text-sm text-forest-900">
+        <label className="flex cursor-pointer items-center gap-2 font-semibold">
+          <input type="checkbox" className="size-4 accent-forest" checked={splitting}
+            onChange={event => event.target.checked ? setSplitting(true) : resetSplit()} />
+          {t('ops.splitProduction', { product: orderName(t, product) })}
+        </label>
+        {splitting && <>
+          {tracker.isPending && <p role="status">{t('common.loading')}</p>}
+          {tracker.error && <p role="alert">{tracker.error.message}{' '}
+            <button type="button" className="underline" onClick={() => tracker.refetch()}>{t('overview.retry')}</button>
+          </p>}
+          {tracker.isSuccess && !targets.length && <p>{t('ops.noSplitOrders')}</p>}
+          {targets.length > 0 && <div className="max-h-60 divide-y divide-forest-100 overflow-y-auto rounded-lg bg-white px-3">
+            {targets.map(({ order, line, remaining }) => <label key={line.id}
+              className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 py-3">
+              <span className="break-words">
+                <strong>{order.reference} · {order.buyer}</strong>
+                <span className="block text-xs text-forest-700">{t('ops.readyBy')} {order.readyBy} · {t('ops.splitRemaining', { amount: formatAmount(remaining) })}</span>
+              </span>
+              <Input type="number" min="0" max={remaining} step={product === 'egg' ? 1 : 'any'}
+                placeholder="0" value={splits[line.id] ?? ''}
+                onChange={event => setSplits({ ...splits, [line.id]: event.target.value })} />
+            </label>)}
+          </div>}
+          <div role="status" className="flex flex-wrap justify-between gap-2 font-semibold">
+            <span>{t('ops.quantityAvailable', { actual: assigned.toLocaleString(i18n.language), required: produced.toLocaleString(i18n.language), unit: orderProducts[product] })}</span>
+            <span>{t('ops.splitLeft', { amount: formatAmount(Math.max(0, produced - assigned)) })}</span>
+          </div>
+          {splitError && <p role="alert" className="text-red-800">{splitError}</p>}
+        </>}
+      </section>}
       <Label className="block">{t('production.recorder')}<Input className="mt-1.5" {...register('recorder')} /></Label>
       <Label className="block">{t('production.notes')}<Textarea className="mt-1.5" rows={2} {...register('notes')} /></Label>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={isSubmitting} onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button type="submit" disabled={isSubmitting}>{isSubmitting ? t('common.loading') : editing ? t('common.save') : t('production.add')}</Button>
+        <Button type="submit" disabled={isSubmitting || Boolean(splitError)}>{isSubmitting ? t('common.loading') : editing ? t('common.save') : t('production.add')}</Button>
       </div>
     </form>
   )
