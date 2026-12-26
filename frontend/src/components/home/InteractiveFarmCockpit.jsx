@@ -3,8 +3,9 @@ import { motion, useMotionValue, useSpring, useTransform, AnimatePresence } from
 import {
   Tractor, Egg, LineChart, Bell, ArrowUpRight, CheckCircle2,
   Sparkles, Droplets, HeartPulse, ShieldCheck, ChevronRight,
-  TrendingUp, Leaf, Plus
+  TrendingUp, Plus
 } from 'lucide-react'
+import farmMark from '@/assets/farm-mark.webp'
 
 const DOMAINS = {
   dairy: {
@@ -184,9 +185,7 @@ export default function InteractiveFarmCockpit() {
         {/* Cockpit Top Chrome Header */}
         <div className="flex items-center justify-between border-b border-forest-100/70 bg-[#fbfdf9] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 text-white shadow-sm shadow-emerald-500/30">
-              <Leaf className="h-4 w-4" />
-            </span>
+            <img src={farmMark} alt="" width="33" height="44" />
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-bold text-forest-950 tracking-tight">KhamarBari</span>

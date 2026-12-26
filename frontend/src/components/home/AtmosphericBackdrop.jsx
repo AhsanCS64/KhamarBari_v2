@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { Leaf } from 'lucide-react'
+import farmMark from '@/assets/farm-mark.webp'
 
 // ─── Scene geometry ─────────────────────────────────────────────────────────
 const VB_W = 1440
@@ -547,9 +548,9 @@ function FarmBillboard({ x, y, mood }) {
       <path d="M-25 -8 V8 M25 -8 V8" stroke={night ? '#6d8180' : '#745536'} strokeWidth="3" />
       <rect x="-43" y="-47" width="86" height="40" rx="3" fill={night ? '#d9e8dc' : '#fff8df'} stroke={night ? '#9ebbb4' : '#d3b878'} strokeWidth="2" />
       <rect x="-39" y="-43" width="78" height="32" rx="2" fill={night ? '#eaf2e8' : '#fffdf0'} />
-      <image href="/sprout.svg" x="-10" y="-41" width="20" height="20" preserveAspectRatio="xMidYMid meet" />
-      <text x="0" y="-15" textAnchor="middle" fill={night ? '#234d42' : '#17512f'} fontSize="7" fontWeight="700" letterSpacing=".4">
-        Khamar Bari
+      <image href={farmMark} x="-36" y="-41" width="21" height="28" />
+      <text x="11" y="-24" textAnchor="middle" fill={night ? '#234d42' : '#17512f'} fontSize="8" fontWeight="700">
+        KhamarBari
       </text>
       <path d="M-26 8 H-20 M20 8 H26" stroke={night ? '#6d8180' : '#745536'} strokeWidth="2" strokeLinecap="round" />
     </g>

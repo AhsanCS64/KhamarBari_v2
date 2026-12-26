@@ -2,7 +2,8 @@ import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { ArrowRight, Sparkles, Leaf, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowRight, Sparkles, ShieldCheck, Sun } from 'lucide-react'
+import farmMark from '@/assets/farm-mark.webp'
 
 export default function JoyfulCtaBanner() {
   const { t } = useTranslation()
@@ -15,13 +16,13 @@ export default function JoyfulCtaBanner() {
           <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-yellow-300/20 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-fresh-400/25 blur-3xl" />
 
-          {/* Floating animated sprout */}
+          {/* Floating farm emblem */}
           <motion.div
-            className="inline-flex items-center justify-center h-16 w-16 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 mb-6 shadow-inner"
+            className="inline-flex items-center justify-center h-20 w-20 rounded-2xl bg-[#fffbea] mb-6"
             animate={{ y: [0, -8, 0], rotate: [0, -4, 4, 0] }}
             transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
           >
-            <img src="/sprout.svg" alt="" className="h-10 w-10 brightness-0 invert" />
+            <img src={farmMark} alt="" width="48" height="64" />
           </motion.div>
 
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white max-w-2xl mx-auto leading-tight">

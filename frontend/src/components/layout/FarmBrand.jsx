@@ -4,8 +4,8 @@ import './public-brand.css'
 
 export default function FarmBrand() {
   return (
-    <Link to="/" className="farm-brand">
-      <img src={mark} width="38" height="38" alt="" />
+    <Link to="/" className="public-brand">
+      <img src={mark} width="42" height="56" alt="" />
       <span>KhamarBari</span>
     </Link>
   )

@@ -33,13 +33,13 @@
 .account-brand {
   background: #faf9f1;
   border: 1px solid #ffffffb0;
-  padding: 7px 16px 7px 9px;
+  padding: 5px 19px 5px 13px;
   border-radius: 999px;
   box-shadow: 0 5px 28px #091c2520;
 }
 
-.account-brand .farm-brand { display: flex; font-size: 1.24rem; }
-.account-brand .farm-brand img { width: 33px; height: 33px; }
+.account-brand .public-brand { display: flex; }
+.account-brand .public-brand img { height: 48px; }
 .account-nav { display: flex; align-items: center; gap: 10px; }
 .account-home,
 .account-nav button {
@@ -358,7 +358,6 @@ a.account-submit { justify-content: center; }
   .account-page, .account-page.account-wide { display: block; background: var(--account-paper); }
   .account-header { position: relative; min-height: 68px; padding: 8px var(--account-gutter); }
   .account-brand { border: 0; background: transparent; padding: 0; box-shadow: none; }
-  .account-brand .farm-brand { font-size: 1.15rem; }
   .account-home, .account-nav button { padding-inline: 10px; }
   .account-photo { position: relative; height: clamp(116px, 20vw, 170px); min-height: 0; }
   .account-photo img { object-position: 50% 40%; }
@@ -388,6 +387,7 @@ a.account-submit { justify-content: center; }
 
 @media (max-width: 480px) {
   .account-page { --account-gutter: 20px; }
+  .account-header { gap: 8px; }
   .account-nav { gap: 6px; }
   .account-home { width: 44px; padding-inline: 0; }
   .account-home span { display: none; }

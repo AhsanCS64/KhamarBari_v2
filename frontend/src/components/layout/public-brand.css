@@ -1,5 +1,5 @@
-.farm-brand { display: inline-flex; align-items: center; gap: .48rem; width: fit-content; color: #203e2c; font-size: 1.35rem; letter-spacing: -.055em; font-weight: 700; line-height: 1; }
-.farm-brand img { object-fit: contain; flex: none; }
+.public-brand { display: inline-flex; align-items: center; gap: .6rem; flex: none; color: #153e2b; font-size: 1.45rem; letter-spacing: -.04em; font-weight: 700; line-height: 1; }
+.public-brand img { width: auto; height: 56px; flex: none; }
 .public-bar, .public-footer { background: #fbfaf5; color: #273e2c; }
 .public-bar { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid #e1e3d8; }
 .public-bar-inner, .footer-inner { width: min(1320px, 92%); margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -16,6 +16,8 @@
 .footer-inner { padding-block: 2rem; }
 .footer-inner small { color: #596553; }
 @media(max-width: 960px) {
+ .public-brand { font-size: 1.3rem; gap: .45rem; }
+ .public-brand img { height: 48px; }
  .public-bar-inner { min-height: 64px; gap: .5rem; }
  .public-menu { display: grid; place-items: center; width: 40px; height: 40px; }
  .public-links, .public-actions > a { display: none; }
@@ -24,4 +26,7 @@
  .public-mobile a { padding: .7rem; }
  .footer-inner { flex-wrap: wrap; }
  .footer-links { flex-wrap: wrap; }
+}
+@media(max-width: 360px) {
+ .public-brand { font-size: 1.15rem; }
 }

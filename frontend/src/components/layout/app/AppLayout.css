@@ -47,12 +47,11 @@
 .farm-brand-row { display: flex; align-items: center; justify-content: space-between; flex: none; min-height: 82px; padding: 0 17px; border-bottom: 1px solid #c4dea321; }
 .farm-brand { min-width: 0; display: inline-flex; align-items: center; gap: 11px; border-radius: 10px; color: #f7faef; }
 .farm-brand-mark {
-  flex: none; display: grid; place-items: center; width: 43px; height: 43px; overflow: hidden;
-  border-radius: 13px; border: 1px solid #eefccaa6;
-  background: linear-gradient(145deg, #effbc3, #bee383);
-  box-shadow: 0 3px 14px #081c1b4d, inset 0 1px 0 #fff6;
+  flex: none; width: 56px; height: 60px; padding: 4px; object-fit: contain;
+  border-radius: 15px; background: #fffbea;
+  box-shadow: 0 3px 14px #081c1b4d;
 }
-.farm-brand-mark img { width: 39px; height: 39px; object-fit: contain; }
+[data-collapsed="true"] .farm-brand-mark { width: 46px; padding-inline: 3px; }
 .farm-brand-words { min-width: 0; overflow: hidden; }
 .farm-brand-words strong {
   display: block; font: 600 clamp(19px, 1.5vw, 22px)/1.15 var(--display); letter-spacing: -.045em;
@@ -163,6 +162,7 @@
 @media (max-height: 790px) { .farm-rail-landscape { opacity: .42; } }
 @media (max-height: 650px) {
   .farm-brand-row { min-height: 60px; }
+  .farm-brand-mark { width: 48px; height: 52px; }
   .farm-brand-words small { -webkit-line-clamp: 1; }
   .farm-rail-handle { top: 12px; }
   .farm-nav { padding-block: 8px; }
