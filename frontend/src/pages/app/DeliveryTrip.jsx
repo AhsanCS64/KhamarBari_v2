@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Check, Clock3, MapPin, Navigation, Phone, Route, Save, Send, Truck, Undo2, UserRound } from 'lucide-react'
@@ -53,6 +53,7 @@ export default function DeliveryTrip({ order, branch, demo, submit, busy, error,
   const [picking, setPicking] = useState(stops.pickup ? 'dropoff' : 'pickup')
   const [focus, setFocus] = useState(() => !stops.pickup && !stops.dropoff && districtFor(branch?.location))
   const [minutes, setMinutes] = useState(trip.minutes || '')
+  const [edited, setEdited] = useState(false)
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
   const pickup = useMemo(() => parsePin(stops.pickup), [stops.pickup])
@@ -66,11 +67,17 @@ export default function DeliveryTrip({ order, branch, demo, submit, busy, error,
   const sample = demo && key === sampleKey
   const route = sample ? sampleRoute : preview.data
   const km = route?.km ?? (valid && L.latLng(pickup).distanceTo(dropoff) / 1000)
-  const formatTime = value => new Date(value).toLocaleTimeString(i18n.language, { timeZone: FARM_TIME_ZONE, hour: 'numeric', minute: '2-digit' })
+  const formatTime = value => new Date(value).toLocaleString(i18n.language, { timeZone: FARM_TIME_ZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
   const eta = Date.parse(trip.dispatchedAt) + trip.minutes * 60000
+  const active = useRef(false)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
   const position = stage === 'road' ? trip.lastPosition : null
 
   const pick = useCallback((kind, pin) => {
+    setEdited(true)
     setStops(old => ({ ...old, [kind]: coordinates(pin) }))
     if (kind === 'pickup' && !dropoff) setPicking('dropoff')
   }, [dropoff])
@@ -98,6 +105,7 @@ export default function DeliveryTrip({ order, branch, demo, submit, busy, error,
     if (!navigator.geolocation) return failed()
     setLocating(true)
     navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (!active.current) return
       setLocating(false)
       submit({ action: 'position', position: { lat: coords.latitude, lng: coords.longitude } })
     }, failed, { timeout: 12000, enableHighAccuracy: true })
@@ -132,7 +140,7 @@ export default function DeliveryTrip({ order, branch, demo, submit, busy, error,
             </div>
           </button>
           {editing && <input aria-label={t('delivery.' + kind) + ' · ' + t('delivery.coords')} placeholder={t('delivery.coords')}
-            onFocus={() => setPicking(kind)} value={stops[kind]} onChange={e => setStops({ ...stops, [kind]: e.target.value })} />}
+            onFocus={() => setPicking(kind)} value={stops[kind]} onChange={e => { setEdited(true); setStops({ ...stops, [kind]: e.target.value }) }} />}
         </div>)}
       </div>
       {editing && <div className="trip-guide">
@@ -147,15 +155,15 @@ export default function DeliveryTrip({ order, branch, demo, submit, busy, error,
           <Route size={15} />{t(preview.isFetching ? 'common.loading' : 'delivery.preview')}</Button>
         <p>{t(preview.isError ? 'delivery.routeError' : 'delivery.consent')}</p>
       </div>}
-      {editing ? <form onSubmit={save}>
+      {editing ? <form onSubmit={save} onChange={() => setEdited(true)}>
         <div className="trip-fields">
           <label>{t('delivery.driver')}<input name="driver" required maxLength={80} defaultValue={trip.driver} pattern=".*\S.*" /></label>
           <label>{t('delivery.vehicle')}<input name="vehicle" required maxLength={80} defaultValue={trip.vehicle} pattern=".*\S.*" /></label>
-          <label>{t('delivery.phone')}<input name="phone" type="tel" maxLength={25} defaultValue={trip.phone} pattern="[+0-9 ()\-]*" /></label>
+          <label>{t('delivery.phone')}<input name="phone" type="tel" maxLength={25} defaultValue={trip.phone} pattern="[+0-9 \(\)\-]*" /></label>
           <label>{t('delivery.minutes')}<input type="number" min="1" max="4320" required value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
         </div>
         <div className="trip-actions">
-          {valid && route && <button className="trip-link" type="button" onClick={() => setMinutes(route.minutes)}>
+          {valid && route && <button className="trip-link" type="button" onClick={() => { setEdited(true); setMinutes(route.minutes) }}>
             <Clock3 size={14} />{t('delivery.use', { minutes: route.minutes })}</button>}
           <Button variant="outline" value="plan" disabled={!valid || busy}><Save size={15} />{t('delivery.save')}</Button>
           <Button value="dispatch" disabled={!valid || busy}><Send size={15} />{t('delivery.dispatch')}</Button>
@@ -181,7 +189,7 @@ export default function DeliveryTrip({ order, branch, demo, submit, busy, error,
             <Check size={16} />{t('delivery.complete')}</Button>}
         </div>}
       </>}
-      {saved && <Notice>{t('delivery.saved')}</Notice>}
+      {saved && !edited && <Notice>{t('delivery.saved')}</Notice>}
       <Notice error={error || locationError} />
     </div>
   </section>

@@ -1,4 +1,3 @@
-// District centers only position the map. A dispatcher must choose the actual stops.
 export function deliveryStage(order) {
   if (order.status === 'fulfilled') return 'delivered'
   if (order.delivery?.arrivedAt) return 'arrived'

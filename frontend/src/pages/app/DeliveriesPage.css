@@ -37,7 +37,7 @@
 .trip-map-caption, .trip-actions, .trip-summary, .trip-crew, .trip-search, .trip-list p, .trip-queue-title {
   display: flex; align-items: center; gap: 8px;
 }
-.trip-hero h1 { line-height: 1.2; gap: 13px; font-weight: 730; }
+.trip-hero h1 { color: white; line-height: 1.2; gap: 13px; font-weight: 730; }
 .trip-hero h1 svg { color: #ddf89e; }
 .trip-hero p { color: #deeee1; margin-top: 6px; font-size: 14px; }
 .trip-hero button { padding: 11px 15px; border-radius: 11px; background: #e7f8a4; color: #183b29; font-size: 13px; font-weight: 700; }

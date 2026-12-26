@@ -379,12 +379,13 @@ export async function moveOrder(req, res, next) {
       if (action === 'ready' && row.items.some(line => line.assigned !== line.quantity)) {
         reject(409, 'Assign the full quantity of every product in the order tracker before marking this order ready.')
       }
-      if (row.delivery?.dispatchedAt) {
-        if (action === 'cancel') reject(409, 'Return the delivery to the branch before cancelling')
-        if (action === 'fulfill') {
-          if (!row.delivery.arrivedAt || req.body.revision !== row.delivery.revision) reject(409, staleDelivery)
-          row.delivery.deliveredAt = new Date()
-        }
+      if (action === 'cancel' && row.delivery?.dispatchedAt) {
+        reject(409, 'Return the delivery to the branch before cancelling')
+      }
+      // An old confirmation must not turn a returned trip into a direct sale.
+      if (action === 'fulfill' && (req.body.revision !== undefined || row.delivery?.dispatchedAt)) {
+        if (!row.delivery?.arrivedAt || req.body.revision !== row.delivery.revision) reject(409, staleDelivery)
+        row.delivery.deliveredAt = new Date()
       }
       if (action === 'cancel') {
         for (const line of row.items) line.assigned = 0

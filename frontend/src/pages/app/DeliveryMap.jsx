@@ -23,8 +23,9 @@ export default function DeliveryMap({ pickup, dropoff, position, route, picking,
   const [expanded, setExpanded] = useState(false)
 
   function fit() {
+    map.current.invalidateSize({ pan: false })
     const points = [pickup, dropoff, position].filter(Boolean)
-    if (points.length) map.current.fitBounds([...(route?.line || []), ...points], { padding: [46, 52], maxZoom: 15, animate: false })
+    if (points.length) map.current.fitBounds([...(route?.line || []), ...points], { paddingTopLeft: [40, 68], paddingBottomRight: [49, 33], maxZoom: 15, animate: false })
     else map.current.setView(center, 7)
   }
 
@@ -39,7 +40,7 @@ export default function DeliveryMap({ pickup, dropoff, position, route, picking,
       maxZoom: 19,
     }).on('tileload', () => { loaded = true; setFailed(false) })
       .on('tileerror', () => { if (!loaded) setFailed(true) }).addTo(view)
-    const observer = new ResizeObserver(() => view.invalidateSize())
+    const observer = new ResizeObserver(() => view.invalidateSize({ animate: false }))
     observer.observe(element.current)
     return () => { observer.disconnect(); view.remove() }
   }, [])
@@ -62,7 +63,7 @@ export default function DeliveryMap({ pickup, dropoff, position, route, picking,
   }, [pickup, dropoff, route, position, picking, onPick, t])
 
   // Avoid moving the map under the pointer after each edit.
-  useEffect(() => { fit() }, [route, expanded, position])
+  useEffect(() => { fit() }, [route, expanded, position, Boolean(pickup && dropoff)])
   useEffect(() => { if (focus) map.current.setView(focus, 12) }, [focus])
   useEffect(() => {
     if (!expanded) return

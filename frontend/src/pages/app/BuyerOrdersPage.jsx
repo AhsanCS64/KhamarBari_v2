@@ -212,13 +212,13 @@ export default function BuyerOrdersPage() {
                     </Link>
                   </Button>}
                   {!row.delivery?.dispatchedAt && <>
-                  {needsStock ? <Button size="sm" className="rounded-xl" asChild>
-                    <Link to={'/dashboard/tracker?order=' + row.id}><PackageCheck size={16} />{t('ops.assignStock')}</Link>
-                  </Button> : <Button size="sm" className="rounded-xl" disabled={mutation.isPending} onClick={() => {
-                    if (action !== 'fulfill' || window.confirm(t('ops.confirmFulfillment'))) mutation.mutate({ id: row.id, action })
-                  }}>{t('ops.action_' + action)}</Button>}
-                  <Button variant="outline" size="sm" className="rounded-xl border-rose-200 bg-white text-rose-700 hover:bg-rose-50" disabled={mutation.isPending}
-                    onClick={() => window.confirm(t('ops.confirmCancelOrder')) && mutation.mutate({ id: row.id, action: 'cancel' })}>{t('ops.cancelOrder')}</Button>
+                    {needsStock ? <Button size="sm" className="rounded-xl" asChild>
+                      <Link to={'/dashboard/tracker?order=' + row.id}><PackageCheck size={16} />{t('ops.assignStock')}</Link>
+                    </Button> : <Button size="sm" className="rounded-xl" disabled={mutation.isPending} onClick={() => {
+                      if (action !== 'fulfill' || window.confirm(t('ops.confirmFulfillment'))) mutation.mutate({ id: row.id, action })
+                    }}>{t('ops.action_' + action)}</Button>}
+                    <Button variant="outline" size="sm" className="rounded-xl border-rose-200 bg-white text-rose-700 hover:bg-rose-50" disabled={mutation.isPending}
+                      onClick={() => window.confirm(t('ops.confirmCancelOrder')) && mutation.mutate({ id: row.id, action: 'cancel' })}>{t('ops.cancelOrder')}</Button>
                   </>}
                 </div>
               )}

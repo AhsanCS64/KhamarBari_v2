@@ -75,6 +75,7 @@ Many farms in Bangladesh still run on paper ledgers, spreadsheets, and memory. T
 | 📊 **Production Monitoring** | Daily logging of milk, eggs, and other outputs with full historical records |
 | 👷 **Workforce** | Worker profiles and farm-level employee administration |
 | 💰 **Finance & Orders** | Bills, expenses, orders, and transaction records for spending visibility |
+| 🚚 **[Deliveries](docs/deliveries.md)** | Map pickup and drop-off points, dispatch orders, record GPS check-ins and confirm handovers |
 | 🏢 **Multi-Branch** | Branch-specific records with centralized administration |
 | 📈 **Forecasting** | Planning support built on historical production data |
 
@@ -189,6 +190,9 @@ All backend routes are served under the `/api` prefix.
 |---|---|---|
 | `GET` | `/api/health` | Check the API's JSON response without signing in |
 | `POST` | `/api/auth/login` | Authenticate with a contact number and password |
+| `GET` | `/api/orders/deliveries` | List ready orders and the last 50 completed trips for the selected branch scope |
+| `PUT` | `/api/orders/:id/delivery` | Save a plan, dispatch, check in, arrive or return |
+| `POST` | `/api/orders/:id/actions` | Confirm delivery through the existing fulfillment transaction |
 
 Example against the deployed API:
 

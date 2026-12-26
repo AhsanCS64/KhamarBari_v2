@@ -25,7 +25,7 @@ function Queue({ data, demo, selectedId, select, refresh, fetching }) {
   const rows = data.orders.filter(row => !filter || deliveryStage(row) === filter).filter(row =>
     [row.buyer, row.reference, row.deliveryLocation, row.delivery?.driver, branches.get(row.branchId)?.name]
       .some(s => s?.toLowerCase().includes(search.toLowerCase().trim())))
-  const selected = rows.find(row => row.id === selectedId) || rows[0]
+  const selected = selectedId ? rows.find(row => row.id === selectedId) : rows[0]
 
   return <>
     <div className="trip-filters" role="group" aria-label={t('ops.status')}>
@@ -66,7 +66,7 @@ function Queue({ data, demo, selectedId, select, refresh, fetching }) {
         afterUpdate={() => { setFilter(''); select(selected.id) }} />
         : <div className="trip-panel trip-empty"><DeliveryMap />
           <h2>{t(data.orders.length ? 'ops.noMatches' : 'delivery.empty')}</h2>
-          {data.orders.length ? <Button variant="outline" onClick={() => { setFilter(''); setSearch('') }}>{t('ops.clearSearch')}</Button>
+          {data.orders.length ? <Button variant="outline" onClick={() => { setFilter(''); setSearch(''); select('') }}>{t('ops.clearSearch')}</Button>
             : <><p>{t('delivery.emptyHelp')}</p><div>
               <Button asChild><Link to="/dashboard/tracker"><PackageCheck size={16} />{t('sidebar.tracker')}</Link></Button>
             </div></>}
