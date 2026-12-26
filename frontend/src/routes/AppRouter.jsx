@@ -22,6 +22,7 @@ const StaffAccountsPage = lazy(() => import('@/pages/app/StaffAccountsPage'))
 const StaffSetupPage = lazy(() => import('@/pages/auth/StaffSetupPage'))
 const ComplaintsPage = lazy(() => import('@/pages/app/ComplaintsPage'))
 const BuyerOrdersPage = lazy(() => import('@/pages/app/BuyerOrdersPage'))
+const DeliveriesPage = lazy(() => import('@/pages/app/DeliveriesPage'))
 const OrderTrackerPage = lazy(() => import('@/pages/app/OrderTrackerPage'))
 const DashboardPage = lazy(() => import('@/pages/app/DashboardPage'))
 const AnimalsPage = lazy(() => import('@/pages/app/AnimalsPage'))
@@ -84,6 +85,7 @@ const routes = [
       { index: true, element: <WorkspaceHome /> },
       { path: 'staff', element: <ServiceRoute service="staff"><StaffAccountsPage /></ServiceRoute> },
       { path: 'complaints', element: <ServiceRoute service="complaints"><ComplaintsPage /></ServiceRoute> },
+      { path: 'deliveries', element: <ServiceRoute service="orders"><DeliveriesPage /></ServiceRoute> },
       { path: 'orders', element: <ServiceRoute service="orders"><BuyerOrdersPage /></ServiceRoute> },
       { path: 'tracker', element: <ServiceRoute service="tracker"><OrderTrackerPage /></ServiceRoute> },
       { path: 'animals', element: <ServiceRoute service="animals"><AnimalsPage /></ServiceRoute> },

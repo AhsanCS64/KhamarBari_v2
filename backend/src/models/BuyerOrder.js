@@ -9,6 +9,13 @@ const item = new mongoose.Schema({
   assigned: { type: Number, min: 0, default: 0 },
   unitPrice: { type: Number, required: true },
 })
+const pin = new mongoose.Schema({ lat: Number, lng: Number }, { _id: false })
+const delivery = new mongoose.Schema({
+  pickup: pin, dropoff: pin, driver: String, phone: String, vehicle: String, minutes: Number,
+  dispatchedAt: Date, arrivedAt: Date, deliveredAt: Date,
+  lastPosition: pin, positionAt: Date, revision: Number,
+}, { _id: false })
+
 const schema = new mongoose.Schema({
   farmId: { type: mongoose.Schema.Types.ObjectId, ref: 'Farm', required: true },
   branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', required: true },
@@ -16,6 +23,7 @@ const schema = new mongoose.Schema({
   buyer: { type: String, required: true },
   buyerContact: String,
   deliveryLocation: String,
+  delivery,
   orderDate: { type: String, required: true },
   deliveryDate: { type: String, required: true },
   readyBy: { type: String, required: true },

@@ -299,6 +299,69 @@ export async function assignStock(req, res, next) {
   } catch (error) { next(error) }
 }
 
+// Active deliveries stay ready so stock remains reserved until fulfillment posts the sale.
+export async function deliveries(req, res, next) {
+  try {
+    const scope = readScope(req.user, objectId.optional().parse(req.query.branchId))
+    const fields = 'reference branchId buyer buyerContact deliveryLocation deliveryDate readyOn status items delivery'
+    const [active, completed, branches] = await Promise.all([
+      BuyerOrder.find({ ...scope, status: 'ready' }, fields).sort({ deliveryDate: 1, _id: 1 }).lean(),
+      BuyerOrder.find({ ...scope, status: 'fulfilled', 'delivery.deliveredAt': { $exists: true } }, fields)
+        .sort({ 'delivery.deliveredAt': -1 }).limit(50).lean(),
+      Branch.find({ farmId: scope.farmId, ...(scope.branchId && { _id: scope.branchId }) }, 'name location').lean(),
+    ])
+    res.set('Cache-Control', 'private, no-store').json({ orders: [...active, ...completed], branches })
+  } catch (error) { next(error) }
+}
+
+const pin = z.object({ lat: z.number().min(-85).max(85), lng: z.number().min(-180).max(180) })
+const plan = z.object({
+  pickup: pin, dropoff: pin, driver: z.string().trim().min(1).max(80),
+  vehicle: z.string().trim().min(1).max(80), phone: z.string().trim().max(25).regex(/^[+0-9 ()-]*$/),
+  minutes: z.number().int().min(1).max(4320),
+}).refine(p => p.pickup.lat !== p.dropoff.lat || p.pickup.lng !== p.dropoff.lng, 'Choose distinct stops')
+const deliveryInput = z.discriminatedUnion('action', [
+  z.object({ action: z.enum(['plan', 'dispatch']), plan }),
+  z.object({ action: z.literal('position'), position: pin }),
+  z.object({ action: z.enum(['arrive', 'return']) }),
+])
+const staleDelivery = 'Delivery changed. Refresh and try again.'
+
+export async function updateDelivery(req, res, next) {
+  try {
+    const id = objectId.parse(req.params.id)
+    const input = deliveryInput.parse(req.body)
+    const revision = z.number().int().nonnegative().parse(req.body.revision)
+    const order = await writeRecord(async session => {
+      const row = await BuyerOrder.findOne({ ...scoped(req.user), _id: id }).session(session)
+      if (!row) reject(404, 'Order not found')
+      const trip = row.delivery
+      if (row.status !== 'ready' || (trip?.revision ?? 0) !== revision) reject(409, staleDelivery)
+      await orderBranch(row.branchId, req.user, session)
+      if (input.plan) {
+        if (trip?.dispatchedAt) reject(409, staleDelivery)
+        row.delivery = input.plan
+        if (input.action === 'dispatch') row.delivery.dispatchedAt = new Date()
+      } else {
+        if (!trip?.dispatchedAt || (trip.arrivedAt && input.action !== 'return')) reject(409, staleDelivery)
+        if (input.action === 'position') {
+          trip.lastPosition = input.position
+          trip.positionAt = new Date()
+        } else if (input.action === 'arrive') {
+          trip.arrivedAt = new Date()
+        } else {
+          row.delivery = plan.parse(trip.toObject())
+        }
+      }
+      row.delivery.revision = revision + 1
+      row.history.push(event(req, 'delivery_' + input.action))
+      await row.save({ session })
+      return row
+    })
+    res.json({ delivery: order.delivery })
+  } catch (error) { next(error) }
+}
+
 export async function moveOrder(req, res, next) {
   try {
     const id = objectId.parse(req.params.id)
@@ -315,6 +378,13 @@ export async function moveOrder(req, res, next) {
       if (action !== 'cancel') await orderBranch(row.branchId, req.user, session)
       if (action === 'ready' && row.items.some(line => line.assigned !== line.quantity)) {
         reject(409, 'Assign the full quantity of every product in the order tracker before marking this order ready.')
+      }
+      if (row.delivery?.dispatchedAt) {
+        if (action === 'cancel') reject(409, 'Return the delivery to the branch before cancelling')
+        if (action === 'fulfill') {
+          if (!row.delivery.arrivedAt || req.body.revision !== row.delivery.revision) reject(409, staleDelivery)
+          row.delivery.deliveredAt = new Date()
+        }
       }
       if (action === 'cancel') {
         for (const line of row.items) line.assigned = 0

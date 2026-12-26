@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BarChart3, Beef, Boxes, ChevronRight, GitBranch, LayoutDashboard, Milk, PackageCheck,
-  ClipboardList, MessageSquare, ShieldCheck, Settings, ShoppingBasket, Sprout, Users, Wallet, X, Zap,
+  ClipboardList, Truck, MessageSquare, ShieldCheck, Settings, ShoppingBasket, Sprout, Users, Wallet, X, Zap,
 } from 'lucide-react'
 import { canAccess } from '@/lib/access'
 import { useAuthStore } from '@/store/authStore'
@@ -11,7 +11,7 @@ import { useAppStore } from '@/store/appStore'
 import farmMark from '@/assets/farm-mark.webp'
 
 const groups = [
-  ['workspace', [['dashboard', LayoutDashboard], ['reports', BarChart3], ['tracker', PackageCheck]]],
+  ['workspace', [['dashboard', LayoutDashboard], ['reports', BarChart3], ['tracker', PackageCheck], ['deliveries', Truck]]],
   ['operations', [['animals', Beef], ['crops', Sprout], ['production', Milk], ['inventory', Boxes], ['workers', Users], ['branches', GitBranch], ['staff', ShieldCheck], ['complaints', MessageSquare]]],
   ['finance', [['orders', ClipboardList], ['sales', ShoppingBasket], ['expenses', Wallet], ['utilities', Zap]]],
 ]
@@ -129,7 +129,7 @@ function Rail({ mobile = false, collapsed = false, onClose }) {
           {mobile && <button type="button" className="farm-close" onClick={onClose} aria-label={t('sidebar.hide')}><X size={19} /></button>}
         </div>
         <nav className="farm-nav" aria-label={t('overview.navigation')} onScroll={collapsed ? hideTip : undefined}>
-          {groups.map(([group, items]) => [group, items.filter(([key]) => key === 'dashboard' || canAccess(user, key))]).filter(([, items]) => items.length).map(([group, items]) => (
+          {groups.map(([group, items]) => [group, items.filter(([key]) => key === 'dashboard' || canAccess(user, key === 'deliveries' ? 'orders' : key))]).filter(([, items]) => items.length).map(([group, items]) => (
             <div className="farm-nav-group" key={group}>
               {!collapsed && <p>{t('overview.' + group)}</p>}
               {items.map(navItem)}

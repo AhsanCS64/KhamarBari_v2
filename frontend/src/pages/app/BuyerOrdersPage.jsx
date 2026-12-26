@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { PackageCheck, CalendarDays, ClipboardList, MapPin, Phone, Plus, Trash2 } from 'lucide-react'
+import { PackageCheck, CalendarDays, ClipboardList, MapPin, Phone, Plus, Trash2, Truck } from 'lucide-react'
 import OperationsPage, { Field, Notice, Pagination, panelClass, selectClass } from '@/components/common/OperationsPage'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -137,6 +137,9 @@ export default function BuyerOrdersPage() {
       action={
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" className="ws-btn-glass" asChild>
+            <Link to="/dashboard/deliveries"><Truck size={16} />{t('sidebar.deliveries')}</Link>
+          </Button>
+          <Button variant="outline" className="ws-btn-glass" asChild>
             <Link to="/dashboard/tracker"><PackageCheck size={16} />{t('sidebar.tracker')}</Link>
           </Button>
           <Button className="ws-btn-primary" disabled={!branches.data?.branches.length} onClick={() => setEditor({})}>
@@ -203,6 +206,12 @@ export default function BuyerOrdersPage() {
                   {['draft', 'confirmed', 'in_production'].includes(row.status) && (
                     <Button variant="outline" size="sm" className="rounded-xl bg-white" onClick={() => setEditor(row)}>{t('common.edit')}</Button>
                   )}
+                  {row.status === 'ready' && <Button size="sm" asChild>
+                    <Link to={'/dashboard/deliveries?order=' + row.id}><Truck size={16} />
+                      {t(row.delivery?.arrivedAt ? 'delivery.arrived' : row.delivery?.dispatchedAt ? 'delivery.road' : 'delivery.plan')}
+                    </Link>
+                  </Button>}
+                  {!row.delivery?.dispatchedAt && <>
                   {needsStock ? <Button size="sm" className="rounded-xl" asChild>
                     <Link to={'/dashboard/tracker?order=' + row.id}><PackageCheck size={16} />{t('ops.assignStock')}</Link>
                   </Button> : <Button size="sm" className="rounded-xl" disabled={mutation.isPending} onClick={() => {
@@ -210,6 +219,7 @@ export default function BuyerOrdersPage() {
                   }}>{t('ops.action_' + action)}</Button>}
                   <Button variant="outline" size="sm" className="rounded-xl border-rose-200 bg-white text-rose-700 hover:bg-rose-50" disabled={mutation.isPending}
                     onClick={() => window.confirm(t('ops.confirmCancelOrder')) && mutation.mutate({ id: row.id, action: 'cancel' })}>{t('ops.cancelOrder')}</Button>
+                  </>}
                 </div>
               )}
             </article>

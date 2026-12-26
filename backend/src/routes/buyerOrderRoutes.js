@@ -1,9 +1,11 @@
 import { Router } from 'express'
 import { requireAuth, requireRole, requireService } from '../middleware/auth.js'
-import { assignmentSources, assignStock, deletePlan, listOrders, moveOrder, orderProducts, saveOrder, savePlan, tracker } from '../controllers/buyerOrderController.js'
+import { deliveries, updateDelivery, assignmentSources, assignStock, deletePlan, listOrders, moveOrder, orderProducts, saveOrder, savePlan, tracker } from '../controllers/buyerOrderController.js'
 
 const router = Router()
 router.use(requireAuth)
+router.get('/deliveries', requireService('orders'), deliveries)
+router.put('/:id/delivery', requireService('orders'), updateDelivery)
 router.get('/tracker', requireService('tracker'), tracker)
 const planRoles = requireRole('owner', 'admin', 'manager', 'production_manager')
 router.post('/plans', planRoles, savePlan)

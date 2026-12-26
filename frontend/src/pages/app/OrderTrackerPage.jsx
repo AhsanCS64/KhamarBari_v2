@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   Activity, CalendarDays, CalendarPlus, Check, CircleHelp, Clock3, Package,
-  PackageCheck, ShoppingBasket, TriangleAlert, RefreshCw,
+  PackageCheck, ShoppingBasket, Truck, TriangleAlert, RefreshCw,
 } from 'lucide-react'
 import { Field, Notice, selectClass } from '@/components/common/OperationsPage'
 import { Button } from '@/components/ui/button'
@@ -359,6 +359,9 @@ function Timeline({ rows, today, branches, onReady, onStart, busy }) {
             <div><dt>{t('ops.deliveryDate')}</dt><dd><time dateTime={row.deliveryDate}>{dates.format(timestamp(row.deliveryDate))}</time></dd></div>
           </dl>
           {onStart && row.orderStatus === 'confirmed' && <Button size="sm" variant="outline" onClick={() => onStart(row.id)} disabled={busy}>{t('ops.action_start')}</Button>}
+          {onStart && row.orderStatus === 'ready' && <Button size="sm" asChild>
+            <Link to={'/dashboard/deliveries?order=' + row.id}><Truck size={16} />{t('sidebar.deliveries')}</Link>
+          </Button>}
           {readyAllowed && <Button size="sm" variant="outline" onClick={() => onReady(row.id)} disabled={busy}>{t('ops.action_ready')}</Button>}
         </div>
         <OrderQuantities today={today} row={row} canAssign={Boolean(onReady)} busy={busy} />
@@ -445,6 +448,9 @@ export default function OrderTrackerPage() {
     <TrackerHeader today={planningDate} actions={(canPlan || canManage) && <>
       {canPlan && <Button className="tracker-action-primary" disabled={!branches.length} aria-expanded={planning}
         onClick={() => setPlanning(!planning)}><CalendarPlus size={17} />{t('ops.planOutput')}</Button>}
+      {canManage && <Button className="tracker-action-secondary" variant="outline" asChild>
+        <Link to="/dashboard/deliveries"><Truck size={17} />{t('sidebar.deliveries')}</Link>
+      </Button>}
       {canManage && <Button className="tracker-action-secondary" variant="outline" asChild>
         <Link to="/dashboard/orders"><ShoppingBasket size={17} />{t('sidebar.orders')}</Link>
       </Button>}
